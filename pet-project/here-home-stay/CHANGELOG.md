@@ -1,5 +1,12 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.11
+Từ test CONV-03 (nhóm bạn thuê nguyên căn) trên server (0.3.10), cả 2 lượt đầu rơi xuống AI và trả "chưa có thông tin":
+- Hiểu "bao nguyên cái nhà", "thuê cả căn", "lấy trọn nhà" là thuê nguyên căn.
+- Thuê nguyên căn kèm ngày ("cuối tuần sau"): trả mục nguyên căn + lịch trống của cả nhà (cả 4 phòng trống / còn mấy phòng), nhớ số khách và ngày.
+- Câu nhiều ý chỉ thiếu 1 ý dạng "có X không" ngắn (vd "chỗ hát karaoke"): trả các ý có dữ liệu, nói rõ ý còn thiếu và đưa hotline, không đẩy cả câu sang AI. Ý thiếu là câu hỏi mở / điều kiện / dịch vụ thì vẫn để AI (giữ QA-13).
+- Bỏ lời chào ("ê e", "hi e") khi tách ý; sau "Dạ" không viết hoa chữ đầu.
+
 ## 0.3.10
 Từ test CONV-02b trên server (0.3.9):
 - "thứ 7 tuần sau tới chủ nhật" hiểu đúng là thứ 7, chủ nhật của tuần sau (trước đây ra tuần này); thứ nói sau tính tiếp từ ngày nói trước.

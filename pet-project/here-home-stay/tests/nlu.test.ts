@@ -274,3 +274,13 @@ test('Live 0.3.9: "thứ 7 tuần sau tới chủ nhật" là 9–10/1 (không p
   r = await say(ctx, r.conversationId, 'thứ 7 tuần sau tới chủ nhật bên e còn phòng k');
   assert.match(r.reply, /3 người có thể đặt 2 phòng/);
 });
+
+test('CONV-03 nhóm bạn thuê nguyên căn: "bao nguyên cái nhà cuối tuần sau" trả mục nguyên căn + lịch cả nhà; câu nhiều ý thiếu 1 ý (karaoke) vẫn trả phần có dữ liệu', async () => {
+  const { ctx, writer } = ctxWith({});
+  let r: any = await say(ctx, null, 'ê e, nhóm a 8 đứa bạn muốn bao nguyên cái nhà cuối tuần sau được ko');
+  assert.match(r.reply, /tối đa 10 người/); assert.match(r.reply, /8 khách/); assert.match(r.reply, /cả 4 phòng đang trống/);
+  assert.doesNotMatch(r.reply, /"ê e"/);
+  r = await say(ctx, r.conversationId, 'bao nguyên căn giá sao e, có bếp nấu lẩu với chỗ hát karaoke ko');
+  assert.match(r.reply, /Có bếp/); assert.match(r.reply, /Còn "chỗ hát karaoke" thì em chưa có thông tin/);
+  assert.equal(writer.length, 0);
+});

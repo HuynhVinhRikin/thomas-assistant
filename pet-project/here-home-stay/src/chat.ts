@@ -474,6 +474,12 @@ export function usageToday(db: Db, cfg: Config, clock: Clock) {
   return (db.prepare('SELECT * FROM usage WHERE day = ?').get(todayISO(cfg, clock)) as any) ?? { chats: 0, input_tokens: 0, output_tokens: 0 };
 }
 
+/** Đứng sau "Dạ": hạ chữ đầu, trừ khi câu mở bằng tên phòng / tên homestay. */
+function lowerHead(h: Homestay, t: string): string {
+  if (!t || [h.name, ...h.rooms.map((r) => r.name)].some((x) => x && t.startsWith(x))) return t;
+  return t[0].toLowerCase() + t.slice(1);
+}
+
 /** Thông tin khách đã cho trong cuộc chat (đang đặt + đã nhớ): cho admin xem, cho Monitor và đưa vào ngữ cảnh AI. */
 export interface CustomerInfo {
   guests: number | null; checkIn: string | null; checkOut: string | null; room: string | null;
@@ -753,7 +759,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     // Câu gộp nhiều ý ("có bếp không, giá bao nhiêu, đậu ô tô được không"): tách từng ý, MỖI ý đều trả lời được bằng dữ liệu thì ghép lại, khỏi gọi AI.
     // Chỉ cần một ý không khớp là bỏ cả nhóm để AI xử lý như cũ (không trả lời thiếu ý).
     if (R.data && wordCount(message) > 4) {
-      const parts = splitClauses(message).filter((x) => { const f = fixTypos(x); return !((BOOK_NEG.test(f) || /^(minh |toi |em )?chi (muon )?hoi( thoi)?$/.test(f)) && wordCount(x) <= 5 && !dataAnswer(h, f, true, x)); });
+      const parts = splitClauses(message).filter((x) => { const f = fixTypos(x); if (/^(e|em|a|anh|chi|c|hi|hello|alo|chao|oi|ui|ua|ê|ơi)( (e|em|oi|a|anh|chi|nha|nhe|ban))*$/.test(f) || /^(ê|ơi|ê e|alo|hi|hello)$/i.test(x.trim())) return false; return !((BOOK_NEG.test(f) || /^(minh |toi |em )?chi (muon )?hoi( thoi)?$/.test(f)) && wordCount(x) <= 5 && !dataAnswer(h, f, true, x)); });
       if (parts.length >= 2 && parts.length <= 4) {
         const named = findRoom(h, message); // tên phòng nói ở ý trước áp cho ý sau ("Bãi Dứa có máy chiếu k? wc riêng hả")
         const outs = parts.map((x) => pinned(fixTypos(x), x, message) || (named && !findRoom(h, x) ? dataAnswer(h, `${fixTypos(named.name)} ${fixTypos(x)}`, true, `${named.name} ${x}`) : null) || dataAnswer(h, fixTypos(x), true, x));
@@ -763,8 +769,19 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
           source = 'data_multi';
           const ASK = /\s*Anh\/chị hỏi chủ homestay qua [^.]*(nhé|ạ)\.?/g;
           const asks = uniq.join(' ').match(ASK);
-          const body = uniq.map((t) => t.replace(ASK, '').trim()).filter(Boolean).map((t, i) => (i ? t[0].toUpperCase() + t.slice(1) : t));
+          const body = uniq.map((t) => t.replace(ASK, '').trim()).filter(Boolean).map((t, i) => (i ? t[0].toUpperCase() + t.slice(1) : lowerHead(h, t)));
           return 'Dạ ' + body.join('\n\n') + (asks ? ' ' + asks.at(-1)!.trim() : '');
+        }
+        // Trả được phần lớn, chỉ thiếu 1 ý (vd "chỗ hát karaoke"): trả các ý có dữ liệu, nói rõ ý còn thiếu, KHÔNG đẩy cả câu sang AI
+        const miss = parts.filter((_, i) => !outs[i]);
+        if (miss.length === 1 && outs.filter(Boolean).length >= 1 && wordCount(miss[0]) <= 6 && !/\b(sao|the nao|nen|bao nhieu|nhan|lam|giup|duoc khong|may|nao|dau|ai|khi nao|neu|thi|gia su|tang)\b/.test(fixTypos(miss[0])) && (/\bco\b/.test(fixTypos(miss[0])) || /\bco\b/.test(fixTypos(parts[parts.indexOf(miss[0]) - 1] ?? '')))) {
+          const tidy = (t: string) => t.replace(/[?.!,\s]+$/, '').replace(/(\s+(không|ko|k|hông|hok|chưa|hả|nhỉ|ạ|e|em|a|nha|nhé|vậy|v))+$/i, '').trim();
+          const what0 = (fixTypos(miss[0]).match(/\bco (.+?)( (khong|ko|k|hong|chua|ha|nhi|e|em|a))*$/)?.[1] ? miss[0].replace(/^.*?\bcó\s+/i, '') : miss[0]);
+          const what = tidy(what0);
+          const got = [...new Set((outs.filter(Boolean) as { text: string }[]).map((o) => o.text.replace(/^Dạ\s+/, '')))];
+          const c = contactLine(h);
+          source = 'data_multi';
+          return 'Dạ ' + got.map((t, i) => (i ? t[0].toUpperCase() + t.slice(1) : lowerHead(h, t))).join('\n\n') + `\n\nCòn "${what}" thì em chưa có thông tin chính thức ạ${c ? `, anh/chị hỏi chủ homestay qua ${c} giúp em nhé` : ''}.`;
         }
       }
     }
@@ -788,6 +805,24 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     if (!draft.active && !lastBooking && !/\?/.test(message) && wordCount(message) <= 12 && (PAUSE.test(n) || BOOK_NEG.test(n) || /\b(khong|ko|thoi|chua) (dat|book)( nua)?\b|\bthoi (khong|ko) dat\b/.test(n))) {
       source = 'not_booking';
       return 'Dạ vâng ạ, em chưa lưu thông tin gì của anh/chị và cũng chưa tạo yêu cầu đặt phòng nào. Anh/chị cần xem thêm phòng hay giá cứ nhắn em nhé.';
+    }
+    // Thuê nguyên căn có kèm ngày ("bao nguyên cái nhà cuối tuần sau"): mục nguyên căn + lịch trống của tất cả phòng
+    if (/nguyen can/.test(n) && !draft.active) {
+      const ds = extractDates(message, today, true);
+      const f = h.faq.find((x) => normalize(x.question + ' ' + x.answer).includes('nguyen can'));
+      if (ds.length >= 2 && f) {
+        try {
+          const av = await T('crm', () => checkAvailability(db, ds[0], ds[1], null, fetchImpl, ctx.crm));
+          const free = av.rooms.filter((r) => r.available);
+          const g = extractGuests(message, false);
+          if (g) draft.guests = g;
+          draft.checkIn = ds[0]; draft.checkOut = ds[1];
+          source = av.source === 'crm' ? 'crm' : 'avail_local';
+          const cal = free.length === av.rooms.length ? `cả ${av.rooms.length} phòng đang trống theo lịch` : free.length ? `còn trống ${free.length}/${av.rooms.length} phòng (${free.map((r) => r.name).join(', ')}), nên chưa thuê nguyên căn được trọn vẹn` : 'các phòng đều đã kín';
+          const c = contactLine(h);
+          return `Dạ ${lowerHead(h, f.answer)}\n\n${fmtDate(ds[0])} → ${fmtDate(ds[1])} (${av.nights} đêm${g ? `, ${g} khách` : ''}): ${cal}. Đây chưa phải giữ chỗ${c ? `, giá nguyên căn và giữ chỗ anh/chị trao đổi với chủ homestay qua ${c} nhé` : ', chủ homestay sẽ xác nhận lại ạ'}.`;
+        } catch { /* không tra được lịch: trả mục nguyên căn như thường */ }
+      }
     }
     // Gõ bậy ("dábdklajsbnd"): hỏi lại, không đoán ý (AI hay đoán thành hỏi giá)
     if (isGibberish(message)) { source = 'gibberish'; return 'Dạ em chưa hiểu ý anh/chị ạ. Anh/chị nhắn lại giúp em nhé, ví dụ: "xem các phòng", "giá phòng", "còn phòng 15/6 không".'; }
