@@ -9,6 +9,7 @@ import * as pipeline from './lib/pipeline.js';
 import * as auth from './lib/auth.js';
 import * as usage from './lib/usage.js';
 import * as metrics from './lib/metrics.js';
+import { resolveMode } from './lib/mode.js';
 import * as kb from './lib/knowledge.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
@@ -79,7 +80,10 @@ async function chatCompletions(req, res) {
 
 async function completeChat(req, res, k, t0, mk) {
   const body = await readJson(req);
-  const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024) };
+  const md = resolveMode(body, new URL(req.url, 'http://x').searchParams, body.messages);
+  body.messages = md.messages;
+  const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024), think: md.think };
+  const mode = md.think ? 'thinking' : 'fast';
   const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
   const created = Math.floor(Date.now() / 1000);
   const model = config.model;
@@ -94,13 +98,13 @@ async function completeChat(req, res, k, t0, mk) {
     try {
       const r = await pipeline.run(body.messages, opts, (d) => { start(); res.write(chunk({ content: d })); });
       usage.record(k.id, r);
-      mk({ stage: r.stage, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
+      mk({ stage: r.stage, mode, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
       if (!started) { start(); res.write(chunk({ content: r.text })); }
-      res.write(chunk({}, 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
+      res.write(chunk({}, 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, mode, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
       res.end();
     } catch (e) {
       if (!started) throw e;
-      mk({ stage: 'error', ms: Date.now() - t0, status: 500, ttfb });
+      mk({ stage: 'error', mode, ms: Date.now() - t0, status: 500, ttfb });
       res.write(`data: ${JSON.stringify({ error: { code: e.code || 'internal', message: e.message } })}\n\n`); res.end();
     }
     return;
@@ -108,12 +112,12 @@ async function completeChat(req, res, k, t0, mk) {
 
   const r = await pipeline.run(body.messages, opts);
   usage.record(k.id, r);
-  mk({ stage: r.stage, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
+  mk({ stage: r.stage, mode, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
   json(res, 200, {
     id, object: 'chat.completion', created, model,
     choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: 'stop' }],
     usage: { ...r.usage, total_tokens: r.usage.prompt_tokens + r.usage.completion_tokens },
-    thomas: { stage: r.stage, ms: r.ms }, // tầng nào đã trả lời: rules | faq | cache | coalesce | llm
+    thomas: { stage: r.stage, mode, ms: r.ms }, // tầng nào đã trả lời: rules | faq | cache | coalesce | llm
   }, { ...CORS, 'x-pipeline-stage': r.stage });
 }
 
@@ -164,6 +168,11 @@ async function admin(req, res, pathname) {
   if (pathname === '/api/admin/model/pull' && m === 'POST') return json(res, 202, await ollama.startPull());
   if (pathname === '/api/admin/cache/clear' && m === 'POST') { pipeline.clearCache(); return json(res, 200, { ok: true }); }
   if (pathname === '/api/admin/keys' && m === 'GET') return json(res, 200, { month: usage.month(), keys: keys.listKeys().map((k) => ({ ...k, usage: usage.get(k.id) })) });
+  const rv = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})\/reveal$/);
+  if (rv && m === 'GET') {
+    const key = keys.revealKey(rv[1]);
+    return key ? json(res, 200, { key }, { 'cache-control': 'no-store' }) : err(res, 404, 'not_copyable', 'Key này tạo trước khi có tính năng sao chép nên chỉ còn bản băm, không lấy lại được. Hãy tạo key mới.');
+  }
   if (pathname === '/api/admin/keys' && m === 'POST') {
     const b = await readJson(req);
     return json(res, 201, { key: keys.createKey(b.name), note: 'Chỉ hiển thị một lần, hãy lưu lại.' });

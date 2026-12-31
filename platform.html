@@ -118,6 +118,8 @@
     <div class="tw"><table><thead><tr><th>Key</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p50</th><th class="num">p95</th><th class="num">Chậm nhất</th><th class="num">Qua LLM</th><th class="num">LLM TB</th><th class="num">Lỗi</th><th>Tầng đã trả lời</th></tr></thead><tbody id="monKeys"></tbody></table></div>
     <h2 style="margin:22px 0 8px;font-size:16px">Theo tầng pipeline</h2>
     <div class="tw"><table><thead><tr><th>Tầng</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p95</th></tr></thead><tbody id="monStages"></tbody></table></div>
+    <h3 style="margin:18px 0 6px">Theo chế độ (nhanh / suy nghĩ)</h3>
+    <div class="tw"><table><thead><tr><th>Chế độ</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p95</th><th class="num">Qua LLM</th><th class="num">LLM TB</th></tr></thead><tbody id="monModes"></tbody></table></div>
     <h2 style="margin:22px 0 8px;font-size:16px">10 request chậm nhất</h2>
     <div class="tw"><table><thead><tr><th>Lúc</th><th>Key</th><th>Tầng</th><th class="num">Thời gian</th><th class="num">Token</th><th class="num">Mã</th></tr></thead><tbody id="monSlow"></tbody></table></div>
     <h2 style="margin:22px 0 8px;font-size:16px">Request gần đây</h2>
@@ -194,7 +196,16 @@ async function loadKeys() {
       [k.name, k.prefix + '…', new Date(k.created).toLocaleString('vi-VN'), `${k.usage.requests} req · ${k.usage.llm} LLM · ${k.usage.tokens} token`].forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.append(td); });
       const td = document.createElement('td'); const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Thu hồi';
       b.onclick = async () => { if (confirm('Thu hồi key "' + k.name + '"?')) { await api('/api/admin/keys/' + k.id, 'DELETE'); loadKeys(); } };
-      td.append(b); tr.append(td); return tr;
+      const cp = document.createElement('button'); cp.className = 'btn'; cp.textContent = 'Copy key'; cp.style.marginRight = '6px';
+      if (!k.copyable) { cp.disabled = true; cp.title = 'Key tạo trước khi có tính năng này, chỉ còn bản băm. Tạo key mới để copy được.'; }
+      cp.onclick = async () => {
+        try {
+          const { key } = await api('/api/admin/keys/' + k.id + '/reveal');
+          try { await navigator.clipboard.writeText(key); } catch { const t = document.createElement('textarea'); t.value = key; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+          $('apiKey').value = key; cp.textContent = 'Đã copy ✓'; setTimeout(() => (cp.textContent = 'Copy key'), 1500);
+        } catch (e) { alert(e.message); }
+      };
+      td.append(cp, b); tr.append(td); return tr;
     }));
   } catch {}
 }
@@ -321,6 +332,8 @@ async function loadMonitor() {
       for (const [s, n] of Object.entries(k.stages)) tr.lastChild.append(monEl('span', `${s} ${n}`, 'tag'));
       if (k.keyId !== 'admin') { tr.firstChild.style.cursor = 'pointer'; tr.firstChild.title = 'Bấm để lọc theo key này'; tr.firstChild.onclick = () => { $('monKey').value = k.keyId; loadMonitor(); }; }
     }
+    const mb = $('monModes'); mb.replaceChildren();
+    for (const x of m.modes || []) monRow(mb, [x.mode === 'thinking' ? 'Suy nghĩ' : 'Nhanh', { text: x.requests, num: 1 }, { text: fmtMs(x.avg), num: 1 }, { text: fmtMs(x.p95), num: 1 }, { text: x.llmRequests, num: 1 }, { text: x.llmRequests ? fmtMs(x.llmAvg) : '—', num: 1 }]);
     const sb = $('monStages'); sb.replaceChildren();
     for (const s of m.stages) monRow(sb, [s.stage, { text: s.requests, num: 1 }, { text: fmtMs(s.avg), num: 1 }, { text: fmtMs(s.p95), num: 1 }]);
     const row = (tb, r, ttfb) => monRow(tb, [hhmm(r.t), r.keyName || r.keyId, r.s, { text: fmtMs(r.ms), num: 1, cls: r.s === 'error' ? '' : msCls(r.ms, r.s) }, ...(ttfb ? [{ text: r.ttfb == null ? '—' : fmtMs(r.ttfb), num: 1 }] : []), { text: r.tk || '—', num: 1 }, { text: r.st, num: 1, cls: r.st >= 400 ? 'slow' : '' }]);

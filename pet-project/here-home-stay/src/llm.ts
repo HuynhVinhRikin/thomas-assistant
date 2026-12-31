@@ -40,7 +40,8 @@ export class CircuitBreaker {
   }
 }
 
-/** Qwen3: "/no_think" hoặc "/think" ở cuối tin cuối của khách bật/tắt chế độ suy nghĩ; model khác sẽ bỏ qua. */
+/** Gọi platform (có baseUrl riêng) thì gửi thêm cờ think:true|false trong body; platform đọc cờ này để chọn chế độ nhanh/suy nghĩ.
+ *  Qwen3: "/no_think" hoặc "/think" ở cuối tin cuối của khách bật/tắt chế độ suy nghĩ; model khác sẽ bỏ qua. */
 function withThinkSwitch(msgs: LlmMessage[], tn: Tuning | null): LlmMessage[] {
   if (!tn?.thinking || !msgs.length) return msgs;
   const out = msgs.map((m) => ({ ...m }));
@@ -69,7 +70,7 @@ async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, sys
   const res = await fetchImpl((t.baseUrl || 'https://api.openai.com/v1') + '/chat/completions' + (qs ? '?' + qs : ''), {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${t.apiKey}` },
-    body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, messages: [{ role: 'system', content: system }, ...withThinkSwitch(msgs, tn)], ...(tn?.extraBody ?? {}) }),
+    body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, messages: [{ role: 'system', content: system }, ...withThinkSwitch(msgs, tn)], ...(t.baseUrl && tn?.thinking ? { think: tn.thinking === 'on' } : {}), ...(tn?.extraBody ?? {}) }),
   });
   if (!res.ok) throw new LlmHttpError(res.status);
   const j: any = await res.json();
