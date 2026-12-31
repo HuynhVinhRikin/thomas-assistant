@@ -11,6 +11,7 @@ import * as auth from './lib/auth.js';
 import * as usage from './lib/usage.js';
 import * as metrics from './lib/metrics.js';
 import { resolveMode } from './lib/mode.js';
+import * as bench from './lib/bench.js';
 import * as kb from './lib/knowledge.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
@@ -174,6 +175,8 @@ async function admin(req, res, pathname) {
     llm.setBackend(b.backend); pipeline.clearCache();
     return json(res, 200, { backend: llm.backend() });
   }
+  if (pathname === '/api/admin/benchmark' && m === 'GET') return json(res, 200, bench.job);
+  if (pathname === '/api/admin/benchmark' && m === 'POST') { const b = await readJson(req); bench.start(b.backend || 'ollama'); return json(res, 202, bench.job); }
   if (pathname === '/api/admin/model/pull' && m === 'POST') return json(res, 202, await ollama.startPull());
   if (pathname === '/api/admin/cache/clear' && m === 'POST') { pipeline.clearCache(); return json(res, 200, { ok: true }); }
   if (pathname === '/api/admin/keys' && m === 'GET') return json(res, 200, { month: usage.month(), keys: keys.listKeys().map((k) => ({ ...k, usage: usage.get(k.id) })) });

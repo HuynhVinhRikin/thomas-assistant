@@ -95,6 +95,20 @@
     <p class="muted" style="margin-top:10px"><button class="btn" id="clearCache">Xoá cache</button></p>
   </section>
 
+  <section class="card" id="benchSec">
+    <h2>Đo tốc độ model</h2>
+    <p class="muted">Chạy thẳng vào model bạn chọn, bỏ qua cache và FAQ để ra số thật. Mỗi ca đo hai lần: "lạnh" (prompt mới) và "ấm" (lặp lại prompt đó). Dùng khi chỉnh model local để biết máy này nhanh hay chậm.</p>
+    <div class="row" style="gap:10px;align-items:center;margin-top:10px">
+      <select id="benchBackend" style="background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit">
+        <option value="ollama">Local (Ollama)</option>
+        <option value="anthropic">Anthropic API</option>
+      </select>
+      <button class="btn primary" id="benchRun">▶ Chạy đo</button>
+      <span class="muted" id="benchMsg"></span>
+    </div>
+    <div id="benchOut" style="margin-top:14px"></div>
+  </section>
+
   <section class="card" id="keysSec">
     <h2>API keys</h2>
     <div class="row"><input id="keyName" placeholder="Tên người/ứng dụng dùng key" style="flex:1;min-width:220px"><button class="btn primary" id="newKey">Tạo key</button></div>
@@ -365,6 +379,46 @@ $('monRange').replaceChildren(...RANGES.map(([k, l]) => { const b = monEl('butto
 $('monKey').onchange = loadMonitor;
 $('monReset').onclick = async () => { if (confirm('Xoá toàn bộ số liệu tốc độ đã ghi?')) { await api('/api/admin/monitor/reset', 'POST'); loadMonitor(); } };
 loadMonitor();
+
+// ---------- Đo tốc độ model ----------
+let benchTimer;
+function benchHints(j) {
+  const h = [], ok = j.rows.filter((r) => !r.error), long = (k) => ok.find((r) => r.case === 'long' && r.kind === k);
+  const lc = long('lạnh'), lw = long('ấm');
+  if (j.backend === 'ollama') {
+    const pr = j.env?.processor;
+    if (pr?.loaded && pr.processor === 'CPU') h.push('Model đang chạy bằng CPU (không dùng GPU). Đây thường là nguyên nhân chính khiến chậm: máy có GPU hoặc thuê server GPU sẽ nhanh hơn nhiều lần.');
+    if (j.warmupMs > 5000) h.push(`Lần gọi đầu mất ${fmtMs(j.warmupMs)} vì phải nạp model vào bộ nhớ. Đặt OLLAMA_KEEP_ALIVE=24h để Ollama không nhả model khi vắng khách.`);
+  }
+  if (lc && lc.ttfbMs > 5000) h.push(`Đọc prompt dài (${lc.promptTokens} token) mất ${fmtMs(lc.ttfbMs)} trước khi ra chữ đầu. Rút ngắn dữ liệu gửi kèm, hoặc giảm NUM_CTX.`);
+  if (lc && lw && lc.ttfbMs > 1500 && lw.ttfbMs < lc.ttfbMs * 0.5) h.push('Lần "ấm" nhanh hơn hẳn lần "lạnh": Ollama dùng lại phần đã đọc. Giữ system prompt cố định ở đầu mỗi request để tận dụng.');
+  const dt = ok.map((r) => r.decodeTps).filter(Boolean); const minDt = dt.length ? Math.min(...dt) : null;
+  if (minDt != null && minDt < 10) h.push(`Tốc độ sinh chữ thấp (${minDt} token/giây). Câu trả lời 100 token mất khoảng ${Math.round(100 / minDt)} giây.`);
+  if (lc && lc.totalMs <= 3000) h.push(`Ca dài (kiểu Here Stay) xong trong ${fmtMs(lc.totalMs)}: tốc độ tốt cho chat.`);
+  return h;
+}
+async function benchLoad() {
+  try {
+    const j = await api('/api/admin/benchmark');
+    const out = $('benchOut'); out.replaceChildren();
+    if (j.status === 'idle') return;
+    const running = j.status === 'running';
+    $('benchRun').disabled = running;
+    $('benchMsg').textContent = running ? `Đang đo… ${j.rows.length}/${j.total - 1} ca` : j.status === 'error' ? '✗ ' + j.error : '✓ Xong';
+    if (j.env) out.append(monEl('p', `Máy: ${j.env.cpu || '?'} · ${j.env.cores} nhân · RAM ${j.env.ramGb} GB · model ${j.env.model}` + (j.env.processor?.loaded ? ` · chạy bằng ${j.env.processor.processor}` : ''), 'muted'));
+    if (j.warmupMs != null) out.append(monEl('p', `Lần gọi đầu (nạp model): ${fmtMs(j.warmupMs)}`, 'muted'));
+    const tb = document.createElement('table'); tb.className = 'monT';
+    const head = document.createElement('thead'); const hr = document.createElement('tr');
+    ['Ca đo', 'Lần', 'Prompt (token)', 'Chữ đầu tiên', 'Tổng', 'Đọc prompt (tok/s)', 'Sinh chữ (tok/s)'].forEach((t, i) => { const th = monEl('th', t); if (i > 1) th.className = 'num'; hr.append(th); });
+    head.append(hr); tb.append(head); const body = document.createElement('tbody'); tb.append(body);
+    for (const r of j.rows) monRow(body, r.error ? [r.label, r.kind, { text: 'Lỗi: ' + r.error }] : [r.label, r.kind, { text: r.promptTokens, num: 1 }, { text: fmtMs(r.ttfbMs), num: 1, cls: r.ttfbMs > 5000 ? 'slow' : r.ttfbMs < 1500 ? 'fast' : '' }, { text: fmtMs(r.totalMs), num: 1, cls: r.totalMs > 8000 ? 'slow' : r.totalMs < 3000 ? 'fast' : '' }, { text: r.prefillTps ?? '—', num: 1 }, { text: r.decodeTps ?? '—', num: 1 }]);
+    out.append(monEl('div', null, 'tw')); out.lastChild.append(tb);
+    if (!running && j.status === 'done') { const h = benchHints(j); if (h.length) { const ul = document.createElement('ul'); h.forEach((t) => ul.append(monEl('li', t))); out.append(monEl('h3', 'Nhận xét'), ul); } }
+    clearTimeout(benchTimer); if (running) benchTimer = setTimeout(benchLoad, 1500);
+  } catch {}
+}
+$('benchRun').onclick = async () => { try { $('benchMsg').textContent = 'Đang bắt đầu…'; await api('/api/admin/benchmark', 'POST', { backend: $('benchBackend').value }); benchLoad(); } catch (e) { $('benchMsg').textContent = '✗ ' + e.message; } };
+benchLoad();
 </script>
 </body>
 </html>
