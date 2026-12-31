@@ -9,6 +9,7 @@ import { getHistory, handleChat, usageToday, type ChatCtx } from './chat.js';
 import { HomestaySchema, getHomestay, publicConfig, saveHomestay } from './knowledge.js';
 import { describeLlm } from './llm.js';
 import { HttpError } from './util.js';
+import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
 import { CrmSchema, ScriptsSchema, getCrm, getScripts, saveCrm, saveScripts } from './settings.js';
 import { assertSafeCrmUrl, checkAvailability, testCrm } from './availability.js';
 
@@ -147,19 +148,26 @@ export function createApp(ctx: ChatCtx) {
   // ---- Hội thoại: xem khách hỏi gì, tầng nào trả lời, mất bao lâu ----
   app.get('/api/admin/conversations', requireAdmin, wrap((req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    analyzeAll(db, clock, false); // chỉ làm các cuộc mới / có tin mới (rẻ, không gọi AI)
     const rows = db.prepare(`
-      SELECT c.id, c.created_at createdAt, c.updated_at updatedAt, c.state, c.msg_count msgCount,
+      SELECT c.id, c.created_at createdAt, c.updated_at updatedAt, c.state, c.msg_count msgCount, c.outcome, c.outcome_note outcomeNote, c.issues, c.analyzed_at analyzedAt,
         (SELECT content FROM messages m WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.id LIMIT 1) firstUser,
         (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.source IN ('llm','llm_error','llm_guard')) llmCount
-      FROM conversations c ORDER BY c.updated_at DESC LIMIT ?`).all(limit);
-    res.json({ conversations: rows });
+      FROM conversations c ORDER BY c.updated_at DESC LIMIT ?`).all(limit) as any[];
+    const conversations = rows.map((r) => ({ ...r, issues: JSON.parse(r.issues || '[]') }));
+    const summary: Record<string, number> = {};
+    for (const r of db.prepare('SELECT outcome, COUNT(*) n FROM conversations WHERE outcome IS NOT NULL GROUP BY outcome').all() as any[]) summary[r.outcome] = r.n;
+    res.json({ conversations, summary, labels: OUTCOME_LABEL });
   }));
+  // Nút "Phân tích lại": đọc lại toàn bộ chat, đánh dấu kết cục và lỗi
+  app.post('/api/admin/conversations/analyze', requireAdmin, wrap((_req, res) => res.json(analyzeAll(db, clock, true))));
   app.get('/api/admin/conversations/:id', requireAdmin, wrap((req, res) => {
     const id = String(req.params.id);
-    const c = db.prepare('SELECT id, created_at createdAt, state FROM conversations WHERE id = ?').get(id);
+    const c = db.prepare('SELECT id, created_at createdAt, state, outcome, outcome_note outcomeNote, issues FROM conversations WHERE id = ?').get(id) as any;
     if (!c) throw new HttpError(404, 'conversation_not_found', 'Không có cuộc trò chuyện này');
     const messages = db.prepare('SELECT role, content, created_at createdAt, source, ms FROM messages WHERE conversation_id = ? ORDER BY id').all(id);
-    res.json({ conversation: c, messages });
+    c.issues = JSON.parse(c.issues || '[]');
+    res.json({ conversation: c, messages, labels: OUTCOME_LABEL });
   }));
   app.get('/api/admin/chat-stats', requireAdmin, wrap((req, res) => {
     const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 90);

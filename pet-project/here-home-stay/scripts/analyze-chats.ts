@@ -2,6 +2,7 @@
 // Chạy: npx tsx scripts/analyze-chats.ts [đường-dẫn.sqlite]   (chỉ đọc, không sửa dữ liệu; in báo cáo Markdown)
 import { DatabaseSync } from 'node:sqlite';
 import { normalize } from '../src/util.js';
+import { topicOf, gaveUp } from '../src/analysis.js';
 
 const file = process.argv[2] || process.env.DATABASE_PATH || './data/homestay.sqlite';
 const db = new DatabaseSync(file, { readOnly: true });
@@ -11,20 +12,6 @@ const cols = (db.prepare('PRAGMA table_info(messages)').all() as { name: string 
 const sel = `role, content, ${cols.includes('source') ? 'source' : 'NULL AS source'}, ${cols.includes('ms') ? 'ms' : 'NULL AS ms'}`;
 const msgsOf = (id: string) => db.prepare(`SELECT ${sel} FROM messages WHERE conversation_id = ? ORDER BY id`).all(id) as Msg[];
 
-const TOPICS: [string, RegExp][] = [
-  ['Khiếu nại / đổi đơn', /(complain|khieu nai|phan nan|that vong|khong hai long|te qua|doi ngay|them ngay|doi phong|huy don|dat .{0,25}roi)/],
-  ['Tra đơn đã đặt', /(tra cuu|kiem tra|xem lai) (don|booking)|ma don|\bhr\d{3,}/],
-  ['Phòng trống / lịch', /(con phong|phong trong|trong khong|het phong|\d{1,2}\s*[\/-]\s*\d{1,2})/],
-  ['Đặt phòng', /(dat phong|dat truoc|giu phong|\bbook|muon o|muon thue)/],
-  ['Giá', /(\bgia\b|bao nhieu|chi phi|phu thu)/],
-  ['Xem phòng / tiện nghi', /(xem .*phong|cac phong|loai phong|tien nghi|wifi|bep|dieu hoa|nha ve sinh|wc)/],
-  ['Chính sách', /(huy phong|hoan coc|dat coc|tre em|thu cung|chinh sach|quy dinh)/],
-  ['Địa chỉ / giờ / đường đi', /(dia chi|o dau|duong|check ?-?in|check ?-?out|gio nhan|gio tra|do xe|o to|gan bien)/],
-  ['Gặp chủ / liên hệ', /(gap chu|lien he|hotline|zalo|nhan vien|so dien thoai)/],
-  ['Chào / cảm ơn / ok', /^(xin chao|chao|hello|hi|hey|alo|cam on|ok|oke|da|vang|bye|tam biet)\b/],
-];
-const topicOf = (t: string) => { const n = normalize(t); return TOPICS.find(([, re]) => re.test(n))?.[0] ?? 'Khác'; };
-const UNKNOWN = /chua co thong tin xac nhan|su co ky thuat|chua hieu y/;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0) + '%';
 const table = (rows: (string | number)[][], head: string[]) => ['| ' + head.join(' | ') + ' |', '|' + head.map(() => '---').join('|') + '|', ...rows.map((r) => '| ' + r.join(' | ') + ' |')].join('\n');
 
@@ -49,7 +36,7 @@ for (const c of convs) {
   m.forEach((x, i) => {
     if (x.role === 'assistant') {
       if (x.source) { withSrc++; const b = bySrc.get(x.source) ?? { n: 0, ms: 0 }; b.n++; b.ms += x.ms ?? 0; bySrc.set(x.source, b); }
-      if (x.source === 'llm_error' || x.source === 'llm_guard' || UNKNOWN.test(normalize(x.content))) unhappy.push({ conv: c.id.slice(0, 6), why: 'Bot không trả lời được', text: m[i - 1]?.content ?? '' });
+      if (x.source === 'llm_error' || x.source === 'llm_guard' || gaveUp(x.content)) unhappy.push({ conv: c.id.slice(0, 6), why: 'Bot không trả lời được', text: m[i - 1]?.content ?? '' });
     } else {
       const k = normalize(x.content); seen.set(k, (seen.get(k) ?? 0) + 1);
       if (seen.get(k) === 2) unhappy.push({ conv: c.id.slice(0, 6), why: 'Hỏi lại cùng một câu (có thể chưa được đáp)', text: x.content });
@@ -57,7 +44,7 @@ for (const c of convs) {
     }
   });
   const last = m[m.length - 1];
-  if (last?.role === 'assistant' && UNKNOWN.test(normalize(last.content))) unhappy.push({ conv: c.id.slice(0, 6), why: 'Cuộc chat kết thúc ngay sau câu bot không biết', text: users[users.length - 1].content });
+  if (last?.role === 'assistant' && gaveUp(last.content)) unhappy.push({ conv: c.id.slice(0, 6), why: 'Cuộc chat kết thúc ngay sau câu bot không biết', text: users[users.length - 1].content });
 }
 
 const out: string[] = [`# Phân tích hội thoại (${file})`, `${convs.length} cuộc chat, ${userMsgs} tin của khách. ${userMsgs < 200 ? '**Mẫu còn nhỏ: coi là gợi ý, chưa phải kết luận.**' : ''}`];

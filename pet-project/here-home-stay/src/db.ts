@@ -59,5 +59,9 @@ export function openDb(path: string): Db {
   const mcols = db.prepare('PRAGMA table_info(messages)').all() as { name: string }[];
   if (!mcols.some((c) => c.name === 'source')) db.exec('ALTER TABLE messages ADD COLUMN source TEXT');
   if (!mcols.some((c) => c.name === 'ms')) db.exec('ALTER TABLE messages ADD COLUMN ms INTEGER');
+  const ccols = db.prepare('PRAGMA table_info(conversations)').all() as { name: string }[];
+  for (const [n, t] of [['outcome', 'TEXT'], ['outcome_note', 'TEXT'], ['issues', 'TEXT'], ['analyzed_at', 'TEXT']] as const) {
+    if (!ccols.some((c) => c.name === n)) db.exec(`ALTER TABLE conversations ADD COLUMN ${n} ${t}`);
+  }
   return db;
 }

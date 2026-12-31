@@ -133,3 +133,7 @@ tr.click:hover td { background: #f5f5f4; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
 .check input { margin-top: 4px; }
 @media (max-width: 700px) { .grid3 { grid-template-columns: 1fr; } }
+
+.s-bad { background: #fde8e6; color: #9b1c12; }
+.verdict { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.issues { margin: 0 0 12px; padding-left: 20px; font-size: 14px; }

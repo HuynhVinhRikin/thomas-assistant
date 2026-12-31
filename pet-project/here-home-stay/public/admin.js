@@ -126,7 +126,8 @@
 
 
     async chats() {
-      const [st, list] = await Promise.all([api('/admin/chat-stats?days=7'), api('/admin/conversations?limit=60')]);
+      const st = await api('/admin/chat-stats?days=7');
+      let list = await api('/admin/conversations?limit=200');
       const SRC = { smalltalk: 'Chào hỏi (code)', spam: 'Spam (code)', label: 'Nút gợi ý (dữ liệu)', data: 'Câu ngắn (dữ liệu)', booking: 'Luồng đặt phòng (code)', handoff: 'Chuyển chủ nhà (code)', status: 'Hỏi tình trạng (code)', secret: 'Chặn hỏi bí mật (code)', mock: 'Demo (dữ liệu)', llm: 'AI', llm_error: 'AI bị lỗi', llm_guard: 'AI bị chặn', 'cũ': 'Tin cũ (chưa ghi tầng)' };
       const isLlm = (k) => k === 'llm' || k === 'llm_error' || k === 'llm_guard';
       const kp = el('div', { class: 'kpis' }, ...[['Câu trả lời 7 ngày', st.total], ['Phải gọi AI', st.llm], ['Tiết kiệm được', st.savedPercent == null ? '—' : st.savedPercent + '%']].map(([l, v]) => el('div', { class: 'kpi' }, el('span', {}, l), el('b', {}, String(v)))));
@@ -135,22 +136,46 @@
       const top = st.topLlm.length ? el('table', {}, el('tr', {}, el('th', {}, 'Câu khách hỏi mà phải gọi AI'), el('th', {}, 'Lần')), ...st.topLlm.map((q) => el('tr', {}, el('td', {}, q.question), el('td', {}, String(q.n)))))
         : el('p', { class: 'muted' }, 'Chưa có câu nào phải gọi AI.');
       const detail = el('div', { class: 'card', hidden: true });
-      const rows = list.conversations.map((c) => el('tr', { class: 'click', onclick: () => openConv(c.id) },
-        el('td', {}, new Date(c.updatedAt).toLocaleString('vi-VN')), el('td', {}, (c.firstUser || '').slice(0, 70)), el('td', {}, String(Math.floor(c.msgCount / 2))), el('td', {}, String(c.llmCount)), el('td', {}, c.state)));
+      const BAD = new Set(['booking_abandoned', 'unanswered', 'complaint', 'dissatisfied']);
+      const OK = new Set(['booked', 'thanked']);
+      const pillOf = (o, labels) => el('span', { class: 'pill ' + (BAD.has(o) ? 's-bad' : OK.has(o) ? 's-closed' : 's-pending') }, labels[o] || o || '—');
+      const issuesBox = (issues) => issues.length ? el('ul', { class: 'issues' }, ...issues.map((i) => el('li', {}, el('b', {}, i.text), i.sample ? el('span', { class: 'muted' }, ' — khách hỏi: "' + i.sample.slice(0, 80) + '"') : ''))) : el('p', { class: 'muted' }, 'Không thấy lỗi nào.');
       async function openConv(id) {
         const d = await api('/admin/conversations/' + encodeURIComponent(id));
         detail.hidden = false;
         detail.replaceChildren(el('div', { class: 'hd' }, el('h3', {}, 'Cuộc trò chuyện'), el('span', { class: 'r' }, new Date(d.conversation.createdAt).toLocaleString('vi-VN'))),
-          el('div', { class: 'bd' }, ...d.messages.map((m) => el('div', { class: 'msgrow ' + m.role },
-            el('div', { class: 'who' }, m.role === 'user' ? 'Khách' : 'Trợ lý', m.role === 'assistant' && m.source ? el('span', { class: 'pill ' + (isLlm(m.source) ? 's-pending' : 's-closed') }, SRC[m.source] || m.source) : '', m.ms != null ? el('span', { class: 'ms' }, m.ms + ' ms') : ''),
-            el('div', { class: 'txt' }, m.content)))));
+          el('div', { class: 'bd' },
+            el('div', { class: 'verdict' }, pillOf(d.conversation.outcome, d.labels), el('span', {}, d.conversation.outcomeNote || 'Chưa phân tích: bấm "Phân tích lại".')),
+            issuesBox(d.conversation.issues),
+            ...d.messages.map((m) => el('div', { class: 'msgrow ' + m.role },
+              el('div', { class: 'who' }, m.role === 'user' ? 'Khách' : 'Trợ lý', m.role === 'assistant' && m.source ? el('span', { class: 'pill ' + (isLlm(m.source) ? 's-pending' : 's-closed') }, SRC[m.source] || m.source) : '', m.ms != null ? el('span', { class: 'ms' }, m.ms + ' ms') : ''),
+              el('div', { class: 'txt' }, m.content)))));
         detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
+      let only = 'all';
+      const chips = el('div', { class: 'chips' });
+      const tableHolder = el('div', {});
+      const drawList = () => {
+        const L = list.labels;
+        chips.replaceChildren(...[['all', 'Tất cả (' + list.conversations.length + ')'], ['bad', 'Cần xem lại'], ...Object.keys(L).map((k) => [k, L[k] + (list.summary[k] ? ' (' + list.summary[k] + ')' : '')])].map(([k, l]) => el('button', { class: 'chip', 'aria-pressed': String(only === k), onclick: () => { only = k; drawList(); } }, l)));
+        const rows = list.conversations.filter((c) => only === 'all' || (only === 'bad' ? BAD.has(c.outcome) || c.issues.length : c.outcome === only));
+        tableHolder.replaceChildren(rows.length ? el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...['Cập nhật', 'Câu đầu tiên', 'Lượt', 'Qua AI', 'Kết cục cuối', 'Lỗi'].map((h) => el('th', {}, h))),
+          ...rows.map((c) => el('tr', { class: 'click', onclick: () => openConv(c.id) },
+            el('td', {}, new Date(c.updatedAt).toLocaleString('vi-VN')), el('td', {}, (c.firstUser || '').slice(0, 60)), el('td', {}, String(Math.floor(c.msgCount / 2))), el('td', {}, String(c.llmCount)),
+            el('td', {}, pillOf(c.outcome, L)), el('td', {}, c.issues.length ? String(c.issues.length) : '')))))) : el('p', { class: 'muted' }, 'Không có cuộc chat nào ở mục này.'));
+      };
+      drawList();
+      const reBtn = el('button', { class: 'btn main', onclick: async () => {
+        reBtn.disabled = true; reBtn.textContent = 'Đang phân tích…';
+        try { const r = await api('/admin/conversations/analyze', 'POST'); list = await api('/admin/conversations?limit=200'); drawList(); detail.hidden = true; flash('Đã phân tích lại ' + r.analyzed + ' cuộc chat'); }
+        catch (e) { flash(e.message, false); }
+        reBtn.disabled = false; reBtn.textContent = 'Phân tích lại';
+      } }, 'Phân tích lại');
       tab.replaceChildren(kp,
+        card('Lịch sử chat', reBtn, chips, tableHolder, el('p', { class: 'hint' }, 'Mọi cuộc chat được lưu lại. "Phân tích lại" đọc lại toàn bộ chat để đánh dấu khách đi đến đâu (đặt phòng, bỏ dở, im lặng…) và tìm lỗi (bot không biết, AI lỗi, khách hỏi lại, trả lời chậm). Bấm một dòng để xem chi tiết.')),
+        detail,
         card('Tầng nào đang trả lời khách (7 ngày)', null, byTbl, el('p', { class: 'hint' }, 'Tầng "code/dữ liệu" trả lời trong vài mili giây và không tốn AI. Càng nhiều càng nhanh, càng rẻ.')),
-        card('Câu hỏi hay phải gọi AI nhất', null, top, el('p', { class: 'hint' }, 'Nếu thấy một câu lặp lại nhiều, hãy thêm vào "Câu hỏi thường gặp" để lần sau trả lời ngay.')),
-        card('Hội thoại gần đây', null, list.conversations.length ? el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...['Cập nhật', 'Câu đầu tiên', 'Lượt', 'Qua AI', 'Trạng thái'].map((h) => el('th', {}, h))), ...rows)) : el('p', { class: 'muted' }, 'Chưa có hội thoại nào.')),
-        detail);
+        card('Câu hỏi hay phải gọi AI nhất', null, top, el('p', { class: 'hint' }, 'Nếu thấy một câu lặp lại nhiều, hãy thêm vào "Câu hỏi thường gặp" để lần sau trả lời ngay.')));
     },
 
     async scripts() {
