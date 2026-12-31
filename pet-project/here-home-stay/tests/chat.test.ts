@@ -24,7 +24,7 @@ test('CHAT-03 hỏi phòng trống: thu ngày, không xác nhận còn phòng', 
   const ctx = makeCtx();
   const r = await say(ctx, null, 'Cuối tuần này còn phòng cho 2 người không?');
   assert.equal(r.state, 'collecting_booking');
-  assert.match(r.reply, /chưa thể xác nhận/);
+  assert.match(r.reply, /xác nhận lại sau/); assert.doesNotMatch(r.reply, /còn phòng/); // không hứa còn phòng
   assert.match(r.reply, /ngày nhận phòng/);
 });
 

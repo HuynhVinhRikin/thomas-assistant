@@ -599,7 +599,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
         }
       } else if (step.consumed || startedNow) {
         reply = [...step.errors, step.prompt].join(' ');
-        if (startedNow && !step.errors.length) reply = 'Dạ em sẽ ghi nhận yêu cầu để chủ homestay kiểm tra phòng trống (em chưa thể xác nhận còn phòng ngay được ạ). ' + step.prompt;
+        if (startedNow && !step.errors.length) reply = 'Dạ em ghi nhận yêu cầu đặt phòng cho anh/chị nhé, chủ homestay sẽ xác nhận lại sau ạ. ' + step.prompt;
       } else if (isBookIntent(n) || CHANGE_Q.test(n)) {
         reply = step.prompt; // khách nhắc lại ý đặt phòng: hỏi tiếp bước còn thiếu, khỏi gọi AI
       } else {
