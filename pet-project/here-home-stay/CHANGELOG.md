@@ -1,5 +1,12 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.4.2
+Từ test CONV-04 (khách phân vân, so sánh) trên server (0.4.1), cả 3 lượt đầu sai, lượt 3 AI bịa giá:
+- So sánh phòng ("phân vân giữa Bãi Dứa với Bãi Sau, khác nhau sao"): bảng từng mục từ trường dữ liệu (giá ngày thường/cuối tuần/lễ, sức chứa, nhà vệ sinh, hướng nhìn, tiện nghi), mục chưa xác nhận ghi rõ, nói phòng nào rẻ hơn. Nhớ cặp phòng đang so: "phòng nào rẻ hơn, cuối tuần thì sao" trả giá của đúng hai phòng đó.
+- Khách nhắc chỗ khác ("bên kia có 450k thôi", Agoda, Traveloka…): câu soạn sẵn "anh/chị cứ so sánh thoải mái", giá thấp nhất bên mình theo dữ liệu, không giảm giá, không nói về chỗ kia.
+- Kiểm tra trước khi gửi: câu AI viết có số tiền không có trong dữ liệu homestay thì không gửi (trước đây AI chép "450k" của chỗ khác thành giá Here).
+- Câu cả câu đã khớp một luật trọn ý (so sánh, chê giá, thuộc tính phòng, gia đình, đoàn đông) thì không tách ý nữa.
+
 ## 0.4.1
 Từ test CONV-03c trên server (0.4.0):
 - "nhóm 9 người thuê nguyên căn 16/1 tới 17/1 nha" chỉ tư vấn + tra lịch cả nhà, chưa mở luồng đặt; "chốt/đặt/lấy/giữ nguyên căn" mới mở luồng đặt (dùng lại ngày, số khách).

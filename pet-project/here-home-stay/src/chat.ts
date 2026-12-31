@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 import { createBooking, normalizeContact, type BookingCtx } from './bookings.js';
-import { buildContext, coreContext, findRoom, getHomestay, vnd, type Homestay } from './knowledge.js';
+import { buildContext, coreContext, findRoom, findRooms, getHomestay, vnd, type Homestay } from './knowledge.js';
 import { SYSTEM_PROMPT, type LlmClient } from './llm.js';
 import type { SheetSync } from './sheets.js';
 import { HttpError, newId, normalize, nowISO, todayISO, type Clock } from './util.js';
@@ -31,6 +31,7 @@ export interface Draft {
   availAsk?: boolean; // khách HỎI phòng trống (chưa muốn đặt): chờ ngày + số khách để tra lịch, không mở luồng đặt
   availIn?: string;   // ngày nhận phòng khách đã nói khi hỏi phòng trống (để không hỏi lại)
   whole?: boolean;    // đặt thuê nguyên căn (không chọn phòng lẻ)
+  compare?: string[]; // các phòng khách đang so sánh
   // Khách đã cho trong cuộc chat, giữ qua mọi lần đặt/hủy để khỏi hỏi lại. Chuyến đi (số khách, ngày, phòng) luôn giữ;
   // tên/SĐT chỉ có khi KHÁCH TỰ ĐƯA, và bị xóa ngay khi khách từ chối để lại liên hệ hoặc bảo xóa.
   known?: { name?: string; contact?: string; guests?: number; checkIn?: string; checkOut?: string; roomId?: string };
@@ -282,6 +283,34 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   if (has(/(ban la ai|ban la bot|la nguoi hay may|ai dang tra loi)/)) return { kind: 'who', text: `Dạ em là trợ lý ảo của ${h.name}, hỗ trợ anh/chị xem phòng, giá, chính sách và gửi yêu cầu đặt phòng ạ.` };
   const ans = (kind: string, t: string, cards?: RoomCards) => ({ kind, text: t, ...(cards ? { cards } : {}) });
   const owner = contactLine(h);
+  // So sánh 2+ phòng ("phân vân giữa Bãi Dứa với Bãi Sau", "phòng nào rẻ hơn"): bảng từng mục từ TRƯỜNG dữ liệu, mục chưa xác nhận ghi rõ
+  const many = findRooms(h, original);
+  if (many.length >= 2 && has(/(khac|so sanh|phan van|nen chon|chon phong nao|hon|giua|hay la|\bvs\b|cai nao|phong nao|cuoi tuan|ngay le)/)) {
+    const rs = many.slice(0, 3);
+    const wk = (r: (typeof rs)[number]) => {
+      const t = normalize(r.description ?? '');
+      const w = r.priceWeekendVnd ?? (Number(t.match(/cuoi tuan ([\d.]+)d/)?.[1].replace(/\./g, '')) || null);
+      const l = r.priceHolidayVnd ?? (Number(t.match(/\ble ([\d.]+)d/)?.[1].replace(/\./g, '')) || null);
+      return { w, l };
+    };
+    const unk = (r: (typeof rs)[number], label: string) => (r.unconfirmed ?? []).some((u) => normalize(u).includes(normalize(label)));
+    const val = (r: (typeof rs)[number], v: string | undefined, label: string) => (v && !unk(r, label) ? v.toLowerCase() : 'chưa xác nhận');
+    const line = (label: string, f: (r: (typeof rs)[number]) => string) => `• ${label}: ` + rs.map((r) => `${r.name} ${f(r)}`).join('; ');
+    const priceOnly = has(/(re hon|dat hon|nao re|nao dat|gia|bao nhieu|cuoi tuan|ngay le)/) && !has(/(khac|so sanh|phan van|nen chon)/);
+    const rows = [
+      line('Giá', (r) => { const { w, l } = wk(r); return `từ ${r.priceFromVnd != null ? vnd(r.priceFromVnd) : 'chưa có'}/đêm${w ? `, cuối tuần ${vnd(w)}` : ''}${l ? `, lễ ${vnd(l)}` : ''}`; }),
+      ...(priceOnly ? [] : [
+        line('Sức chứa', (r) => `tối đa ${r.maxGuests ?? '?'} khách${unk(r, 'suc chua') ? ' (chưa xác nhận)' : ''}`),
+        line('Nhà vệ sinh', (r) => val(r, r.bathroom, 'nha ve sinh')),
+        line('Hướng nhìn', (r) => val(r, r.view, 'huong nhin')),
+        line('Tiện nghi', (r) => (r.amenities.length && !unk(r, 'tien nghi') ? r.amenities.join(', ').toLowerCase() : 'chưa xác nhận')),
+      ]),
+    ];
+    const priced = rs.filter((r) => r.priceFromVnd != null).sort((a, b) => a.priceFromVnd! - b.priceFromVnd!);
+    const cheap = priced.length >= 2 && priced[0].priceFromVnd! < priced[1].priceFromVnd! ? `${priced[0].name} rẻ hơn ${vnd(priced[1].priceFromVnd! - priced[0].priceFromVnd!)}/đêm (giá ngày thường).` : '';
+    const anyUnk = rs.some((r) => (r.unconfirmed ?? []).length);
+    return ans('compare', `Dạ so sánh ${rs.map((r) => r.name).join(' và ')}:\n${rows.join('\n')}${cheap ? '\n' + cheap : ''}${anyUnk && !priceOnly && owner ? `\nMục "chưa xác nhận" anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
+  }
   // Gia đình có bé hỏi ở chung / sức chứa: trả bằng dữ liệu sức chứa + chính sách trẻ em; thiếu mục nào nói rõ, không đoán
   const raw = normalize(original);
   if ((CHILD.test(raw) || CHILD.test(n)) && !/(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|may chieu|ban lam viec|ve sinh|\bwc\b|rong nhat|dien tich|\bview\b|giuong)/.test(n) && /(o chung|chung phong|ngu chung|o duoc|duoc (khong|ko|k|hong|ha)|ok (khong|ko|k)|phong nao|co phong|vua (khong|ko|k)|tinh tien|phu thu|tinh phi|mat phi|du cho)/.test(raw)) {
@@ -316,7 +345,9 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   // Chê đắt / so sánh chỗ khác: đồng cảm, nêu điểm có thật trong dữ liệu, không giảm giá, không nói xấu chỗ khác
   if (has(/(mac qua|dat qua|hoi dat|re hon|gia cao|qua dat|cho khac)/)) {
     const pts = h.description.split(/(?<=\.)\s+/).filter((x) => /phòng khách|bếp|giặt|sấy|yên tĩnh|nghỉ ngơi/i.test(x)).slice(0, 2).join(' ');
-    return ans('price_objection', `Dạ em hiểu ạ, giá còn tuỳ nhu cầu của mình. ${pts ? 'Điểm riêng của Here: ' + pts + ' ' : ''}Giá em báo là giá tham khảo, em không tự giảm được${owner ? `; anh/chị cần trao đổi giá thì liên hệ chủ homestay qua ${owner} nhé` : ''}.`.replace(/\s+/g, ' '));
+    const low = h.rooms.filter((r) => r.priceFromVnd != null).sort((a, b) => a.priceFromVnd! - b.priceFromVnd!)[0];
+    const lead = has(/cho khac/) ? `Dạ vâng, anh/chị cứ so sánh thoải mái ạ.${low ? ` Bên em giá tham khảo từ ${vnd(low.priceFromVnd!)}/đêm (phòng ${low.name}).` : ''}` : 'Dạ em hiểu ạ, giá còn tuỳ nhu cầu của mình.';
+    return ans('price_objection', `${lead} ${pts ? 'Điểm riêng của Here: ' + pts + ' ' : ''}Giá em báo là giá tham khảo, em không tự giảm được${owner ? `; anh/chị cần trao đổi giá thì liên hệ chủ homestay qua ${owner} nhé` : ''}.`.replace(/\s+/g, ' '));
   }
   // Khách muốn cân nhắc / hỏi lại người đi cùng: chào lịch sự, không ép, không đẩy sang AI
   if (has(/(de (minh|toi|em|chi|anh|mk) (suy nghi|xem|coi|tinh|hoi)|suy nghi (them|da|lai)|hoi lai (ban|nguoi|gia dinh|chong|vo|nhom|moi nguoi))/)) {
@@ -473,6 +504,19 @@ function bumpUsage(db: Db, cfg: Config, clock: Clock, inTok = 0, outTok = 0, cha
 
 export function usageToday(db: Db, cfg: Config, clock: Clock) {
   return (db.prepare('SELECT * FROM usage WHERE day = ?').get(todayISO(cfg, clock)) as any) ?? { chats: 0, input_tokens: 0, output_tokens: 0 };
+}
+
+/** Số tiền trong câu AI viết mà KHÔNG có trong dữ liệu homestay (vd chép giá "450k" của chỗ khác thành giá Here): không gửi. */
+export function badMoney(h: Homestay, text: string): boolean {
+  const ok = new Set<number>();
+  for (const m of JSON.stringify(h).matchAll(/\d{1,3}(?:[.,]\d{3})+|\d{4,}/g)) ok.add(Number(m[0].replace(/[.,]/g, '')));
+  for (const m of text.matchAll(/(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(k\b|nghìn|ngàn|tr\b|triệu|đ\b|đồng|vnđ|vnd)?/gi)) {
+    const raw = m[1], unit = (m[2] ?? '').toLowerCase();
+    let v = Number(raw.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.'));
+    if (unit === 'k' || unit === 'nghìn' || unit === 'ngàn') v *= 1000; else if (unit === 'tr' || unit === 'triệu') v *= 1_000_000;
+    if (v >= 50_000 && v <= 100_000_000 && (unit || /[.,]\d{3}/.test(raw)) && !ok.has(Math.round(v))) return true;
+  }
+  return false;
 }
 
 /** Đứng sau "Dạ": hạ chữ đầu, trừ khi câu mở bằng tên phòng / tên homestay. */
@@ -775,11 +819,18 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     if (R.data) {
       const isLabel = h.widget.quickReplies.some((q) => fixTypos(q) === n);
       // Câu dài vẫn cho qua tầng dữ liệu nếu là chê đắt / cân nhắc / nguyên căn (khách hay nói dài ở các ý này)
+      // Đang so 2 phòng, câu sau không nói tên ("phòng nào rẻ hơn, cuối tuần thì sao"): áp lại cặp phòng đó
+      if (draft.compare?.length && !findRoom(h, message) && /(re hon|dat hon|nao re|nao dat|nao hon|cuoi tuan|ngay le|khac|nen chon|chon phong nao|cai nao)/.test(n) && !/cho khac/.test(n)) {
+        const names = draft.compare.map((id) => h.rooms.find((r) => r.id === id)?.name).filter(Boolean).join(' với ');
+        const c = dataAnswer(h, `${fixTypos(names)} ${n}`, true, `${names} ${message}`);
+        if (c?.kind === 'compare') { source = 'data'; return c.text; }
+      }
       const familyQ = CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message));
       const whole = dataAnswer(h, n, true, message);
-      const multi = !familyQ && wordCount(message) > 9 && splitClauses(message).length >= 2 && whole?.kind !== 'room_facts'; // câu dài nhiều ý: để khối tách ý bên dưới trả lời đủ
-      if (isLabel || wordCount(message) <= 9 || (!multi && (/(mac qua|dat qua|re hon|cho khac|suy nghi|hoi lai|nguyen can|may chieu|ban lam viec)/.test(n) || /(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|san thuong|ve sinh|\bwc\b|rong nhat|dien tich)/.test(n) || (CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message)))))) {
+      const multi = !familyQ && wordCount(message) > 9 && splitClauses(message).length >= 2 && !['room_facts', 'price_objection', 'compare', 'family', 'group'].includes(whole?.kind ?? ''); // câu dài nhiều ý: để khối tách ý bên dưới trả lời đủ
+      if (isLabel || wordCount(message) <= 9 || findRooms(h, message).length >= 2 || (!multi && (/(mac qua|dat qua|re hon|cho khac|suy nghi|hoi lai|nguyen can|may chieu|ban lam viec)/.test(n) || /(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|san thuong|ve sinh|\bwc\b|rong nhat|dien tich)/.test(n) || (CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message)))))) {
         const a = pinned(n, message) || dataAnswer(h, n, true, message);
+        if (a?.kind === 'compare') draft.compare = findRooms(h, message).slice(0, 3).map((r) => r.id);
         if (a) { source = isLabel ? 'label' : 'data'; cards = a.cards; return a.text; }
       }
     }
@@ -895,7 +946,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       bumpUsage(db, cfg, clock, r.inputTokens, r.outputTokens);
       const bare = /^chua co thong tin( xac nhan)?[.! ]*$/.test(normalize(r.text ?? '')); // model nhỏ hay chỉ lặp đúng cụm này
       const safe = r.text && !bare ? guardReply(r.text) : null;
-      if (!safe) { handoff = true; source = 'llm_guard'; return unk(); }
+      if (!safe || badMoney(h, safe)) { handoff = true; source = 'llm_guard'; return unk(); }
       if (ck) cacheSetA(db, ck, safe);
       return safe;
     } catch (e) {

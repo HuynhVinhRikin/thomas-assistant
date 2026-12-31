@@ -306,3 +306,22 @@ test('CONV-03c: "thuê nguyên căn + ngày" chỉ tư vấn + lịch cả nhà;
   assert.equal(r.state, 'collecting_booking'); assert.match(r.reply, /9 khách, thuê nguyên căn/);
   assert.doesNotMatch(r.reply, /phù hợp 9 khách/);
 });
+
+test('CONV-04 so sánh phòng: bảng từng mục; câu sau áp cặp phòng; "bên kia 450k" không để AI bịa giá; AI viết số tiền lạ bị chặn', async () => {
+  const { badMoney } = await import('../src/chat.js');
+  assert.equal(badMoney(here, 'A có thể thuê phòng ở Here Vũng Tàu với giá 450.000đ/đêm.'), true);
+  assert.equal(badMoney(here, 'Bãi Dứa giá 550.000đ/đêm'), false);
+  assert.equal(badMoney(here, 'gọi hotline 0326 088 399'), false);
+  const { ctx, writer } = ctxWith({});
+  let r: any = await say(ctx, null, 'e ơi a đang phân vân giữa Bãi Dứa với Bãi Sau, khác nhau sao e');
+  assert.match(r.reply, /so sánh Bãi Dứa và Bãi Sau/); assert.match(r.reply, /Nhà vệ sinh: Bãi Dứa dùng chung; Bãi Sau chưa xác nhận/);
+  r = await say(ctx, r.conversationId, 'phòng nào rẻ hơn, cuối tuần thì sao');
+  assert.match(r.reply, /cuối tuần 750\.000đ/); assert.match(r.reply, /Bãi Dứa rẻ hơn 50\.000đ/);
+  r = await say(ctx, r.conversationId, 'để a so với bên khác đã, bên kia có 450k thôi');
+  assert.match(r.reply, /so sánh thoải mái/); assert.doesNotMatch(r.reply, /450/);
+  assert.equal(writer.length, 0);
+  const llm = { async generate() { return { text: 'Dạ bên em có phòng giá 450.000đ/đêm ạ.', inputTokens: 1, outputTokens: 1 }; } };
+  const c2 = makeCtx({ ...LIVE, NLU_MODE: 'off' }, llm as any, (async () => new Response('{}', { status: 500 })) as any); saveHomestay(c2.db, here);
+  const g: any = await say(c2, null, 'mình muốn hỏi chút về chuyện ở bên đó mùa mưa có ổn không nhỉ bạn ơi');
+  assert.equal(g.source, 'llm_guard');
+});

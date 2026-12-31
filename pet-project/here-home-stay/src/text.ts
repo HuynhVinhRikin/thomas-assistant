@@ -83,6 +83,7 @@ const CANON: [RegExp, string][] = [
   [/\b(xe hoi|xe \d{1,2} cho|o to)\b/g, 'oto'],
   [/\b(bao|thue|muon|o|dat|lay) (nguyen|ca|tron|het) (cai |ca |)(nha|can|homestay|cho)\b/g, '$1 nguyen can'],
   [/\b(bao ca nha|bao nha|ca nha|ca can)\b/g, 'nguyen can'],
+  [/\b(ben (kia|khac)|noi khac|cho kia|homestay khac|khach san khac|tren mang|agoda|booking com|traveloka)\b/g, 'cho khac'],
   [/\b(mang (cho|meo)|cho meo|thu nuoi)\b/g, 'thu cung'],
   [/\b(sdt|so dt) (chu|cua chu|admin|homestay)/g, 'so dien thoai cua chu'],
   [/\bgap (admin|quan ly|nhan vien|ai do)\b/g, 'gap chu nha'],

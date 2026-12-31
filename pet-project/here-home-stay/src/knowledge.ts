@@ -141,6 +141,12 @@ export function coreContext(h: Homestay): string {
     `Hotline: ${v(h.contact.phone)}; Zalo: ${v(h.contact.zaloUrl)}`].join('\n');
 }
 
+/** Mọi phòng được nhắc trong câu, theo thứ tự xuất hiện ("giữa Bãi Dứa với Bãi Sau"). */
+export function findRooms(h: Homestay, text: string): Room[] {
+  const n = normalize(text);
+  return h.rooms.map((r) => ({ r, i: n.indexOf(normalize(r.name).replace(/[\[\]]/g, '')) })).filter((x) => x.i >= 0 && x.r.name).sort((a, b) => a.i - b.i).map((x) => x.r);
+}
+
 export function findRoom(h: Homestay, text: string): Room | null {
   const n = normalize(text);
   for (const r of h.rooms) {
