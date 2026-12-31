@@ -80,7 +80,7 @@
     <h2>API keys</h2>
     <div class="row"><input id="keyName" placeholder="Tên người/ứng dụng dùng key" style="flex:1;min-width:220px"><button class="btn primary" id="newKey">Tạo key</button></div>
     <pre id="newKeyOut" hidden></pre>
-    <table style="margin-top:12px"><thead><tr><th>Tên</th><th>Key</th><th>Tạo lúc</th><th></th></tr></thead><tbody id="keyRows"></tbody></table>
+    <table style="margin-top:12px"><thead><tr><th>Tên</th><th>Key</th><th>Tạo lúc</th><th id="usageHead">Tháng này</th><th></th></tr></thead><tbody id="keyRows"></tbody></table>
   </section>
 
   <section class="card" id="playSec">
@@ -149,7 +149,7 @@ async function loadKeys() {
     const { keys } = await api('/api/admin/keys');
     $('keyRows').replaceChildren(...keys.map((k) => {
       const tr = document.createElement('tr');
-      [k.name, k.prefix + '…', new Date(k.created).toLocaleString('vi-VN')].forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.append(td); });
+      [k.name, k.prefix + '…', new Date(k.created).toLocaleString('vi-VN'), `${k.usage.requests} req · ${k.usage.llm} LLM · ${k.usage.tokens} token`].forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.append(td); });
       const td = document.createElement('td'); const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Thu hồi';
       b.onclick = async () => { if (confirm('Thu hồi key "' + k.name + '"?')) { await api('/api/admin/keys/' + k.id, 'DELETE'); loadKeys(); } };
       td.append(b); tr.append(td); return tr;

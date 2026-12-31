@@ -60,5 +60,15 @@ test('request trùng chạy đồng thời được gộp', async () => {
 test('validate: rỗng, sai role, quá dài', async () => {
   await assert.rejects(ask('   '), { status: 400 });
   await assert.rejects(pipeline.run([{ role: 'hacker', content: 'x' }]), { status: 400 });
-  await assert.rejects(ask('a'.repeat(5000)), { status: 413 });
+  await assert.rejects(ask("a".repeat(30000)), { status: 413 });
+});
+
+test('có system prompt của khách thì không dùng rules/faq của Thomas', async () => {
+  const r = await pipeline.run([{ role: 'system', content: 'Bạn là trợ lý homestay.' }, { role: 'user', content: 'xin chào' }]);
+  assert.equal(r.stage, 'llm');
+});
+
+test('system prompt dài (>4000 ký tự) vẫn được chấp nhận', async () => {
+  const r = await pipeline.run([{ role: 'system', content: 'ngữ cảnh '.repeat(1000) }, { role: 'user', content: 'phòng nào rẻ nhất?' }]);
+  assert.equal(r.stage, 'llm');
 });

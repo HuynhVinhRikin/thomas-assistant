@@ -7,6 +7,7 @@ import * as keys from './lib/keys.js';
 import * as ollama from './lib/ollama.js';
 import * as pipeline from './lib/pipeline.js';
 import * as auth from './lib/auth.js';
+import * as usage from './lib/usage.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 
@@ -78,6 +79,7 @@ async function chatCompletions(req, res) {
     opts.signal = ac.signal;
     try {
       const r = await pipeline.run(body.messages, opts, (d) => { start(); res.write(chunk({ content: d })); });
+      usage.record(k.id, r);
       if (!started) { start(); res.write(chunk({ content: r.text })); }
       res.write(chunk({}, 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
       res.end();
@@ -89,6 +91,7 @@ async function chatCompletions(req, res) {
   }
 
   const r = await pipeline.run(body.messages, opts);
+  usage.record(k.id, r);
   json(res, 200, {
     id, object: 'chat.completion', created, model,
     choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: 'stop' }],
@@ -109,7 +112,7 @@ async function admin(req, res, pathname) {
   }
   if (pathname === '/api/admin/model/pull' && m === 'POST') return json(res, 202, await ollama.startPull());
   if (pathname === '/api/admin/cache/clear' && m === 'POST') { pipeline.clearCache(); return json(res, 200, { ok: true }); }
-  if (pathname === '/api/admin/keys' && m === 'GET') return json(res, 200, { keys: keys.listKeys() });
+  if (pathname === '/api/admin/keys' && m === 'GET') return json(res, 200, { month: usage.month(), keys: keys.listKeys().map((k) => ({ ...k, usage: usage.get(k.id) })) });
   if (pathname === '/api/admin/keys' && m === 'POST') {
     const b = await readJson(req);
     return json(res, 201, { key: keys.createKey(b.name), note: 'Chỉ hiển thị một lần, hãy lưu lại.' });
