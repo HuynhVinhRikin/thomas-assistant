@@ -1,0 +1,159 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { config, ROOT } from './lib/config.js';
+import * as keys from './lib/keys.js';
+import * as ollama from './lib/ollama.js';
+import * as pipeline from './lib/pipeline.js';
+import * as auth from './lib/auth.js';
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
+
+// ---------- helpers ----------
+const json = (res, status, body, headers = {}) => {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers });
+  res.end(JSON.stringify(body));
+};
+const err = (res, status, code, message, h) => json(res, status, { error: { code, message } }, h);
+
+async function readJson(req) {
+  let size = 0; const parts = [];
+  for await (const c of req) { size += c.length; if (size > 64 * 1024) throw Object.assign(new Error('Body quá lớn'), { status: 413 }); parts.push(c); }
+  if (!parts.length) return {};
+  try { return JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { throw Object.assign(new Error('JSON không hợp lệ'), { status: 400 }); }
+}
+const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+const safeEq = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const isAdmin = (req) => { if (auth.hasSession(req)) return true; const t = bearer(req); return !!t && safeEq(t, config.adminToken); };
+const ip = (req) => req.socket.remoteAddress || '?';
+const secure = (req) => req.headers['x-forwarded-proto'] === 'https';
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+
+// rate limit cửa sổ trượt 60s theo key
+const hits = new Map();
+function rateLimit(id) {
+  const now = Date.now();
+  const arr = (hits.get(id) || []).filter((t) => now - t < 60_000);
+  if (arr.length >= config.rateLimitPerMin) { hits.set(id, arr); return Math.ceil((60_000 - (now - arr[0])) / 1000); }
+  arr.push(now); hits.set(id, arr);
+  return 0;
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.some((t) => now - t < 60_000)) hits.delete(k); }, 60_000).unref();
+
+// ---------- static (whitelist) ----------
+const PAGES = { '/': 'index.html' };
+function serveStatic(req, res, pathname) {
+  const isPlatform = pathname === '/platform';
+  let rel = isPlatform ? (auth.hasSession(req) ? 'platform.html' : 'login.html') : PAGES[pathname] || (/^\/(assets|img)\//.test(pathname) ? decodeURIComponent(pathname.slice(1)) : null);
+  if (!rel) return false;
+  const abs = path.resolve(ROOT, rel);
+  if (!abs.startsWith(ROOT + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return false;
+  res.writeHead(200, { 'content-type': MIME[path.extname(abs).toLowerCase()] || 'application/octet-stream', 'cache-control': rel.endsWith('.html') ? 'no-store' : 'public, max-age=86400', ...(isPlatform ? { 'x-robots-tag': 'noindex' } : {}) });
+  fs.createReadStream(abs).pipe(res);
+  return true;
+}
+
+// ---------- /v1/chat/completions (tương thích OpenAI) ----------
+async function chatCompletions(req, res) {
+  const token = bearer(req);
+  const k = isAdmin(req) ? { id: 'admin', name: 'admin' } : keys.verifyKey(token);
+  if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
+  const wait = rateLimit(k.id);
+  if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
+
+  const body = await readJson(req);
+  const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024) };
+  const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
+  const created = Math.floor(Date.now() / 1000);
+  const model = config.model;
+  const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+
+  if (body.stream) {
+    let started = false;
+    const start = () => { if (!started) { started = true; res.writeHead(200, { ...CORS, 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(chunk({ role: 'assistant' })); } };
+    const ac = new AbortController();
+    res.on('close', () => ac.abort());
+    opts.signal = ac.signal;
+    try {
+      const r = await pipeline.run(body.messages, opts, (d) => { start(); res.write(chunk({ content: d })); });
+      if (!started) { start(); res.write(chunk({ content: r.text })); }
+      res.write(chunk({}, 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
+      res.end();
+    } catch (e) {
+      if (!started) throw e;
+      res.write(`data: ${JSON.stringify({ error: { code: e.code || 'internal', message: e.message } })}\n\n`); res.end();
+    }
+    return;
+  }
+
+  const r = await pipeline.run(body.messages, opts);
+  json(res, 200, {
+    id, object: 'chat.completion', created, model,
+    choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: 'stop' }],
+    usage: { ...r.usage, total_tokens: r.usage.prompt_tokens + r.usage.completion_tokens },
+    thomas: { stage: r.stage, ms: r.ms }, // tầng nào đã trả lời: rules | faq | cache | coalesce | llm
+  }, { ...CORS, 'x-pipeline-stage': r.stage });
+}
+
+// ---------- admin ----------
+async function admin(req, res, pathname) {
+  if (!isAdmin(req)) return err(res, 401, 'unauthorized', 'Sai admin token');
+  const m = req.method;
+  if (pathname === '/api/admin/status' && m === 'GET') {
+    return json(res, 200, {
+      model: config.model, ...(await ollama.modelInfo()), pull: ollama.pull,
+      queue: ollama.queueStats(), cache: pipeline.cacheSize(), stats: pipeline.stats,
+    });
+  }
+  if (pathname === '/api/admin/model/pull' && m === 'POST') return json(res, 202, await ollama.startPull());
+  if (pathname === '/api/admin/cache/clear' && m === 'POST') { pipeline.clearCache(); return json(res, 200, { ok: true }); }
+  if (pathname === '/api/admin/keys' && m === 'GET') return json(res, 200, { keys: keys.listKeys() });
+  if (pathname === '/api/admin/keys' && m === 'POST') {
+    const b = await readJson(req);
+    return json(res, 201, { key: keys.createKey(b.name), note: 'Chỉ hiển thị một lần, hãy lưu lại.' });
+  }
+  const del = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})$/);
+  if (del && m === 'DELETE') return keys.revokeKey(del[1]) ? json(res, 200, { ok: true }) : err(res, 404, 'not_found', 'Không có key này');
+  return err(res, 404, 'not_found', 'Không tìm thấy');
+}
+
+// ---------- server ----------
+const server = http.createServer(async (req, res) => {
+  const { pathname } = new URL(req.url, 'http://x');
+  try {
+    if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+    if (req.method === 'GET' && serveStatic(req, res, pathname)) return;
+    if (pathname === '/api/login' && req.method === 'POST') {
+      const b = await readJson(req);
+      const r = auth.login(ip(req), b.username, b.password);
+      if (r.error === 'locked') return err(res, 429, 'locked', `Sai quá nhiều lần. Thử lại sau ${r.minutes} phút.`);
+      if (r.error) return err(res, 401, 'invalid', 'Sai username hoặc password');
+      return json(res, 200, { ok: true }, { 'set-cookie': auth.cookie(r.sid, secure(req)) });
+    }
+    if (pathname === '/api/logout' && req.method === 'POST') {
+      auth.logout(auth.sessionId(req));
+      return json(res, 200, { ok: true }, { 'set-cookie': auth.cookie('', secure(req)) });
+    }
+    if (pathname === '/api/health') { const i = await ollama.modelInfo(); return json(res, 200, { ok: true, model: config.model, ready: i.installed }, CORS); }
+    if (pathname === '/v1/models' && req.method === 'GET') {
+      if (!isAdmin(req) && !keys.verifyKey(bearer(req))) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ', CORS);
+      return json(res, 200, { object: 'list', data: [{ id: config.model, object: 'model', owned_by: 'thomas' }] }, CORS);
+    }
+    if (pathname === '/v1/chat/completions' && req.method === 'POST') return await chatCompletions(req, res);
+    if (pathname.startsWith('/api/admin/')) return await admin(req, res, pathname);
+    err(res, 404, 'not_found', 'Không tìm thấy');
+  } catch (e) {
+    if (res.headersSent) return res.end();
+    const status = e.status || 500;
+    if (status === 500) console.error(e);
+    err(res, status, e.code || 'internal', status === 500 ? 'Lỗi server' : e.message, CORS);
+  }
+});
+
+server.listen(config.port, () => {
+  console.log(`Thomas platform  → http://localhost:${config.port}/platform`);
+  console.log(`Model: ${config.model}  |  Ollama: ${config.ollamaUrl}`);
+  console.log(auth.isConfigured() ? 'Đăng nhập /platform: đã cấu hình tài khoản.' : '⚠ Chưa có tài khoản — chạy: npm run admin:set (trang /platform sẽ không đăng nhập được)');
+});

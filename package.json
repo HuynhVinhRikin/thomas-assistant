@@ -1,0 +1,14 @@
+{
+  "name": "thomas-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "model:pull": "node cli.js pull",
+    "model:status": "node cli.js status",
+    "admin:set": "node cli.js admin",
+    "key:create": "node cli.js key"
+  }
+}

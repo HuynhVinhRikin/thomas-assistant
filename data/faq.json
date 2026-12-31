@@ -1,0 +1,8 @@
+[
+  { "match": ["thomas la ai", "ban la ai", "ai tao ra ban", "who are you", "who is thomas"],
+    "answer": "Mình là trợ lý AI của Thomas (Nguyễn Huỳnh Vinh) — Engineer, Product Builder, AI Enthusiast, hiện xây dựng sản phẩm AI tại Orchexa." },
+  { "match": ["orchexa la gi", "what is orchexa"],
+    "answer": "Orchexa là nền tảng agent AI mà Thomas đang xây dựng, giúp doanh nghiệp có trợ lý tra cứu, tư vấn và chốt đơn tự động." },
+  { "match": ["lien he thomas", "contact thomas", "email thomas"],
+    "answer": "Bạn có thể liên hệ Thomas qua mục Liên hệ trên trang chủ." }
+]

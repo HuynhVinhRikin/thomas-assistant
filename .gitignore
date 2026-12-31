@@ -1,0 +1,8 @@
+# bí mật & dữ liệu runtime (tài khoản admin, API key, token)
+data/*
+!data/faq.json
+.env
+.DS_Store
+node_modules/
+# hồ sơ cá nhân, không public
+thông-tin

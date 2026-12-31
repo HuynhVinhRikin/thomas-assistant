@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thomas Platform — Qwen3 0.6B API</title>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--line:#262a33;--text:#eceef2;--muted:#9aa1ae;--accent:#7c9cff;--accent2:#ffb86b;--ok:#5fd39a;--bad:#ff7a7a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 24px}
+  nav{position:sticky;top:0;z-index:10;background:rgba(15,17,21,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
+  .logo{font-weight:700}.logo span{color:var(--accent)}
+  nav a.back{color:var(--muted);font-size:15px}nav a.back:hover{color:var(--text)}
+  h1{font-size:clamp(30px,5vw,44px);letter-spacing:-1px;margin:48px 0 8px}
+  h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);max-width:640px}
+  section{margin-top:40px}
+  h2{font-size:20px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat b{display:block;font-size:24px}.stat span{color:var(--muted);font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;width:100%}
+  input:focus,textarea:focus{outline:1px solid var(--accent)}
+  .btn{padding:10px 20px;border-radius:999px;font-weight:600;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit;font-weight:600;transition:.2s}
+  .btn.primary{background:var(--accent);color:#0b0d12;border-color:var(--accent)}
+  .btn:hover:not(:disabled){transform:translateY(-1px)}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line)}
+  .ok{color:var(--ok);border-color:var(--ok)}.bad{color:var(--bad);border-color:var(--bad)}.warn{color:var(--accent2);border-color:var(--accent2)}
+  .bar{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:12px 0 6px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .4s}
+  .flow{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+  .flow div{flex:1 1 130px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+  .flow b{display:block;color:var(--accent)}.flow span{color:var(--muted);font-size:13px}
+  pre{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font-size:13px;line-height:1.5}
+  table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500}
+  .muted{color:var(--muted);font-size:14px}
+  #answer{white-space:pre-wrap;margin-top:12px;min-height:24px}
+  footer{margin:60px 0 40px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><a href="/" class="logo">Thomas<span>.</span> <span style="color:var(--muted);font-weight:500">/ platform</span></a><span><a class="back" href="/">← Trang chủ</a> &nbsp;·&nbsp; <a class="back" href="#" id="logout">Đăng xuất</a></span></div></nav>
+
+<div class="wrap">
+  <h1>Thomas <em>Platform</em></h1>
+  <p class="sub">Chạy Qwen3 0.6B trên server riêng, mở API tương thích OpenAI cho người khác dùng. Câu hỏi đi qua lớp lọc và cache trước, chỉ câu thật sự cần mới vào LLM.</p>
+
+  <section class="card" id="modelCard">
+    <h2>Model</h2>
+    <div class="row" style="justify-content:space-between">
+      <div><b id="mName">qwen3:0.6b</b> <span class="muted">· ~523 MB</span><br>
+        <span id="bOllama" class="badge">Ollama …</span> <span id="bModel" class="badge">Model …</span></div>
+      <button class="btn primary" id="pullBtn">⬇ Tải model về server</button>
+    </div>
+    <div class="bar" id="barWrap" hidden><i id="bar"></i></div>
+    <p class="muted" id="pullMsg"></p>
+  </section>
+
+  <section id="statsSec">
+    <h2>Pipeline</h2>
+    <div class="flow" style="margin-bottom:14px">
+      <div><b>1 · Validate</b><span>rỗng, quá dài, sai định dạng</span></div>
+      <div><b>2 · Rules</b><span>chào hỏi, phép tính, giờ/ngày</span></div>
+      <div><b>3 · FAQ</b><span>câu hỏi có đáp án sẵn</span></div>
+      <div><b>4 · Cache</b><span>đã từng hỏi → trả lại ngay</span></div>
+      <div><b>5 · Coalesce</b><span>gộp request trùng đang chạy</span></div>
+      <div><b>6 · LLM</b><span>Qwen3 0.6B (hàng đợi)</span></div>
+    </div>
+    <div class="grid" id="stats"></div>
+    <p class="muted" style="margin-top:10px"><button class="btn" id="clearCache">Xoá cache</button></p>
+  </section>
+
+  <section class="card" id="keysSec">
+    <h2>API keys</h2>
+    <div class="row"><input id="keyName" placeholder="Tên người/ứng dụng dùng key" style="flex:1;min-width:220px"><button class="btn primary" id="newKey">Tạo key</button></div>
+    <pre id="newKeyOut" hidden></pre>
+    <table style="margin-top:12px"><thead><tr><th>Tên</th><th>Key</th><th>Tạo lúc</th><th></th></tr></thead><tbody id="keyRows"></tbody></table>
+  </section>
+
+  <section class="card" id="playSec">
+    <h2>Thử nhanh</h2>
+    <div class="row"><input id="apiKey" placeholder="API key (để trống = dùng phiên đăng nhập của anh)" type="password"></div>
+    <textarea id="prompt" rows="3" style="margin-top:10px" placeholder="Hỏi gì đó… thử “xin chào”, “12*(3+4)”, rồi hỏi một câu dài hai lần để thấy cache"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="send">Gửi</button><span id="stage" class="badge" hidden></span></div>
+    <div id="answer"></div>
+  </section>
+
+  <section>
+    <h2>Dùng API</h2>
+    <p class="muted" style="margin-bottom:10px">Tương thích OpenAI — dùng được với SDK <code>openai</code> bằng cách đổi <code>baseURL</code>.</p>
+    <pre id="curl"></pre>
+    <p class="muted">Mỗi response có thêm <code>thomas.stage</code> cho biết tầng nào đã trả lời (<code>rules · faq · cache · coalesce · llm</code>). Giới hạn mặc định 30 request/phút/key.</p>
+  </section>
+  <footer>© Thomas · Platform</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const base = location.origin;
+$('curl').textContent = `curl ${base}/v1/chat/completions \\
+  -H "Authorization: Bearer <API_KEY>" \\
+  -H "Content-Type: application/json" \\
+  -d '{"messages":[{"role":"user","content":"Giải thích RAG trong 2 câu"}]}'
+
+# Python
+from openai import OpenAI
+c = OpenAI(base_url="${base}/v1", api_key="<API_KEY>")
+print(c.chat.completions.create(model="qwen3:0.6b", messages=[{"role":"user","content":"Xin chào"}]).choices[0].message.content)`;
+
+const api = (path, method = 'GET', body) =>
+  fetch(path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+    .then(async (r) => { const j = await r.json().catch(() => ({})); if (r.status === 401) location.reload(); if (!r.ok) throw new Error(j.error?.message || r.status); return j; });
+const mb = (n) => (n / 1048576).toFixed(0) + ' MB';
+const badge = (el, text, cls) => { el.textContent = text; el.className = 'badge ' + cls; };
+let timer;
+
+async function refresh() {
+  try {
+    const s = await api('/api/admin/status');
+        $('mName').textContent = s.model;
+    badge($('bOllama'), s.ollama ? 'Ollama: chạy' : 'Ollama: không kết nối', s.ollama ? 'ok' : 'bad');
+    badge($('bModel'), s.installed ? `Model: đã cài (${mb(s.size)})` : 'Model: chưa cài', s.installed ? 'ok' : 'warn');
+    const p = s.pull, running = p.state === 'running';
+    $('pullBtn').disabled = running || !s.ollama;
+    $('pullBtn').textContent = running ? 'Đang tải…' : s.installed ? '⟳ Tải lại / cập nhật' : '⬇ Tải model về server';
+    $('barWrap').hidden = !running && p.state !== 'done';
+    const pct = p.total ? (p.completed / p.total) * 100 : p.state === 'done' ? 100 : 0;
+    $('bar').style.width = pct + '%';
+    $('pullMsg').textContent = !s.ollama ? 'Cần cài và chạy Ollama trên server trước (ollama.com).'
+      : running ? `${p.status} ${p.total ? mb(p.completed) + ' / ' + mb(p.total) + ' (' + pct.toFixed(0) + '%)' : ''}`
+      : p.state === 'error' ? '✗ ' + p.error : p.state === 'done' ? '✓ Tải xong' : '';
+    const st = s.stats, saved = st.total - st.llm;
+    const cells = [['Tổng request', st.total], ['Rules', st.rules], ['FAQ', st.faq], ['Cache', st.cache], ['Coalesce', st.coalesce], ['Vào LLM', st.llm],
+      ['Tiết kiệm LLM', st.total ? Math.round((saved / st.total) * 100) + '%' : '—'], ['Cache entries', s.cache], ['Hàng đợi', `${s.queue.active} chạy / ${s.queue.waiting} chờ`]];
+    $('stats').replaceChildren(...cells.map(([k, v]) => { const d = document.createElement('div'); d.className = 'stat'; const b = document.createElement('b'); b.textContent = v; const sp = document.createElement('span'); sp.textContent = k; d.append(b, sp); return d; }));
+    clearTimeout(timer); timer = setTimeout(refresh, running ? 1000 : 5000);
+  } catch (e) {
+    $('pullMsg').textContent = '✗ ' + e.message;
+  }
+}
+async function loadKeys() {
+  try {
+    const { keys } = await api('/api/admin/keys');
+    $('keyRows').replaceChildren(...keys.map((k) => {
+      const tr = document.createElement('tr');
+      [k.name, k.prefix + '…', new Date(k.created).toLocaleString('vi-VN')].forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.append(td); });
+      const td = document.createElement('td'); const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Thu hồi';
+      b.onclick = async () => { if (confirm('Thu hồi key "' + k.name + '"?')) { await api('/api/admin/keys/' + k.id, 'DELETE'); loadKeys(); } };
+      td.append(b); tr.append(td); return tr;
+    }));
+  } catch {}
+}
+$('logout').onclick = async (e) => { e.preventDefault(); await fetch('/api/logout', { method: 'POST' }); location.reload(); };
+$('pullBtn').onclick = async () => { $('pullBtn').disabled = true; try { await api('/api/admin/model/pull', 'POST'); } catch (e) { $('pullMsg').textContent = '✗ ' + e.message; } refresh(); };
+$('clearCache').onclick = async () => { await api('/api/admin/cache/clear', 'POST'); refresh(); };
+$('newKey').onclick = async () => {
+  const r = await api('/api/admin/keys', 'POST', { name: $('keyName').value || 'unnamed' });
+  $('newKeyOut').hidden = false; $('newKeyOut').textContent = r.key + '\n(Chỉ hiển thị một lần — hãy lưu lại)'; $('keyName').value = ''; loadKeys();
+};
+$('send').onclick = async () => {
+  const key = $('apiKey').value.trim();
+  $('answer').textContent = ''; $('stage').hidden = true; $('send').disabled = true;
+  try {
+    const r = await fetch('/v1/chat/completions', { method: 'POST', headers: { ...(key ? { authorization: 'Bearer ' + key } : {}), 'content-type': 'application/json' },
+      body: JSON.stringify({ stream: true, messages: [{ role: 'user', content: $('prompt').value }] }) });
+    if (!r.ok) throw new Error((await r.json()).error?.message || r.status);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf('\n\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/^data: /, ''); buf = buf.slice(i + 2);
+        if (line === '[DONE]') continue;
+        const j = JSON.parse(line);
+        if (j.error) throw new Error(j.error.message);
+        if (j.thomas) { $('stage').hidden = false; badge($('stage'), `tầng: ${j.thomas.stage} · ${j.thomas.ms} ms`, j.thomas.stage === 'llm' ? 'warn' : 'ok'); }
+        $('answer').textContent += j.choices?.[0]?.delta?.content || '';
+      }
+    }
+  } catch (e) { $('answer').textContent = '✗ ' + e.message; }
+  $('send').disabled = false; refresh();
+};
+refresh(); loadKeys();
+</script>
+</body>
+</html>
