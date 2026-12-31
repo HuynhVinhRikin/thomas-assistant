@@ -9,7 +9,7 @@ import { HttpError, newId, normalize, nowISO, todayISO, type Clock } from './uti
 import { classifySmallTalk, spamReason, wordCount } from './intent.js';
 import { effectiveDailyLimit, getScripts } from './settings.js';
 import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, type AvailResult } from './availability.js';
-import { fixTypos, isOffTopic } from './text.js';
+import { canon, fixTypos, isOffTopic } from './text.js';
 import { hybridRetrieve } from './kb.js';
 import { composeSystem } from './prompt.js';
 
@@ -199,7 +199,7 @@ export function recommendRooms(h: Homestay, n: string, original = ''): string | 
  * Trả null nếu không nhận ra ý. strict=true (dùng ở tầng định tuyến) thì bỏ các suy đoán rộng để câu phức tạp đi tiếp sang AI.
  */
 export function dataAnswer(h: Homestay, text: string, strict = false, original = text): { text: string; kind: string; cards?: RoomCards } | null {
-  const n = normalize(text);
+  const n = canon(normalize(text));
   const room = findRoom(h, text);
   const has = (re: RegExp) => re.test(n);
   if (has(/(ban la ai|ban la bot|la nguoi hay may|ai dang tra loi)/)) return { kind: 'who', text: `Dạ em là trợ lý ảo của ${h.name}, hỗ trợ anh/chị xem phòng, giá, chính sách và gửi yêu cầu đặt phòng ạ.` };
@@ -221,7 +221,7 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
     return ans('later', `Dạ vâng ạ, anh/chị cứ thong thả cân nhắc. Cần gì anh/chị cứ nhắn em${owner ? `, hoặc liên hệ chủ homestay qua ${owner}` : ''} nhé.`);
   }
   // Thuê nguyên căn / nhóm đông: lấy đúng mục FAQ nguyên căn, không đưa bảng giá từng phòng
-  if (has(/nguyen can|(nhom|doan|\b\d{1,2} (nguoi|khach)\b).{0,30}(o duoc|o dc|du cho|chua duoc|nhan duoc)/)) {
+  if (has(/nguyen can|(nhom|doan|\b\d{1,2} (nguoi|khach)\b).{0,30}(o duoc|o dc|du cho|chua duoc|nhan duoc|thi sao)|bao nhieu (nguoi|khach)|toi da .{0,15}(nguoi|khach)/) && !room) {
     const f = h.faq.find((x) => normalize(x.question + ' ' + x.answer).includes('nguyen can'));
     if (f) return ans('faq', 'Dạ ' + f.answer);
   }
@@ -245,6 +245,11 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
     return ans('avail_ask', `Dạ để kiểm tra ${room.name} còn trống không, anh/chị cho em xin ngày nhận phòng, ngày trả phòng và số khách nhé (ví dụ: 15/6 đến 17/6, 2 khách). Chủ homestay sẽ xác nhận lại ạ.`);
   }
   const rs = room ? [room] : h.rooms;
+  // Ô tô / đậu xe / đường vào: lấy mục FAQ nói về ô tô hoặc đậu xe
+  if (has(/\boto\b|dau xe/)) {
+    const f = h.faq.find((x) => /(o to|oto|dau xe|xe may)/.test(normalize(x.question + ' ' + x.answer)));
+    if (f) return ans('faq', 'Dạ ' + f.answer);
+  }
   const kw = n.match(/\b(wifi|dieu hoa|bep|may giat|bon tam)\b/)?.[1];
   if (kw && !has(/\b(tien nghi|tien ich)\b/)) {
     const f = h.faq.find((x) => normalize(x.question + ' ' + x.answer).includes(kw));
@@ -353,7 +358,7 @@ function nextPrompt(d: Draft, h: Homestay): string {
 interface StepResult { consumed: boolean; errors: string[]; prompt: string; ready: boolean; cancelled?: string }
 
 function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: Clock): StepResult {
-  const n = normalize(text);
+  const n = canon(normalize(text));
   const errors: string[] = [];
   let consumed = false;
   const before = JSON.stringify(d);
@@ -361,9 +366,9 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   // Chỉ coi là từ chối khi câu NGẮN, có đúng 0–1 từ phủ định, không phải câu hỏi. Câu dài, phủ định kép
   // ("không thể không đồng ý") hay vừa từ chối vừa hỏi thêm thì KHÔNG tự quyết, hỏi lại khách.
   const negs = (n.match(/\b(khong|ko|chua|chang|dung|dau co)\b/g) ?? []).length;
-  const clearStop = wordCount(text) <= 6 && negs <= 1 && !/\?/.test(text) && !/\b(hoi|gia|bao nhieu|nhung|the nao|nua)\b/.test(n);
+  const clearStop = wordCount(text) <= 6 && negs <= 1 && !/\?/.test(text) && !/\b(hoi|gia|bao nhieu|nhung|the nao)\b/.test(n);
   if (d.awaiting === 'consent') {
-    const stopWord = NO.test(n) || ABORT.test(n);
+    const stopWord = NO.test(n) || ABORT.test(n) || (CANCEL.test(n) && !POLICY_Q.test(n));
     if (negs >= 2 || (stopWord && !clearStop)) {
       return { consumed: true, errors, prompt: 'Dạ em chưa chắc ý anh/chị ạ: anh/chị đồng ý để lại tên và số điện thoại/Zalo để chủ homestay liên hệ không? (trả lời "đồng ý" hoặc "không")', ready: false };
     }
@@ -508,10 +513,12 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     }
     if (R.spam) {
       const recent = (db.prepare("SELECT content FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY id DESC LIMIT 4").all(convId) as { content: string }[]).map((r) => r.content);
-      if (spamReason(message, recent.slice(1))) { source = 'spam'; return scripts.replies.spam; }
+      const why = spamReason(message, recent.slice(1));
+      if (why === 'flood') { const again = dataAnswer(h, n, true, message); if (again) { source = 'data_repeat'; return 'Dạ em gửi lại thông tin ạ:\n' + again.text.replace(/^Dạ\s+/, ''); } }
+      if (why) { source = 'spam'; return scripts.replies.spam; }
     }
     if (R.data) {
-      const isLabel = h.widget.quickReplies.some((q) => normalize(q) === n);
+      const isLabel = h.widget.quickReplies.some((q) => fixTypos(q) === n);
       // Câu dài vẫn cho qua tầng dữ liệu nếu là chê đắt / cân nhắc / nguyên căn (khách hay nói dài ở các ý này)
       if (isLabel || wordCount(message) <= 9 || /(mac qua|dat qua|re hon|cho khac|suy nghi|hoi lai|nguyen can)/.test(n)) {
         const a = dataAnswer(h, n, true, message);
@@ -698,7 +705,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     const wasActive = !!draft.active;
     let startedNow = false;
     let midAnswer: ReturnType<typeof dataAnswer> = null;
-    if (!wasActive && (isBookIntent(n) || extractDates(message, today).length)) {
+    // "đặt Bãi Dứa giúp mình": chữ "đặt" + tên phòng cũng là ý đặt phòng
+    if (!wasActive && (isBookIntent(n) || (/\bdat\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || extractDates(message, today).length)) {
       draft.active = true; startedNow = true;
     }
     if (!draft.active) {

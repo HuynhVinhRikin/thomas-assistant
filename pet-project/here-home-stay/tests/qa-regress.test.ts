@@ -136,3 +136,13 @@ test('QA-17 "chưa đặt phòng đâu, chỉ tư vấn thôi" không mở luồ
   }
   assert.equal((await say(makeCtx(), null, 'mình muốn đặt phòng')).state, 'collecting_booking');
 });
+
+test('QA-18 chuẩn hoá cách nói: tiếng Anh, viết tắt, đồng nghĩa về một dạng', async () => {
+  const { canon } = await import('../src/text.js');
+  const { fixTypos } = await import('../src/text.js');
+  assert.match(fixTypos('how much per night'), /gia phong bao nhieu/);
+  assert.match(fixTypos('is there a kitchen'), /\bbep\b/);
+  assert.match(fixTypos('đỗ xe hơi được không'), /dau xe/);
+  assert.match(fixTypos('phone number?'), /so dien thoai cua chu/); // "phone" không bị sửa thành "phong"
+  assert.equal(canon('gia vang hom nay'), 'gia vang hom nay'); // giá vàng vẫn là lạc đề
+});
