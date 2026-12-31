@@ -11,7 +11,7 @@ function squash(text: string): string {
   const n = normalize(text).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   return n.replace(/(\p{L})\1{2,}/gu, '$1'); // "helloooo" -> "hello", "okkk" -> "ok" (3 chữ giống nhau trở lên thì gộp)
 }
-const ADDR = '(?: (?:ban|shop|ad|admin|anh|chi|em|homestay|chu nha|bot|oi|a|ah|nhe|nha|ạ))*';
+const ADDR = '(?: (?:ban|shop|ad|admin|anh|chi|em|e|homestay|chu nha|bot|oi|a|ah|nhe|nha|ạ))*';
 const GREETING = new RegExp(`^(?:xin chao|chao|hel+o+|hallo+|hi+|hey+|alo|a lo|good (?:morning|afternoon|evening)|chao buoi (?:sang|trua|chieu|toi)|co ai (?:o day |do )?khong|shop oi|ad oi|admin oi|ban oi|oi)${ADDR}$`);
 const THANKS = new RegExp(`^(?:cam on|camon|cam ơn|thanks|thank you|thank|thankyou|thx|tks|tk|cam on nhieu|cam on rat nhieu|cam on nha|ok cam on|da cam on)${ADDR}(?: nhieu| nhe| nha| a| ah)*$`);
 const BYE = new RegExp(`^(?:bye|bye bye|goodbye|tam biet|hen gap lai|chao tam biet|ok bye|thoi nhe|thoi nha|chao nhe|minh di day|em di day)${ADDR}$`);
@@ -21,6 +21,7 @@ export function classifySmallTalk(text: string): SmallTalk | null {
   const n = squash(text);
   if (!n) return /[:;=]-?[)dp]|[\u{1F44D}\u{1F64F}\u{1F60A}\u{1F600}\u{1F642}\u{2764}]/u.test(text) ? 'ack' : null; // mặt cười, 👍, 🙏
   if (n.length > 40) return null;
+  if (n.length <= 1 && text.replace(/\s/g, '').length >= 3) return null; // "aaaa" bị rút còn "a": không phải lời đáp
   if (THANKS.test(n)) return 'thanks';
   if (GREETING.test(n)) return 'greeting';
   if (BYE.test(n)) return 'bye';
@@ -38,7 +39,8 @@ export function spamReason(text: string, recentUser: string[] = []): string | nu
   if (URL_RE.test(raw)) return 'link';
   const letters = normalize(raw).replace(/[^a-z0-9]/g, '');
   if (letters.length === 0) return 'no_text';                       // chỉ emoji/dấu câu: "???", "😀😀"
-  if (/(.)\1{5,}/.test(raw.replace(/\s/g, ''))) return 'repeat_char'; // "aaaaaaa", "hhhhhhhh"
+  const compact = raw.replace(/\s/g, '');
+  if (!/^[\d+().-]+$/.test(compact) && (/(.)\1{5,}/.test(compact) || /^(.)\1{2,}$/.test(compact))) return 'repeat_char'; // "aaaaaaa", "hhhhhhhh", "aaa"
   if (letters.length <= 1) return 'too_short';                      // "a", "k", "5"
   // gõ bậy trên bàn phím: toàn từ ≥5 chữ không có nguyên âm ("asdfgh", "qwrtp"), hoặc ≥ 7 chữ vô nghĩa lặp mẫu
   const words = normalize(raw).split(/[^a-z0-9]+/).filter(Boolean);

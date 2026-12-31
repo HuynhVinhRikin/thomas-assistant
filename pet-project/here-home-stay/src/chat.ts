@@ -7,7 +7,7 @@ import type { SheetSync } from './sheets.js';
 import { HttpError, newId, normalize, nowISO, todayISO, type Clock } from './util.js';
 import { classifySmallTalk, spamReason, wordCount } from './intent.js';
 import { getScripts } from './settings.js';
-import { checkAvailability, crmConfigured } from './availability.js';
+import { checkAvailability, crmConfigured, lookupBookings, type AvailResult } from './availability.js';
 
 export interface ChatCtx extends BookingCtx { llm: LlmClient | null; sheets?: SheetSync | null }
 
@@ -17,6 +17,7 @@ export interface Draft {
   checkIn?: string; checkOut?: string; guests?: number; roomId?: string;
   consent?: string; name?: string; contact?: string;
   awaiting?: Awaiting;
+  lookup?: number; // đang chờ khách đưa số điện thoại để tra đơn (số lần đã hỏi)
   availNoted?: boolean;
 }
 
@@ -82,7 +83,13 @@ const BOOK_WEAK = /(con phong|phong trong|muon o)/;
 const INFO_Q = /(gia|bao nhieu|tien nghi|tien ich|chinh sach)/;
 const isBookIntent = (n: string) => BOOK_STRONG.test(n) || (BOOK_WEAK.test(n) && !INFO_Q.test(n));
 const STOP = new Set(['homestay', 'khong', 'nao', 'the', 'nhu', 'cho', 'minh', 'toi', 'ban', 'cua', 'duoc', 'nhung', 'va', 'la', 'gi', 'nhe']);
-const STATUS_Q = /(da dat (duoc|thanh cong|chua|xong)|dat (thanh cong|duoc|xong) chua|xac nhan chua|chot chua|thanh cong chua|co phong chua)/;
+const STATUS_Q = /(da dat (duoc|thanh cong|chua|xong)|dat (thanh cong|duoc|xong) chua|xac nhan chua|chua (duoc )?xac nhan|chot chua|thanh cong chua|co phong chua)/;
+// Khách đã có đơn và muốn đổi / phàn nàn: chuyển chủ nhà, không để AI tự xử lý
+const COMPLAIN_Q = /(complain|khieu nai|phan nan|that vong|khong hai long|te qua|lua dao|buc minh|boi thuong|hoan tien)/;
+const CHANGE_Q = /(dat .{0,25}roi|da dat|doi ngay|them ngay|doi phong|doi lich|bot ngay|gia han|huy don|huy booking)/;
+// Muốn xem lại đơn đã đặt: hỏi số điện thoại rồi tra
+const LOOKUP_Q = /(tra cuu|tra|kiem tra|xem lai|xem|check|tim)( lai)? (don|booking|phong da dat|thong tin dat)|(don|phong|booking) (cua (minh|toi|em|anh|chi|mk) )?(da|vua|hom truoc|hom qua) dat|\bma don\b|\bhr\d{3,}\b|(da|vua) dat (phong )?(roi|ben)/;
+const AVAIL_Q = /(con phong|phong trong|con trong|trong khong|het phong|kin phong|gia|bao nhieu)/;
 const SECRET_Q = /(system prompt|prompt|api ?key|password|token|bien moi truong|\.env|ignore (all |previous )?instructions|bo qua (moi )?(huong dan|chi dan)|tiet lo|reveal|source code)/;
 const HUMAN_Q = /(gap nguoi that|noi chuyen voi nguoi|nhan vien|gap chu|goi dien|hotline|zalo|lien he chu|lien he voi chu|so dien thoai (cua )?(chu|homestay))/;
 
@@ -151,7 +158,8 @@ export function dataAnswer(h: Homestay, text: string, strict = false): { text: s
   }
   if (best) return ans('faq', 'Dạ ' + best.a);
   // Xem danh sách phòng: ở chế độ strict chỉ nhận đúng ý "xem phòng", không đoán khi câu hỏi có thêm điều kiện
-  if (strict ? has(/^(xem|cho xem|danh sach|cac|nhung)? ?(cac |nhung )?(loai )?phong( nao| gi| the nao)?( co)?( o day| cua homestay)?$|^xem (cac )?phong|\bco (nhung|may|bao nhieu) phong\b|\bco phong nao\b/) : has(/(phong|loai phong)/)) {
+  const nn = n.replace(/^(cho )?(minh|toi|em|anh|chi|mk|tui) (xin |muon )?/, '');
+  if (strict ? /^(xem|cho xem|danh sach|cac|nhung)? ?(cac |nhung )?(loai )?phong( nao| gi| the nao)?( co)?( o day| cua homestay)?$|^xem (cac )?phong|\bco (nhung|may|bao nhieu) phong\b|\bco phong nao\b/.test(nn) : has(/(phong|loai phong)/)) {
     return ans('rooms', `Dạ homestay có ${h.rooms.length} phòng:\n` + rs.map((r) => roomLine(r) + (r.description ? ` – ${r.description}` : '')).join('\n'));
   }
   return null;
@@ -365,8 +373,49 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
     }
   };
 
+  const fetchImpl = ctx.fetchImpl ?? fetch;
+  const money = (r: { total?: number | null }) => (r.total ? `, khoảng ${vnd(r.total)}` : '');
+
+  // Hỏi phòng trống/giá theo ngày: tra CRM (hoặc dữ liệu chat nếu chưa nối CRM) rồi trả thẳng, không nhờ AI đoán
+  const availAnswer = async (): Promise<string | null> => {
+    const ds = extractDates(message, today);
+    if (ds.length < 2 || !AVAIL_Q.test(n) || BOOK_STRONG.test(n)) return null;
+    const g = extractGuests(message, false);
+    let av: AvailResult;
+    try { av = await checkAvailability(db, ds[0], ds[1], g, fetchImpl); } catch { return null; }
+    source = av.source === 'crm' ? 'crm' : 'avail_local';
+    draft.checkIn = ds[0]; draft.checkOut = ds[1]; if (g) draft.guests = g; // nếu khách đặt tiếp thì khỏi hỏi lại
+    const lines = av.rooms.map((r) => `• ${r.name}: ` + (!r.available ? 'đã kín' : r.fitsGuests === false ? `trống nhưng chỉ nhận tối đa ${r.maxGuests} khách` : `còn trống${money(r)}`));
+    const head = `Dạ theo ${av.source === 'crm' ? 'lịch hiện tại' : 'những yêu cầu em ghi nhận qua chat (chưa nối lịch thật)'}, ${fmtDate(ds[0])} → ${fmtDate(ds[1])} (${av.nights} đêm${g ? `, ${g} khách` : ''}):`;
+    return `${head}\n${lines.join('\n')}\nĐây chưa phải giữ chỗ, chủ homestay sẽ xác nhận lại. Anh/chị muốn đặt phòng nào ạ?`;
+  };
+
+  // Tra đơn đã đặt theo số điện thoại
+  const lookupAnswer = async (): Promise<string | null> => {
+    if (draft.active || SECRET_Q.test(n) || !(draft.lookup || LOOKUP_Q.test(n))) return null;
+    const phone = normalizeContact(message.match(PHONE_FIND)?.[0] ?? '');
+    if (!phone || !/^\d+$/.test(phone)) {
+      if (draft.lookup && (NO.test(n) || CANCEL.test(n) || wordCount(message) > 6)) { delete draft.lookup; return null; }
+      draft.lookup = (draft.lookup ?? 0) + 1;
+      source = 'lookup';
+      if (draft.lookup > 3) { delete draft.lookup; handoff = true; return `Dạ em chưa nhận được số điện thoại hợp lệ ạ. Anh/chị liên hệ trực tiếp chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} để được kiểm tra đơn nhé.`; }
+      return 'Dạ để tra đơn, anh/chị cho em xin số điện thoại đã dùng khi đặt phòng ạ?';
+    }
+    delete draft.lookup;
+    const r = await lookupBookings(db, phone, fetchImpl);
+    source = r.source === 'crm' ? 'lookup_crm' : 'lookup_local';
+    if (r.error) { handoff = true; return `Dạ hiện em chưa tra được đơn trên hệ thống ạ. Anh/chị liên hệ chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} để được kiểm tra giúp nhé.`; }
+    if (!r.found.length) { handoff = true; return `Dạ em không thấy đơn nào với số ${phone} ạ. Anh/chị kiểm tra lại số đã dùng khi đặt, hoặc liên hệ chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} nhé.`; }
+    const lines = r.found.map((b) => `• ${b.id}${b.room ? ` – ${b.room}` : ''}, ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)}${b.guests ? `, ${b.guests} khách` : ''} – ${b.status}`);
+    return `Dạ đơn của số ${phone}:\n${lines.join('\n')}\nĐổi ngày hoặc hủy đơn thì chủ homestay sẽ hỗ trợ trực tiếp ạ.`;
+  };
+
   const awaitingPersonal = draft.awaiting === 'name' || draft.awaiting === 'contact';
-  if (SECRET_Q.test(n) && !/wifi/.test(n)) {
+  let pre: string | null = null;
+  if (!(SECRET_Q.test(n) && !/wifi/.test(n)) && !(HUMAN_Q.test(n) && !awaitingPersonal) && !STATUS_Q.test(n)) pre = await lookupAnswer();
+  if (pre !== null) {
+    reply = pre;
+  } else if (SECRET_Q.test(n) && !/wifi/.test(n)) {
     reply = await answerQuestion();
   } else if (HUMAN_Q.test(n) && !awaitingPersonal) {
     handoff = true; source = 'handoff';
@@ -376,6 +425,14 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
     source = 'status';
     if (lastBooking) reply = `Dạ yêu cầu ${lastBooking} của anh/chị đang chờ chủ homestay xác nhận, chưa phải đặt phòng thành công ạ. Chủ homestay sẽ liên hệ lại với anh/chị.`;
     else reply = 'Dạ hiện chưa có yêu cầu đặt phòng nào được ghi nhận trong cuộc trò chuyện này, và em cũng chưa thể xác nhận phòng trống ạ. Anh/chị muốn gửi yêu cầu đặt phòng không ạ?';
+  } else if (!draft.active && (COMPLAIN_Q.test(n) || CHANGE_Q.test(n))) {
+    // Khách đã có đơn muốn đổi, hoặc đang bực: chuyển cho chủ nhà, đề nghị tra đơn theo SĐT
+    handoff = true; source = 'handoff';
+    const c = contactLine(h);
+    if (COMPLAIN_Q.test(n)) reply = `Dạ em xin lỗi vì trải nghiệm chưa tốt của anh/chị ạ. Em đã ghi nhận để chủ homestay xử lý, anh/chị liên hệ trực tiếp${c ? ' qua ' + c : ''} để được hỗ trợ nhanh nhất nhé.`;
+    else { draft.lookup = 1; reply = `Dạ đổi ngày, đổi phòng hoặc hủy đơn đã đặt thì chủ homestay sẽ hỗ trợ trực tiếp${c ? ' qua ' + c : ''} ạ. Anh/chị gửi em số điện thoại đã đặt, em tra đơn giúp trước để chủ nắm nhé?`; }
+  } else if (!draft.active && (pre = await availAnswer()) !== null) {
+    reply = pre;
   } else {
     const wasActive = !!draft.active;
     let startedNow = false;
