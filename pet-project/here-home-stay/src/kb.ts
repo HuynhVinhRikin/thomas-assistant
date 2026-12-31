@@ -3,7 +3,7 @@ import type { Config } from './config.js';
 import type { Db } from './db.js';
 import type { Homestay } from './knowledge.js';
 import { vnd } from './knowledge.js';
-import { HttpError } from './util.js';
+import { HttpError, normalize } from './util.js';
 
 /**
  * Knowledge base qua platform: gửi tài liệu lên /v1/knowledge/dump (tốn 1 lượt hạn mức), nhận về MỘT GÓI vector và lưu ở DB này.
@@ -140,4 +140,21 @@ export async function retrieve(cfg: Config, db: Db, query: string, k = 4, fetchI
       .sort((a, b) => b.s - a.s).slice(0, k).filter((x) => x.s >= MIN_SCORE);
     return scored.map((x) => ({ text: l.pkg.chunks[x.i].text, score: +x.s.toFixed(3), doc: l.pkg.chunks[x.i].doc }));
   } catch { return null; }
+}
+
+const STOP = new Set(['la', 'co', 'khong', 'the', 'nao', 'bao', 'nhieu', 'cho', 'toi', 'em', 'anh', 'chi', 'minh', 'va', 'cua', 'o', 'tai', 'duoc', 'khong', 'a', 'ah', 'nhe', 'nha', 'ko', 'gi', 'vay', 'thi', 'da', 'xin', 'hoi', 'muon', 'can', 'biet', 'cac', 'nhung', 'mot']);
+const words = (s: string) => normalize(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !STOP.has(w));
+
+/**
+ * Tìm đoạn liên quan ngay tại máy, không cần platform hay vector: dùng khi chưa có gói knowledge base (hoặc platform chậm).
+ * Chấm điểm theo số từ trùng, từ càng hiếm càng nặng. Trả [] nếu không có đoạn nào trùng từ khóa.
+ */
+export function localRetrieve(h: Homestay, query: string, k = 4): { text: string; score: number; doc: string }[] {
+  const q = [...new Set(words(query))];
+  if (!q.length) return [];
+  const chunks = homestayDocs(h).flatMap((d) => d.text.split(/\n{2,}/).map((t) => t.trim()).filter(Boolean).map((t) => ({ doc: d.id, text: t, set: new Set(words(d.title + ' ' + t)) })));
+  const df = (w: string) => chunks.filter((c) => c.set.has(w)).length;
+  const weight = new Map(q.map((w) => [w, Math.log(1 + chunks.length / Math.max(1, df(w)))]));
+  return chunks.map((c) => ({ doc: c.doc, text: c.text, score: q.reduce((a, w) => a + (c.set.has(w) ? weight.get(w)! : 0), 0) }))
+    .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, k).map((x) => ({ ...x, score: +x.score.toFixed(2) }));
 }

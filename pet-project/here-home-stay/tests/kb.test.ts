@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { makeCtx, say, startServer, PASSWORD } from './helpers.js';
-import { dumpKnowledge, homestayDocs, kbStatus, retrieve, scrub } from '../src/kb.js';
-import { getHomestay, saveHomestay } from '../src/knowledge.js';
+import { dumpKnowledge, homestayDocs, kbStatus, localRetrieve, retrieve, scrub } from '../src/kb.js';
+import { buildContext, getHomestay, saveHomestay } from '../src/knowledge.js';
+import { composeSystem } from '../src/prompt.js';
 
 // Dùng đúng code platform (lib/knowledge.js) để gói và vector đúng định dạng thật; chỉ thay model vector hóa bằng túi từ.
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-kb-'));
@@ -50,21 +51,24 @@ test('KB-C1 dump: lưu gói nhận từ platform, báo hạn mức còn lại', 
   assert.equal(kbStatus(ctx.db).ready, true);
 });
 
-test('KB-C2 hỏi AI: chỉ đưa đoạn liên quan (ngắn hơn ngữ cảnh đầy đủ), đúng đoạn về thú cưng', async () => {
+test('KB-C2 hỏi AI: chỉ đưa đoạn liên quan (ngắn hơn ngữ cảnh đầy đủ), đúng đoạn về hoàn cọc', async () => {
   const f = platformFetch();
   const { ctx, systems } = make(f);
-  await say(ctx, null, ASK);                                     // chưa có gói: ngữ cảnh đầy đủ
-  const full = systems.at(-1)!;
+  const full = composeSystem({ core: buildContext(getHomestay(ctx.db)) });
+  await say(ctx, null, ASK);                                     // chưa có gói: tìm từ khóa tại máy
+  const local = systems.at(-1)!;
+  assert.match(local, /Thông tin liên quan/); assert.match(local, /hoàn cọc/);
+  assert.ok(local.length < full.length, `ngắn hơn (tại máy): ${local.length} < ${full.length}`);
   await dumpKnowledge(ctx.cfg, ctx.db, homestayDocs(getHomestay(ctx.db)), f);
   const r: any = await say(ctx, null, ASK);
   assert.equal(r.source, 'llm');
   const slim = systems.at(-1)!;
   assert.match(slim, /Thông tin liên quan/); assert.match(slim, /hoàn cọc/);
-  assert.ok(slim.length < full.length, `ngắn hơn: ${slim.length} < ${full.length}`);
+  assert.ok(slim.length < full.length, `ngắn hơn (vector): ${slim.length} < ${full.length}`);
   assert.match(slim, /Tên: /); assert.match(slim, /Hotline/);     // phần cốt lõi luôn có
 });
 
-test('KB-C3 platform lỗi/chậm thì quay về ngữ cảnh đầy đủ, chat vẫn trả lời', async () => {
+test('KB-C3 platform lỗi/chậm thì tìm từ khóa tại máy, chat vẫn trả lời', async () => {
   const { ctx, systems } = make(platformFetch());
   await dumpKnowledge(ctx.cfg, ctx.db, homestayDocs(getHomestay(ctx.db)), platformFetch());
   const down = makeCtx(LIVE, { async generate(s: string) { systems.push(s); return { text: 'Dạ AI ạ.', inputTokens: 1, outputTokens: 1 }; } } as any, platformFetch({ down: true }));
@@ -72,7 +76,27 @@ test('KB-C3 platform lỗi/chậm thì quay về ngữ cảnh đầy đủ, chat
   down.db.prepare('INSERT INTO kv(key, value) VALUES(?, ?)').run('kb', (ctx.db.prepare("SELECT value FROM kv WHERE key = 'kb'").get() as any).value);
   const r: any = await say(down, null, ASK);
   assert.equal(r.source, 'llm');
-  assert.doesNotMatch(systems.at(-1)!, /Thông tin liên quan/); assert.match(systems.at(-1)!, /Phòng:/);
+  assert.match(systems.at(-1)!, /Thông tin liên quan/); assert.match(systems.at(-1)!, /hoàn cọc/);
+});
+
+test('KB-C8 tìm từ khóa tại máy: đúng đoạn, câu lạ thì không trả gì (chat dùng ngữ cảnh đầy đủ)', () => {
+  const { ctx } = make(platformFetch());
+  const h = getHomestay(ctx.db);
+  const hits = localRetrieve(h, ASK, 4);
+  assert.ok(hits.length > 0 && hits.length <= 4);
+  assert.match(hits.map((x) => x.text).join('\n'), /hoàn cọc|hủy/i);
+  assert.deepEqual(localRetrieve(h, 'zzzz qqqq', 4), []);
+});
+
+test('KB-C9 system prompt: phần cố định đứng trước, phần đổi theo câu hỏi nằm cuối (để Ollama dùng lại phần đã đọc)', () => {
+  const core = 'Tên: Homestay A\nĐịa chỉ: X';
+  const a = composeSystem({ notes: 'Xưng em.', core, related: ['Giá phòng 500k'], dateNote: '\n\nNgày hôm nay: 2026-12-31' });
+  const b = composeSystem({ notes: 'Xưng em.', core, related: ['Cho mang thú cưng'], draftNote: '\nĐang đặt phòng', dateNote: '\n\nNgày hôm nay: 2027-01-05' });
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  const shared = a.slice(0, i);
+  assert.ok(shared.includes('Địa chỉ: X') && shared.includes('Xưng em.'), 'phần chung phải gồm lời dặn gốc, hướng dẫn chủ nhà, thông tin chung');
+  assert.ok(shared.length > 0.6 * a.length * 0.8, `phần chung quá ngắn: ${shared.length}/${a.length}`);
+  assert.ok(!shared.includes('Giá phòng') && !shared.includes('Ngày hôm nay'));
 });
 
 test('KB-C4 câu hỏi gửi lên platform đã bỏ số điện thoại và email', async () => {

@@ -230,7 +230,7 @@
     <pre id="curl"></pre>
     <p class="muted">Mỗi response có thêm <code>thomas.stage</code> cho biết tầng nào đã trả lời (<code>rules · faq · cache · coalesce · llm</code>). Giới hạn mặc định 30 request/phút/key.</p>
   </section>
-  <footer>© Thomas · Platform</footer>
+  <footer>© Thomas · Platform <span id="ver"></span></footer>
 </div>
 
 <script>
@@ -256,6 +256,7 @@ let timer;
 async function refresh() {
   try {
     const s = await api('/api/admin/status');
+    if (s.version) $('ver').textContent = '· phiên bản ' + s.version;
         $('mName').textContent = s.model;
     badge($('bOllama'), s.ollama ? 'Ollama: chạy' : 'Ollama: không kết nối', s.ollama ? 'ok' : 'bad');
     badge($('bModel'), s.installed ? `Model: đã cài (${mb(s.size)})` : 'Model: chưa cài', s.installed ? 'ok' : 'warn');

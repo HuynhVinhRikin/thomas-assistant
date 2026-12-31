@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { config, ROOT } from './lib/config.js';
+import { config, ROOT, VERSION } from './lib/config.js';
 import * as keys from './lib/keys.js';
 import * as ollama from './lib/ollama.js';
 import * as llm from './lib/llm.js';
@@ -160,7 +160,7 @@ async function admin(req, res, pathname) {
   const m = req.method;
   if (pathname === '/api/admin/status' && m === 'GET') {
     return json(res, 200, {
-      model: config.model, ...(await ollama.modelInfo()), pull: ollama.pull,
+      version: VERSION, model: config.model, ...(await ollama.modelInfo()), pull: ollama.pull,
       backend: llm.backend(), anthropic: llm.anthropicInfo(),
       queue: ollama.queueStats(), cache: pipeline.cacheSize(), stats: pipeline.stats,
     });
@@ -260,7 +260,7 @@ const server = http.createServer(async (req, res) => {
       auth.logout(auth.sessionId(req));
       return json(res, 200, { ok: true }, { 'set-cookie': auth.cookie('', secure(req)) });
     }
-    if (pathname === '/api/health') { const ready = llm.backend() === 'anthropic' ? llm.anthropicInfo().ready : (await ollama.modelInfo()).installed; return json(res, 200, { ok: true, model: config.model, ready }, CORS); }
+    if (pathname === '/api/health') { const ready = llm.backend() === 'anthropic' ? llm.anthropicInfo().ready : (await ollama.modelInfo()).installed; return json(res, 200, { ok: true, version: VERSION, model: config.model, ready }, CORS); }
     if (pathname === '/v1/models' && req.method === 'GET') {
       if (!isAdmin(req) && !keys.verifyKey(bearer(req))) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ', CORS);
       return json(res, 200, { object: 'list', data: [{ id: config.model, object: 'model', owned_by: 'thomas' }] }, CORS);

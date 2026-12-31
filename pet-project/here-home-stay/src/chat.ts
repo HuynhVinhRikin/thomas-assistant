@@ -9,7 +9,8 @@ import { classifySmallTalk, spamReason, wordCount } from './intent.js';
 import { effectiveDailyLimit, getScripts } from './settings.js';
 import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, type AvailResult } from './availability.js';
 import { fixTypos, isOffTopic } from './text.js';
-import { retrieve } from './kb.js';
+import { localRetrieve, retrieve } from './kb.js';
+import { composeSystem } from './prompt.js';
 
 export interface ChatCtx extends BookingCtx { llm: LlmClient | null; sheets?: SheetSync | null }
 
@@ -379,13 +380,13 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
         hist.push(r);
       }
       const draftNote = draft.active ? `\nĐang trong luồng đặt phòng, hệ thống sẽ tự hỏi tiếp bước còn thiếu.` : '';
-      const notes = scripts.llmNotes.trim() ? `\n\n=== HƯỚNG DẪN THÊM CỦA CHỦ NHÀ ===\n${scripts.llmNotes.trim()}` : '';
       const dateNote = /(hom nay|ngay mai|tuan|thang|cuoi tuan|le |tet)/.test(n) ? `\n\nNgày hôm nay: ${today}` : '';
-      // Có gói knowledge base: chỉ đưa vài đoạn liên quan (prompt ngắn, model nhỏ đỡ bị rối); không thì dùng ngữ cảnh đầy đủ như trước
-      let bizContext = buildContext(h);
-      const hits = await retrieve(cfg, db, message, 4, fetchImpl);
-      if (hits?.length) bizContext = `${coreContext(h)}\nThông tin liên quan tới câu hỏi:\n${hits.map((x) => '- ' + x.text.replace(/\n+/g, ' ')).join('\n')}`;
-      const system = `${SYSTEM_PROMPT}${dateNote}\n\n=== BUSINESS CONTEXT ===\n${bizContext}${draftNote}${notes}`;
+      // Chỉ đưa vài đoạn liên quan tới câu hỏi (prompt ngắn: model nhỏ đỡ rối, chạy CPU đọc nhanh hơn).
+      // Thứ tự: gói knowledge base (vector) -> tìm từ khóa ngay tại máy -> cuối cùng mới đưa toàn bộ dữ liệu.
+      const hits = (await retrieve(cfg, db, message, 4, fetchImpl)) ?? localRetrieve(h, message, 4);
+      const system = hits.length
+        ? composeSystem({ notes: scripts.llmNotes, core: coreContext(h), related: hits.map((x) => x.text), draftNote, dateNote })
+        : composeSystem({ notes: scripts.llmNotes, core: buildContext(h), draftNote, dateNote });
       const r = await ctx.llm.generate(system, hist);
       bumpUsage(db, cfg, clock, r.inputTokens, r.outputTokens);
       const bare = /^chua co thong tin( xac nhan)?[.! ]*$/.test(normalize(r.text ?? '')); // model nhỏ hay chỉ lặp đúng cụm này

@@ -1,0 +1,12 @@
+# Homestay chat agent: lịch sử phiên bản
+
+## 0.2.0 (2026-12-31)
+- Chat nhanh hơn trên model chạy CPU: chỉ đưa cho AI vài đoạn dữ liệu liên quan tới câu hỏi (tìm từ khóa ngay tại máy khi chưa có gói knowledge base hoặc platform chậm/lỗi). Prompt giảm từ khoảng 1.240 xuống khoảng 600–750 token.
+- System prompt xếp "phần cố định trước, phần đổi theo câu hỏi sau" để Ollama dùng lại phần đã đọc (lần "ấm" nhanh gấp hàng chục lần).
+- Admin: tab Knowledge base xem được dữ liệu sẽ nạp, các đoạn đã nạp, cảnh báo cần nạp lại.
+- Admin: sửa tab Hội thoại không cuộn được tin nhắn.
+- Báo lỗi rõ khi khách nhập số điện thoại thiếu số (thay vì "sự cố kỹ thuật").
+- Hiện số phiên bản ở admin (chân thanh bên) và trong /api/health.
+
+## 0.1.0
+- Bản đầu: chat, widget, đặt phòng, admin, lịch sử chat và phân tích kết quả.

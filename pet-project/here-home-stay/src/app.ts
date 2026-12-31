@@ -9,6 +9,7 @@ import { getHistory, handleChat, usageToday, type ChatCtx } from './chat.js';
 import { HomestaySchema, getHomestay, publicConfig, saveHomestay } from './knowledge.js';
 import { describeLlm } from './llm.js';
 import { HttpError } from './util.js';
+import { VERSION } from './version.js';
 import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
 import { CrmSchema, LimitsSchema, LlmSettingsSchema, PRESETS, getLlmSettings, saveLlmSettings, parseExtraBody, ScriptsSchema, effectiveDailyLimit, getCrm, getLimits, getScripts, saveCrm, saveLimits, saveScripts } from './settings.js';
 import { assertSafeCrmUrl, checkAvailability, testCrm } from './availability.js';
@@ -77,7 +78,7 @@ export function createApp(ctx: ChatCtx) {
     (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
 
   // ---- Public ----
-  app.get('/api/health', (_req, res) => res.json({ ok: true, mode: cfg.llmMode, llm: describeLlm(cfg), sheets: { enabled: !!ctx.sheets, ok: ctx.sheets ? !ctx.sheets.lastError : null } }));
+  app.get('/api/health', (_req, res) => res.json({ ok: true, version: VERSION, mode: cfg.llmMode, llm: describeLlm(cfg), sheets: { enabled: !!ctx.sheets, ok: ctx.sheets ? !ctx.sheets.lastError : null } }));
   app.get('/api/public/config', wrap((_req, res) => res.json({ ...publicConfig(getHomestay(db)), mode: cfg.llmMode, privacy: { retentionDays: cfg.retentionDays, aiProvider: cfg.llmMode === 'live' ? cfg.llmProvider : null, crossBorder: cfg.llmMode === 'live' && !cfg.llmBaseUrl } })));
 
   app.post('/api/chat', wrap(async (req, res) => {
