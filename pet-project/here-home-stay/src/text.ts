@@ -19,9 +19,21 @@ function dist(a: string, b: string): number {
   return d[a.length][b.length];
 }
 
+// Gõ telex dư phím dấu ("nyaf" = này, "fngyaf" = ngày): bỏ phím dấu thừa ở đầu/cuối rồi so với vài từ hay gặp khi hỏi ngày.
+const TELEX_WORDS = ['nay', 'ngay', 'nao', 'may', 'cuoi', 'tuan', 'mai'];
+function fixTelex(t: string): string {
+  if (t.length < 3 || t.length > 7 || !/^[a-z]+$/.test(t) || TELEX_WORDS.includes(t)) return t;
+  const cands = [t];
+  if (/[sfrxjz]$/.test(t)) cands.push(t.slice(0, -1));
+  if (/^f/.test(t)) cands.push(t.slice(1));
+  if (/^f.*[sfrxjz]$/.test(t)) cands.push(t.slice(1, -1));
+  for (const c of cands.slice(1)) for (const w of TELEX_WORDS) if (c.length === w.length && dist(c, w) <= 1) return w;
+  return t;
+}
+
 /** Trả về câu đã bỏ dấu, chữ thường, các từ lõi gõ sai được thay bằng từ đúng. */
 export function fixTypos(text: string): string {
-  return normalize(text).split(' ').map((t) => {
+  return normalize(text).split(' ').map(fixTelex).map((t) => {
     if (t.length < 4 || !/^[a-z]+$/.test(t) || NOT_TYPO.has(t)) return t;
     for (const w of FUZZY) {
       if (t === w) return t;

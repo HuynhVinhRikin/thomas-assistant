@@ -108,6 +108,9 @@ const BOOK_WEAK = /(con phong|phong trong|phong con trong|con trong|muon o)/;
 const INFO_Q = /(gia|bao nhieu|tien nghi|tien ich|chinh sach)/;
 const isBookIntent = (n: string) => BOOK_STRONG.test(n) || (BOOK_WEAK.test(n) && !INFO_Q.test(n));
 const STOP = new Set(['homestay', 'khong', 'nao', 'the', 'nhu', 'cho', 'minh', 'toi', 'ban', 'cua', 'duoc', 'nhung', 'va', 'la', 'gi', 'nhe']);
+const DATE_Q = /(cuoi tuan|hom nay|ngay mai|ngay mot|ngay kia).{0,20}(la |vao )?(ngay (nao|may)|ngay bao nhieu|may thang|thu may)|(ngay|thu) may.{0,15}(cuoi tuan|hom nay|ngay mai)/;
+const WD = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+const wdOf = (iso: string) => WD[new Date(iso + 'T00:00:00Z').getUTCDay()];
 const STATUS_Q = /(da dat (duoc|thanh cong|chua|xong)|dat (thanh cong|duoc|xong) chua|xac nhan chua|chua (duoc )?xac nhan|chot chua|thanh cong chua|co phong chua)/;
 // Khách đã có đơn và muốn đổi / phàn nàn: chuyển chủ nhà, không để AI tự xử lý
 const COMPLAIN_Q = /(complain|khieu nai|phan nan|that vong|khong hai long|te qua|lua dao|buc minh|boi thuong|hoan tien)/;
@@ -580,6 +583,13 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
     source = 'status';
     if (lastBooking) reply = `Dạ yêu cầu ${lastBooking} của anh/chị đang chờ chủ homestay xác nhận, chưa phải đặt phòng thành công ạ. Chủ homestay sẽ liên hệ lại với anh/chị.`;
     else reply = 'Dạ hiện chưa có yêu cầu đặt phòng nào được ghi nhận trong cuộc trò chuyện này, và em cũng chưa thể xác nhận phòng trống ạ. Anh/chị muốn gửi yêu cầu đặt phòng không ạ?';
+  } else if (DATE_Q.test(n) && relativeDates(n, today).length) {
+    // Khách hỏi "cuối tuần này là ngày nào": trả lời bằng ngày thật, đừng đoán giá
+    source = 'data';
+    const ds = relativeDates(n, today);
+    const what = /cuoi tuan/.test(n) ? 'Cuối tuần' : /hom nay/.test(n) ? 'Hôm nay' : /ngay mai/.test(n) ? 'Ngày mai' : 'Ngày đó';
+    reply = ds.length > 1 ? `Dạ ${what.toLowerCase()}${/cuoi tuan/.test(n) ? ' này' : ''} là ${wdOf(ds[0])} ${fmtDate(ds[0])} và ${wdOf(ds[1])} ${fmtDate(ds[1])} ạ.` : `Dạ ${what.toLowerCase()} là ${wdOf(ds[0])} ${fmtDate(ds[0])} ạ.`;
+    if (draft.active) reply += ' ' + nextPrompt(draft, h);
   } else if (!draft.active && (COMPLAIN_Q.test(n) || CHANGE_Q.test(n))) {
     // Khách đã có đơn muốn đổi, hoặc đang bực: chuyển cho chủ nhà, đề nghị tra đơn theo SĐT
     handoff = true; source = 'handoff'; humanRequested = true;

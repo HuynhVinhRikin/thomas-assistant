@@ -214,3 +214,16 @@ test('CHAT-03b "cuối tuần này", "ngày mai" hiểu thành ngày cụ thể 
   const d = await say(ctx, c.conversationId, 'ngày mai');
   assert.match(d.reply, /02\/06/);
 });
+
+test('CHAT-03c hỏi "cuối tuần này là ngày nào" (gõ telex dư phím) thì trả ngày thật, không nhảy sang giá', async () => {
+  const ctx = makeCtx(); // thứ Hai 01/06/2026
+  const a = await say(ctx, null, 'Đặt phòng Bãi Dứa');
+  for (const q of ['cuối tuần nyaf la fngyaf nào?', 'cuối tuần nyaf là ngày nào ?', 'cuối tuần này là ngày mấy']) {
+    const r = await say(ctx, a.conversationId, q);
+    assert.match(r.reply, /thứ Bảy 06\/06\/2026 và Chủ nhật 07\/06\/2026/, q);
+    assert.doesNotMatch(r.reply, /750\.000|950\.000/, q);
+    assert.match(r.reply, /ngày nhận phòng/, q); // vẫn hỏi tiếp bước đang dở
+  }
+  const m = await say(ctx, null, 'ngày mai là thứ mấy');
+  assert.match(m.reply, /thứ Ba 02\/06\/2026/);
+});
