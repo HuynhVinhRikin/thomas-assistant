@@ -1,5 +1,8 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.7.1
+- Sửa số đo hàng đợi và độ bận: trước đây đo được 0 (không phải chờ, máy rảnh) thì bị bỏ, file xuất ghi "chưa đo". Giờ lưu đúng 0, nên tách được "máy rảnh" với "chưa đo".
+
 ## 1.7.0
 - Nút xuất dữ liệu phân tích (file JSON): Monitor "Xuất dữ liệu phân tích" (theo khoảng thời gian và key đang chọn), tab Khách hàng "Xuất dữ liệu khách này" và "Xuất tất cả". `GET /api/admin/export?range=1h|24h|7d|30d&key=`. File gồm cấu hình máy (CPU, RAM, tải), model đang nạp, thông số tốc độ, thống kê từng tầng (p50/p95, token/giây đọc prompt và viết), từng request (tối đa 20.000), lượt chat 30 ngày kèm thông tin khách (đã che SĐT, email), log ý định. Không chứa API key hay mật khẩu.
 - Đo thêm cho mỗi lần gọi model: thời gian chờ hàng đợi (`qm`), số việc Ollama khác đang chạy lúc bắt đầu (`bs`) và lúc đông nhất (`bp`). Dùng để biết chậm do máy bận hay do model.
