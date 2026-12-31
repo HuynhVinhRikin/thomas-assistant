@@ -45,6 +45,8 @@ const CANON: [RegExp, string][] = [
   [/\bprojector\b/g, 'may chieu'],
   [/\b(xem phim|chieu phim|coi phim|movie|movies)\b/g, 'may chieu'],
   [/\b(work desk|desk|workspace)\b/g, 'ban lam viec'],
+  [/\b(cho (ngoi )?lam viec|ngoi lam viec|cho lam viec|lam viec (duoc|dc)|choi laptop)\b/g, 'ban lam viec'],
+  [/\bcon cho\b/g, 'con phong'],
   [/\bprivate (bathroom|toilet|wc)\b/g, 've sinh rieng'],
   [/\b(shared|common) (bathroom|toilet|wc)\b/g, 've sinh chung'],
   [/\b(bathroom|toilet|restroom|wc)\b/g, 've sinh'],

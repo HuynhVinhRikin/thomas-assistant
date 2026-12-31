@@ -1,5 +1,12 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.4
+Sửa từ test hội thoại CONV-01e trên server (0.3.3):
+- Ngày trả suy từ ngày nhận: "15/1, ở 2 đêm" → 17/1; sau khi đã nói ngày nhận, "tới 17", "2 đêm" là ngày trả (trước đây rơi xuống AI, trả lời vô nghĩa).
+- "chốt Bãi Dứa luôn", "lấy Bãi Dứa" mở luồng đặt; câu vừa chốt vừa hỏi ("…mà cọc bao nhiêu") trả lời luôn ý hỏi.
+- Khách đã chọn phòng rồi hỏi WC, ban công, tiện nghi mà không nói tên: trả lời đúng phòng đó, không liệt kê cả 4 phòng.
+- Hiểu "chỗ ngồi làm việc" (bàn làm việc), "còn chỗ" (còn phòng), "2 đứa" (2 khách). Hỏi còn chỗ mà chưa có ngày thì hỏi ngày.
+
 ## 0.3.3
 Sửa theo báo cáo retest 01/01/2027 (4 lỗi điều phối hội thoại):
 - Hỏi lịch không mở luồng đặt: "a muốn ở Bãi Dứa tối 8/1, còn phòng ko?" chỉ hỏi thêm ngày trả rồi báo lịch trống, giữ phòng khách đã hỏi; "10/1" sau "8/1/2027" hiểu cùng năm.

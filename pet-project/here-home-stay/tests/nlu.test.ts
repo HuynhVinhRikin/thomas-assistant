@@ -120,3 +120,43 @@ test('Đang chờ đồng ý mà khách nói "chưa đồng ý nha, chỉ xem gi
   r = await say(ctx, r.conversationId, 'thôi đặt phòng đi e');
   assert.equal(r.state, 'collecting_booking'); assert.match(r.reply, /12\/01\/2099 → 14\/01\/2099, 2 khách, Bãi Dứa/);
 });
+
+test('reconcileNlu: AI nhầm "giá"→giờ nhận trả, "WC"→giường thì sửa theo chữ trong câu (Golden demo câu 5–6)', async () => {
+  const { reconcileNlu } = await import('../src/nlu.js');
+  assert.deepEqual(reconcileNlu({ y: ['hoi_gio_nhan_tra'] }, 'Nếu đổi sang 12/1 đến 14/1 thì giá bao nhiêu?').y, ['hoi_gia']);
+  assert.deepEqual(reconcileNlu({ y: ['hoi_gia', 'hoi_giuong'], phong: 'Bãi Sau' }, 'Còn Bãi Sau cùng ngày đó thì bao nhiêu? WC riêng không?').y, ['hoi_gia', 'hoi_wc']);
+  assert.deepEqual(reconcileNlu({ y: ['hoi_gio_nhan_tra'] }, 'mấy giờ nhận phòng e').y, ['hoi_gio_nhan_tra']);
+  assert.deepEqual(reconcileNlu({ y: ['khac'] }, 'cách biển bao nhiêu mét').y, ['khac']);
+});
+
+test('Golden demo: đang đặt Bãi Dứa, hỏi giá ngày mới + Bãi Sau WC → trả đúng ý dù AI đoán nhầm', async () => {
+  const { ctx } = ctxWith({
+    'Nếu đổi sang 12/1/2099 đến 14/1/2099 thì giá bao nhiêu?': { y: ['hoi_gio_nhan_tra'] },
+    'Còn Bãi Sau cùng ngày đó thì bao nhiêu? WC riêng không?': { y: ['hoi_gia', 'hoi_giuong'], phong: 'Bãi Sau', gia_dinh: true },
+  });
+  let r: any = await say(ctx, null, 'Anh đi 2 người từ 8/1/2099 đến 10/1/2099, kiểm tra phòng Bãi Dứa giúp anh.');
+  r = await say(ctx, r.conversationId, 'Nếu đổi sang 12/1/2099 đến 14/1/2099 thì giá bao nhiêu?');
+  assert.doesNotMatch(r.reply, /giờ nhận/); assert.match(r.reply, /Bãi Dứa/); assert.match(r.reply, /giá|đ/);
+  r = await say(ctx, r.conversationId, 'Còn Bãi Sau cùng ngày đó thì bao nhiêu? WC riêng không?');
+  assert.doesNotMatch(r.reply, /giường/); assert.match(r.reply, /nhà vệ sinh/); assert.match(r.reply, /Bãi Sau/);
+  if (process.env.SHOW) console.log(r.reply);
+});
+
+test('CONV-01e (live 0.3.3): "ở 2 đêm", "tới 17", "2 đứa", chỗ làm việc + coi phim, phòng đã chọn, "chốt Bãi Dứa luôn, cọc bao nhiêu"', async () => {
+  const { ctx } = ctxWith({});
+  const show = (r: any, m: string) => { if (process.env.SHOW) console.log(`> ${m}\n${r.source} ${r.state}: ${r.reply}\n`); return r; };
+  const go = async (id: string | null, m: string) => show(await say(ctx, id, m), m);
+  let r: any = await go(null, 'phòng nào có chỗ ngồi làm việc với coi phim đc v e');
+  assert.match(r.reply, /máy chiếu/); assert.match(r.reply, /bàn làm việc/);
+  r = await go(r.conversationId, 'tụi a 2 đứa. ok Bãi Dứa nha. tầm 15/1/2099 qua, ở 2 đêm, còn trống hông e');
+  assert.match(r.reply, /15\/01\/2099 → 17\/01\/2099/); assert.match(r.reply, /2 khách/);
+  r = await go(r.conversationId, 'wc trong phòng hay ở ngoài e? có ban công k');
+  assert.match(r.reply, /Bãi Dứa/); assert.doesNotMatch(r.reply, /Bãi Trước|Bãi Sau|Bãi Dâu/);
+  r = await go(r.conversationId, 'vậy chốt Bãi Dứa luôn e. mà cọc trước bao nhiêu');
+  assert.equal(r.state, 'collecting_booking'); assert.match(r.reply, /cọc/); assert.match(r.reply, /đồng ý/);
+  // chỉ nói ngày trả kiểu "tới 17" sau khi hỏi lịch 1 ngày
+  let q: any = await go(null, 'Bãi Dứa 15/1/2099 còn phòng ko e?');
+  q = await go(q.conversationId, 'tới 17 nha');
+  assert.match(q.reply, /15\/01\/2099 → 17\/01\/2099/);
+  assert.equal((ctx.db.prepare('SELECT COUNT(*) c FROM bookings').get() as any).c, 0);
+});
