@@ -141,3 +141,9 @@ test('chế độ tùy chỉnh: không thêm lệnh suy nghĩ, chỉ gửi paylo
   assert.equal(bodies[0].max_tokens, 64);
   assert.equal(tuningOf({ mode: 'default', model: '', extraBody: '', extraQuery: '', maxTokens: null, timeoutSec: null }), null);
 });
+
+test('normalizeMessages chỉ giữ role + content (API Anthropic từ chối trường lạ như source)', async () => {
+  const { normalizeMessages } = await import('../src/llm.js');
+  const out = normalizeMessages([{ role: 'user', content: 'a', source: 'data', ms: 3 } as any, { role: 'assistant', content: 'b', source: 'llm' } as any, { role: 'user', content: 'c' }]);
+  assert.deepEqual(out, [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }]);
+});

@@ -11,7 +11,7 @@ export function normalizeMessages(msgs: LlmMessage[]): LlmMessage[] {
   for (const m of msgs) {
     const last = out[out.length - 1];
     if (last && last.role === m.role) last.content += '\n' + m.content;
-    else out.push({ ...m });
+    else out.push({ role: m.role, content: m.content }); // chỉ giữ 2 trường API chấp nhận (lịch sử từ DB còn có source, ms...)
   }
   while (out.length && out[0].role !== 'user') out.shift();
   return out;
@@ -53,13 +53,24 @@ function withThinkSwitch(msgs: LlmMessage[], tn: Tuning | null): LlmMessage[] {
 /** Bỏ phần model tự "suy nghĩ" (<think>...</think>) nếu platform trả lẫn vào nội dung. */
 export const stripThink = (t: string) => t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*?<\/think>/i, '').trim();
 
+/** Model Claude đời 5 từ chối temperature khác mặc định (HTTP 400): không gửi. */
+const noSampling = (model: string) => /^claude-(haiku|sonnet|opus|fable|mythos)-5/.test(model);
+
+/** Gọi thẳng Anthropic: model đời 5 mặc định BẬT suy nghĩ, phần nghĩ ăn vào max_tokens làm câu trả lời bị cụt.
+ *  Chế độ suy nghĩ bật thì cho adaptive; còn lại tắt (Opus 5.5/5.6, Sonnet 5.6 không tắt được: chỉ hạ effort). */
+function thinkingFor(model: string, tn: Tuning | null): Record<string, unknown> {
+  if (!noSampling(model)) return {};
+  if (tn?.thinking === 'on') return { thinking: { type: 'adaptive' }, output_config: { effort: 'high' } };
+  return { ...(/opus-5-[56]|sonnet-5-6/.test(model) ? {} : { thinking: { type: 'disabled' } }), output_config: { effort: 'low' } };
+}
+
 async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, system: string, msgs: LlmMessage[], timeoutMs: number, tn: Tuning | null = null): Promise<LlmResult> {
   const signal = AbortSignal.timeout(timeoutMs);
   if (t.provider === 'anthropic') {
     const res = await fetchImpl((t.baseUrl || 'https://api.anthropic.com') + '/v1/messages', {
       method: 'POST', signal,
       headers: { 'content-type': 'application/json', 'x-api-key': t.apiKey, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, system, messages: msgs }),
+      body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, ...(noSampling(t.model) ? {} : { temperature: cfg.llmTemperature }), ...thinkingFor(t.model, tn), system, messages: msgs }),
     });
     if (!res.ok) throw new LlmHttpError(res.status);
     const j: any = await res.json();

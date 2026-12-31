@@ -85,6 +85,7 @@ async function completeChat(req, res, k, t0, mk) {
   body.messages = md.messages;
   const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024), think: md.think };
   const mode = md.think ? 'thinking' : 'fast';
+  const bk = (stage) => (stage === 'llm' || stage === 'coalesce' ? llm.backend() : undefined); // chỉ ghi vào monitor, không lộ cho khách
   const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
   const created = Math.floor(Date.now() / 1000);
   const model = config.model;
@@ -99,7 +100,7 @@ async function completeChat(req, res, k, t0, mk) {
     try {
       const r = await pipeline.run(body.messages, opts, (d) => { start(); res.write(chunk({ content: d })); });
       usage.record(k.id, r);
-      mk({ stage: r.stage, mode, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
+      mk({ stage: r.stage, backend: bk(r.stage), mode, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
       if (!started) { start(); res.write(chunk({ content: r.text })); }
       res.write(chunk({}, 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, mode, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
       res.end();
@@ -113,7 +114,7 @@ async function completeChat(req, res, k, t0, mk) {
 
   const r = await pipeline.run(body.messages, opts);
   usage.record(k.id, r);
-  mk({ stage: r.stage, mode, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
+  mk({ stage: r.stage, backend: bk(r.stage), mode, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
   json(res, 200, {
     id, object: 'chat.completion', created, model,
     choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: 'stop' }],
