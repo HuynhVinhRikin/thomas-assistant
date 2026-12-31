@@ -68,7 +68,7 @@ export const getLlmSettings = (db: Db) => load(db, 'llm', LlmSettingsSchema);
 export const saveLlmSettings = (db: Db, v: LlmSettings) => save(db, 'llm', v);
 
 export interface Tuning { thinking: 'off' | 'on' | null; maxTokens?: number; timeoutMs?: number; deadlineMs?: number; model?: string; extraBody?: Record<string, unknown>; extraQuery?: Record<string, unknown> }
-export const PRESETS: Record<Exclude<LlmSettings['mode'], 'default'>, Omit<Tuning, 'model' | 'extraBody'>> = {
+export const PRESETS: Record<'fast' | 'balanced' | 'thinking', Omit<Tuning, 'model' | 'extraBody'>> = {
   fast:     { thinking: 'off', maxTokens: 150, timeoutMs: 10_000, deadlineMs: 12_000 },
   balanced: { thinking: 'off', maxTokens: 300, timeoutMs: 20_000, deadlineMs: 30_000 },
   thinking: { thinking: 'on',  maxTokens: 800, timeoutMs: 45_000, deadlineMs: 60_000 },
