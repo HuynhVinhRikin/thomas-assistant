@@ -1,5 +1,9 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.2
+- Sửa từ test hội thoại CONV-01d trên server: AI hiểu ra ý "đặt phòng" thì mở luồng đặt (trước đây chỉ lặp lại giá, khách kẹt). Sau khi đã báo phòng trống, "thì Bãi Dứa đó e", "đặt luôn cho a đi e", "lấy phòng này" là chọn phòng và mở luồng đặt; câu hỏi ("Bãi Sau thì sao") thì không.
+- "xem phim / chiếu phim / movie" hiểu là máy chiếu.
+
 ## 0.3.1
 - Cách B (bật bằng `NLU_MODE=on`, mặc định tắt): câu luật không bắt được thì AI chỉ HIỂU ý, trả một dòng JSON (ý định, phòng, số khách, tiện nghi, câu giả định). Code đổi thành câu hỏi chuẩn và trả lời từng ý bằng luật dữ liệu: AI không tự viết số liệu nên không bịa. JSON hỏng hoặc AI lỗi thì chạy như cũ.
 - Đang đặt phòng mà khách hỏi chen ("nếu đổi qua Bãi Sau thì tổng bn? wc riêng k?", "cọc nhiêu?"): trả lời đủ các ý (giá tính theo đúng ngày đã chọn), câu hỏi thử "nếu…/so sánh" không đổi phòng đang đặt.

@@ -565,6 +565,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   }
   const scripts = getScripts(db);
   let cards: RoomCards | undefined;
+  let nluBook = false; // AI hiểu ra ý đặt phòng: bên ngoài mở luồng đặt
   let source = 'llm'; // tầng đã trả lời câu này
   const n = fixTypos(message); // bỏ dấu + sửa lỗi gõ nhẹ ('phonhf' -> 'phong')
   const today = todayISO(cfg, clock);
@@ -622,6 +623,12 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
           handoff = true; source = 'nlu'; humanRequested = true;
           const c = contactLine(h);
           return u.nlu.y.includes('phan_nan') ? `Dạ em xin lỗi vì trải nghiệm chưa tốt của anh/chị ạ. Em đã ghi nhận để chủ homestay xử lý${c ? `, anh/chị liên hệ trực tiếp qua ${c} để được hỗ trợ nhanh nhất nhé` : ''}.` : `Dạ em đã ghi nhận để chủ homestay biết anh/chị cần gặp người${c ? `, anh/chị có thể liên hệ trực tiếp qua ${c}` : ''} ạ.`;
+        }
+        if (u.nlu.y.includes('dat_phong') && !u.nlu.gia_dinh && !draft.active) {
+          const r = u.nlu.phong ? findRoom(h, u.nlu.phong) : null;
+          if (r) draft.roomId = r.id;
+          if (u.nlu.so_khach) draft.guests = u.nlu.so_khach;
+          nluBook = true; return '';
         }
         const xs = await answersFrom(u.nlu);
         if (xs.length) { source = 'nlu'; return 'Dạ ' + xs.join('\n\n'); }
@@ -827,7 +834,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     let startedNow = false;
     let midAnswer: ReturnType<typeof dataAnswer> = null;
     // "đặt Bãi Dứa giúp mình": chữ "đặt" + tên phòng cũng là ý đặt phòng
-    if (!wasActive && (isBookIntent(n) || (/\bdat\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || extractDates(message, today).length)) {
+    const pickAfterAvail = !!draft.checkIn && !!draft.checkOut && !/\?/.test(message) && !BOOK_NEG.test(n) && !INFO_MID.test(n) && !/\b(sao|the nao|khong|ko|k|gi|nao|hong|chua|a)$/.test(n) && wordCount(message) <= 12 && (/\bdat\b|\blay\b|\bchot\b/.test(n) || !!findRoom(h, message));
+    if (!wasActive && (isBookIntent(n) || (/\bdat\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || pickAfterAvail || extractDates(message, today).length)) {
       draft.active = true; startedNow = true;
     }
     const dsNow = extractDates(message, today);
@@ -839,9 +847,10 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       const what = room ? room.name : 'phòng trống';
       if (dsNow.length === 1) { draft.availIn = dsNow[0]; reply = `Dạ em ghi nhận nhận phòng ${fmtDate(dsNow[0])} ạ. Anh/chị trả phòng ngày nào và đi mấy khách để em kiểm tra ${what} nhé?`; }
       else reply = `Dạ anh/chị cho em xin ngày nhận phòng, ngày trả phòng và số khách để em kiểm tra ${what} nhé (ví dụ: 15/6 đến 17/6, 2 khách).`;
-    } else if (!draft.active) {
-      reply = await answerQuestion();
+    } else if (!draft.active && !(reply = await answerQuestion(), nluBook)) {
+      // đã trả lời ở answerQuestion
     } else {
+      if (nluBook) { draft.active = true; startedNow = true; }
       source = 'booking';
       // Đang đặt mà khách hỏi chen (giá, WC, cọc...) hoặc hỏi thử "nếu đổi qua…": nhờ AI hiểu để trả lời ĐỦ các ý, câu giả định không đổi yêu cầu đặt
       const askish = /\?/.test(message) || /\b(bao nhieu|bn|nhieu|sao|the nao|gi|nao|khong|ko|k|hong|chua)$|\b(neu|gia su|so sanh)\b/.test(n);

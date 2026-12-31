@@ -72,7 +72,7 @@ export function toCanonical(x: Nlu): { y: (typeof INTENTS)[number]; q: string }[
     switch (y) {
       case 'hoi_gia': push('hoi_gia', `giá phòng${p} bao nhiêu`); break;
       case 'hoi_phong_cho_so_nguoi': push('hoi_phong_cho_so_nguoi', x.so_khach ? `phòng nào cho ${x.so_khach} người` : 'xem các phòng'); break;
-      case 'hoi_tien_nghi': push('hoi_tien_nghi', x.tien_nghi?.length ? `${x.phong ? x.phong : 'phòng nào'} có ${x.tien_nghi.join(' và ')}` : `tiện nghi${p}`); break;
+      case 'hoi_tien_nghi': push('hoi_tien_nghi', x.tien_nghi?.length ? `${x.phong ? x.phong : 'phòng nào'} có ${x.tien_nghi.map((t) => (/phim|movie/i.test(t) ? 'máy chiếu' : t)).join(' và ')}` : `tiện nghi${p}`); break;
       case 'hoi_wc': push('hoi_wc', `${x.phong ?? 'phòng nào'} nhà vệ sinh riêng hay chung`); break;
       case 'hoi_view': push('hoi_view', `${x.phong ?? 'phòng nào'} view gì`); break;
       case 'hoi_giuong': push('hoi_giuong', `${x.phong ?? 'phòng nào'} giường gì`); break;

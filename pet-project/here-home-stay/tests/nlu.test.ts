@@ -61,3 +61,23 @@ test('B: đang đặt, "nếu đổi qua Bãi Sau thì tổng bn? wc riêng k?" 
   r = await say(ctx, r.conversationId, 'cọc nhiêu e?');
   assert.match(r.reply, /đặt cọc/); assert.match(r.reply, /Bãi Dứa/);
 });
+
+test('B: sau khi báo phòng trống, "thì Bãi Dứa đó e" / "đặt luôn cho a đi e" mở luồng đặt, không lặp lại giá (CONV-01d T5–T6)', async () => {
+  const { ctx } = ctxWith({ 'đặt luôn cho a đi e': { y: ['dat_phong'] } });
+  let r: any = await say(ctx, null, 'Bãi Dứa 12/6/2026 tới 14/6/2026 còn trống ko e');
+  assert.match(r.reply, /Bãi Dứa: còn trống/);
+  r = await say(ctx, r.conversationId, 'thì Bãi Dứa đó e, a nói rồi mà');
+  assert.equal(r.state, 'collecting_booking'); assert.match(r.reply, /mấy khách/);
+  // cuộc khác: đi thẳng bằng ý đặt phòng do AI hiểu
+  r = await say(ctx, null, 'Bãi Dứa 12/6/2026 tới 14/6/2026 còn trống ko e');
+  r = await say(ctx, r.conversationId, 'Bãi Sau thì sao');
+  assert.notEqual(r.state, 'collecting_booking', 'câu hỏi không phải chọn phòng');
+  r = await say(ctx, r.conversationId, 'đặt luôn cho a đi e');
+  assert.equal(r.state, 'collecting_booking'); assert.match(r.reply, /mấy khách/);
+});
+
+test('"tụi a thích xem phim, phòng nào chiếu phim được ko" → máy chiếu: Bãi Dứa', async () => {
+  const { ctx } = ctxWith({});
+  const r: any = await say(ctx, null, 'tụi a thích xem phim, phòng nào chiếu phim được ko');
+  assert.match(r.reply, /máy chiếu: Bãi Dứa/);
+});
