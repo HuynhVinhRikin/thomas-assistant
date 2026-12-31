@@ -105,7 +105,7 @@
     <div class="row" style="margin-top:10px;gap:10px;align-items:center" id="modelRow">
       <label for="modelSel"><b>Model local đang dùng:</b></label>
       <select id="modelSel" class="sel" style="min-width:220px"></select>
-      <span class="muted" id="modelMsg">Chọn trong các model đã có trên Ollama. Đổi có hiệu lực ngay và xoá cache. Muốn tải thêm model: tab Phòng lab.</span>
+      <span class="muted" id="modelMsg">Chọn từ danh sách model đã có trên Ollama (không cần sửa .env). Đổi có hiệu lực ngay và xoá cache. Muốn tải thêm model: tab Phòng lab.</span>
     </div>
     <p class="muted" id="backendMsg">Khách vẫn gọi đúng API của platform, không biết bên dưới dùng model nào. Đổi có hiệu lực ngay và xoá cache.</p>
     <div class="bar" id="barWrap" hidden><i id="bar"></i></div>
@@ -394,8 +394,10 @@ async function loadModelSel() {
     const j = await api('/api/admin/lab/models'); const sel = $('modelSel'); const keep = document.activeElement === sel;
     if (keep) return;
     sel.replaceChildren();
-    for (const m of j.models) { const o = document.createElement('option'); o.value = m.name; o.textContent = m.name + ' · ' + gb(m.size) + (m.params ? ' · ' + m.params : ''); sel.append(o); }
-    if (!j.models.length) { const o = document.createElement('option'); o.textContent = j.ollama ? 'Chưa có model nào' : 'Không kết nối được Ollama'; sel.append(o); }
+    const chat = j.models.filter((m) => m.chat !== false);
+    for (const m of chat) { const o = document.createElement('option'); o.value = m.name; o.textContent = m.name + ' · ' + gb(m.size) + (m.params ? ' · ' + m.params : '') + (m.loaded ? ' · đang nạp' : ''); sel.append(o); }
+    if (!chat.some((m) => m.name === j.active)) { const o = document.createElement('option'); o.value = j.active; o.textContent = j.active + ' (chưa có trên Ollama)'; sel.prepend(o); }
+    if (!chat.length) { const o = document.createElement('option'); o.textContent = j.ollama ? 'Chưa có model nào' : 'Không kết nối được Ollama'; sel.append(o); }
     sel.value = j.active;
   } catch {}
 }

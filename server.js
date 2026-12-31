@@ -15,7 +15,7 @@ import { resolveMode } from './lib/mode.js';
 import * as bench from './lib/bench.js';
 import * as lab from './lib/lab.js';
 import * as tuning from './lib/tuning.js';
-import { activeModel, setActiveModel } from './lib/model.js';
+import { activeModel, setActiveModel, ensureActive } from './lib/model.js';
 import * as kb from './lib/knowledge.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
@@ -226,8 +226,11 @@ async function admin(req, res, pathname) {
   // Chọn model local trả lời khách lúc đang chạy (phải là model đã có trên Ollama)
   if (pathname === '/api/admin/model' && m === 'PUT') {
     const b = await readJson(req);
-    const have = (await ollama.listModels()).models.map((x) => x.name);
-    if (!have.includes(b.model)) return err(res, 400, 'model_not_installed', 'Model này chưa có trên Ollama của server. Tải về ở tab Phòng lab trước.');
+    const l = await ollama.listModels();
+    if (!l.ollama) return err(res, 503, 'ollama_unreachable', 'Không kết nối được Ollama trên server (có thể đang bận nạp model). Thử lại sau vài giây.');
+    const found = l.models.find((x) => x.name === b.model);
+    if (!found) return err(res, 400, 'model_not_installed', 'Model này chưa có trên Ollama của server. Tải về ở tab Phòng lab trước.');
+    if (!found.chat) return err(res, 400, 'not_chat_model', 'Đây là model embedding (dùng cho knowledge base), không trả lời chat được.');
     setActiveModel(b.model); pipeline.clearCache();
     return json(res, 200, { model: activeModel() });
   }
@@ -236,7 +239,11 @@ async function admin(req, res, pathname) {
   if (pathname === '/api/admin/tuning' && m === 'PUT') return json(res, 200, tuning.update(await readJson(req)));
   if (pathname === '/api/admin/tuning' && m === 'DELETE') return json(res, 200, tuning.reset());
   // Phòng lab: liệt kê model có trên máy và chạy kịch bản nhiều lượt để so tốc độ
-  if (pathname === '/api/admin/lab/models' && m === 'GET') return json(res, 200, { ...(await ollama.listModels()), pull: ollama.pull, active: activeModel() });
+  if (pathname === '/api/admin/lab/models' && m === 'GET') {
+    const l = await ollama.listModels();
+    if (l.ollama && llm.backend() === 'ollama') ensureActive(l.models.filter((x) => x.chat).map((x) => x.name)); // chưa chọn / model đã chọn không còn: tự chọn một model có thật
+    return json(res, 200, { ...l, pull: ollama.pull, active: activeModel() });
+  }
   if (pathname === '/api/admin/lab' && m === 'GET') return json(res, 200, { ...lab.job, script: lab.SCRIPT });
   if (pathname === '/api/admin/lab' && m === 'POST') { const b = await readJson(req); lab.start(b); return json(res, 202, lab.job); }
   if (pathname === '/api/admin/lab' && m === 'DELETE') { lab.stop(); return json(res, 200, { ok: true }); }

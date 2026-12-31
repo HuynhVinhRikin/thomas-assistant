@@ -1,5 +1,11 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.2.1 (2027-01-01)
+- Model local chọn từ danh sách trên /platform là nguồn quyết định: luôn được lưu vào data/model.json, kể cả khi trùng MODEL trong .env (trước đây chọn đúng model của .env thì lựa chọn bị xóa và .env quyết định). MODEL trong .env chỉ còn là phương án dự phòng lần đầu.
+- Chưa chọn gì hoặc model đã chọn không còn trên Ollama: tự chọn model của .env nếu có trên máy, không thì model đầu danh sách.
+- Danh sách chỉ hiện model chat; model embedding (knowledge base) bị ẩn và không chọn được. Model đang dùng nhưng chưa có trên Ollama hiện kèm "(chưa có trên Ollama)", model đang nằm trong RAM hiện "đang nạp".
+- Hỏi Ollama danh sách model chờ tối đa 8 giây (trước 3 giây) và báo lỗi tách bạch: không kết nối được Ollama / model chưa tải / không phải model chat.
+
 ## 1.2.0 (2027-01-01)
 - Trang /platform chia thành các tab: Tổng quan, Chat thử, Phòng lab, Monitor, Phân tích, API keys, Knowledge base, Thử nhanh & API (nhớ tab qua #địa-chỉ).
 - Tab Phòng lab: liệt kê mọi model đang có trên máy (cỡ, số tham số, kiểu nén, đang nạp bằng CPU hay GPU), tải thêm model theo tên (Ollama hoặc hf.co/...), chọn nhiều model rồi chạy cùng một kịch bản khách hỏi 1–20 lượt có nhớ hội thoại. Chạy lần lượt từng model, so chữ đầu tiên, thời gian cả câu (TB/p50/p90/chậm nhất), token/giây, biểu đồ từng lượt và nội dung trả lời.
