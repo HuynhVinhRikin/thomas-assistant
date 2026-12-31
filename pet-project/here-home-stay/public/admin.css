@@ -177,3 +177,8 @@ tr.click:hover td { background: #f5f5f4; }
   .inbox .thread { display: none; } .inbox.open .clist { display: none; } .inbox.open .thread { display: flex; }
   .thead .back { display: block; }
 }
+
+details.peek { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 6px 0; background: #fff; }
+details.peek summary { cursor: pointer; }
+.peekbody { white-space: pre-wrap; font: 13.5px/1.55 inherit; margin: 8px 0 2px; color: #333; }
+.peekgrp h4 { margin: 16px 0 4px; font-size: 14px; }

@@ -274,6 +274,8 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
       const c = normalizeContact(phones[0] ?? email ?? '');
       if (c) d.contact = c;
       else if (d.awaiting === 'contact' && (phones.length || email)) errors.push('Số điện thoại/email chưa đúng định dạng ạ.');
+      // khách gõ một dãy số nhưng thiếu/thừa chữ số (vd 9 số): báo rõ, không để rơi xuống AI
+      else if (d.awaiting === 'contact' && text.replace(/\D/g, '').length >= 6) errors.push('Số điện thoại chưa đúng ạ: cần đủ 10 chữ số, ví dụ 0912345678 (hoặc anh/chị gửi email).');
     }
     if (!d.name && (d.awaiting === 'name' || d.awaiting === 'contact' || d.contact)) {
       const nm = looksLikeName(text.replace(PHONE_FIND, ' ').replace(EMAIL_FIND, ' '));

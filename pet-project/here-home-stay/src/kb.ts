@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 import type { Homestay } from './knowledge.js';
@@ -10,6 +11,7 @@ import { HttpError } from './util.js';
  * Lỗi/chậm/chưa có gói thì trả null để chat dùng ngữ cảnh đầy đủ như trước. Dùng chung LLM_BASE_URL + LLM_API_KEY của platform.
  */
 const KEY = 'kb';
+const META = 'kb_meta'; // dấu vân tay của tài liệu ở lần cập nhật cuối: để biết dữ liệu homestay đã đổi chưa
 const QUERY_TIMEOUT_MS = 1500;
 const MIN_SCORE = 0.2;
 
@@ -71,6 +73,22 @@ export function homestayDocs(h: Homestay): { id: string; title: string; text: st
   return docs.filter((d) => d.text.trim());
 }
 
+const docsHash = (docs: { id: string; title: string; text: string }[]) => createHash('sha256').update(JSON.stringify(docs)).digest('hex');
+
+/** Các đoạn đang được nạp (kèm nội dung, bỏ vector) để chủ nhà xem trợ lý đang "biết" gì. */
+export function kbChunks(db: Db): { id: string; doc: string; title: string; text: string }[] {
+  const l = load(db);
+  return l ? l.pkg.chunks.map((c) => ({ id: c.id, doc: c.doc, title: c.title ?? c.doc, text: c.text })) : [];
+}
+
+/** true = dữ liệu homestay đã đổi từ lần cập nhật cuối (cần cập nhật lại); false = còn khớp; null = chưa có gói hoặc gói cũ không có dấu vân tay. */
+export function kbStale(db: Db, docs: { id: string; title: string; text: string }[]): boolean | null {
+  if (!load(db)) return null;
+  const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(META) as { value: string } | undefined;
+  if (!row) return null;
+  try { return JSON.parse(row.value).hash !== docsHash(docs); } catch { return null; }
+}
+
 const authHeaders = (cfg: Config) => ({ 'content-type': 'application/json', authorization: `Bearer ${cfg.llmApiKey}` });
 
 /** Gửi tài liệu lên platform, lưu gói nhận về. Mỗi lần thành công tốn 1 lượt trong hạn mức năm của key. */
@@ -87,6 +105,7 @@ export async function dumpKnowledge(cfg: Config, db: Db, docs: { id: string; tit
   }
   const { quota, ...pkg } = j;
   db.prepare('INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(KEY, JSON.stringify(pkg));
+  db.prepare('INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(META, JSON.stringify({ hash: docsHash(docs) }));
   cache.clear();
   return { ...kbStatus(db), quota };
 }

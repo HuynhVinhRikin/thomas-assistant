@@ -186,3 +186,20 @@ test('ERR-02 giới hạn lượt chat/ngày, độ dài tin nhắn', async () =
   await say(ctx, null, 'xin chào');
   await assert.rejects(say(ctx, null, 'xin chào'), /giới hạn/);
 });
+
+test('BOOK-09 gõ số điện thoại thiếu chữ số: báo rõ, không rơi xuống AI, rồi nhập đúng thì tạo yêu cầu', async () => {
+  const ctx = makeCtx();
+  let llmCalls = 0;
+  ctx.llm = { async generate() { llmCalls++; throw new Error('LLM không được gọi ở bước này'); } };
+  let r = await say(ctx, null, 'Mình muốn đặt phòng Mây');
+  const id = r.conversationId;
+  for (const m of ['15/6 đến 17/6', '2 người', 'Đồng ý', 'Vinh']) r = await say(ctx, id, m);
+  r = await say(ctx, id, '082628973'); // 9 chữ số
+  assert.match(r.reply, /chưa đúng/);
+  assert.match(r.reply, /10 chữ số/);
+  assert.notEqual(r.state, 'booking_requested');
+  assert.equal(llmCalls, 0);
+  r = await say(ctx, id, '0912345678');
+  assert.equal(r.state, 'booking_requested');
+  assert.ok(r.bookingRequestId);
+});

@@ -314,21 +314,30 @@
         try {
           const r = await api('/admin/kb/dump', 'POST');
           flash('Đã cập nhật knowledge base.');
-          out.replaceChildren(el('div', { class: 'okbox' }, `Xong: ${r.chunks} đoạn. ` + (r.quota ? `Còn ${r.quota.remaining}/${r.quota.limit} lượt.` : '')));
+          out.replaceChildren(el('div', { class: 'okbox' }, `Xong: đã nạp lại ${r.chunks} đoạn từ thông tin mới nhất. ` + (r.quota ? `Còn ${r.quota.remaining}/${r.quota.limit} lượt.` : '')));
           pages.kb();
         } catch (e) { btn.disabled = false; out.replaceChildren(el('div', { class: 'warnbox' }, e.message)); }
       } }, 'Cập nhật knowledge base');
       if (!k.platform || (q && q.remaining <= 0)) btn.disabled = true;
       setActs(btn);
+      const peek = (title, meta, text) => el('details', { class: 'peek' }, el('summary', {}, el('b', {}, title), el('span', { class: 'muted' }, ' ' + meta)), el('pre', { class: 'peekbody' }, text));
+      const staleBox = k.stale === true ? el('div', { class: 'warnbox' }, 'Thông tin homestay đã thay đổi từ lần cập nhật cuối. Trợ lý vẫn đang dùng dữ liệu cũ: bấm "Cập nhật knowledge base" để nạp lại.')
+        : k.stale === false ? el('div', { class: 'okbox' }, 'Dữ liệu trợ lý đang dùng khớp với thông tin hiện tại.') : '';
+      // gom các đoạn đã nạp theo tài liệu gốc
+      const byDoc = new Map();
+      for (const c of k.items) (byDoc.get(c.doc) || byDoc.set(c.doc, []).get(c.doc)).push(c);
       tab.replaceChildren(
         card('Trạng thái', k.ready ? 'Đã có' : 'Chưa có',
+          staleBox,
           el('p', { class: 'hint' }, k.ready ? `Cập nhật lúc ${when(k.createdAt)} · ${k.chunks} đoạn.` : 'Chưa cập nhật lần nào, trợ lý đang dùng toàn bộ thông tin mỗi lần trả lời (chậm hơn và dễ nhầm hơn).'),
           el('p', { class: 'hint' }, quotaLine),
-          el('p', { class: 'hint' }, 'Khi đã có knowledge base, mỗi câu hỏi chỉ đưa cho AI vài đoạn liên quan nhất. Nếu platform bận hoặc lỗi, trợ lý tự quay về dùng toàn bộ thông tin như trước.')),
-        card('Sẽ được gửi đi khi cập nhật', null,
-          el('p', { class: 'hint' }, 'Lấy từ các tab Thông tin, Phòng, Chính sách và Câu hỏi thường gặp (bản đã lưu). Platform xử lý rồi trả về, không giữ lại nội dung.'),
-          el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...['Mục', 'Độ dài'].map((h) => el('th', {}, h))),
-            ...k.docs.map((d) => el('tr', {}, el('td', {}, d.title || d.id), el('td', {}, d.chars + ' ký tự')))))),
+          el('p', { class: 'hint' }, 'Cập nhật = nạp lại toàn bộ thông tin mới nhất (cắt thành đoạn và vector hóa lại). Đây không phải huấn luyện lại model AI. Khi đã có knowledge base, mỗi câu hỏi chỉ đưa cho AI vài đoạn liên quan nhất. Nếu platform bận hoặc lỗi, trợ lý tự quay về dùng toàn bộ thông tin như trước.')),
+        card('Sẽ được gửi đi khi cập nhật', `${k.docs.length} mục`,
+          el('p', { class: 'hint' }, 'Lấy từ các tab Thông tin, Phòng, Chính sách và Câu hỏi thường gặp (bản đã lưu). Bấm vào từng mục để xem nội dung. Platform xử lý rồi trả về, không giữ lại nội dung.'),
+          ...k.docs.map((d) => peek(d.title || d.id, `${d.chars} ký tự`, d.text))),
+        card('Dữ liệu trợ lý đang dùng (đã nạp)', k.ready ? `${k.chunks} đoạn` : null,
+          k.ready ? el('p', { class: 'hint' }, 'Đây là các đoạn trợ lý tìm trong đó khi khách hỏi. Nếu thấy thiếu hoặc sai, sửa ở các tab Thông tin, Phòng, Chính sách, Câu hỏi thường gặp rồi bấm Cập nhật.') : el('p', { class: 'muted' }, 'Chưa có dữ liệu đã nạp. Bấm "Cập nhật knowledge base" để tạo.'),
+          ...[...byDoc].map(([doc, list]) => el('div', { class: 'peekgrp' }, el('h4', {}, (list[0].title || doc) + ` (${list.length} đoạn)`), ...list.map((c, i) => peek(`Đoạn ${i + 1}`, `${c.text.length} ký tự`, c.text))))),
         card('Kết quả', null, out));
     },
 

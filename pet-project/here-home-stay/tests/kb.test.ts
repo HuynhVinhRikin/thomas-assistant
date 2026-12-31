@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { makeCtx, say, startServer, PASSWORD } from './helpers.js';
 import { dumpKnowledge, homestayDocs, kbStatus, retrieve, scrub } from '../src/kb.js';
-import { getHomestay } from '../src/knowledge.js';
+import { getHomestay, saveHomestay } from '../src/knowledge.js';
 
 // Dùng đúng code platform (lib/knowledge.js) để gói và vector đúng định dạng thật; chỉ thay model vector hóa bằng túi từ.
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hs-kb-'));
@@ -111,5 +111,29 @@ test('KB-C6 API admin: xem trạng thái + bấm cập nhật = một lần dump
     assert.equal(d.status, 200); assert.equal(d.json.ready, true); assert.equal(d.json.quota.remaining, 9);
     const after = (await get('GET', '/api/admin/kb')).json;
     assert.equal(after.ready, true); assert.equal(after.quota.remaining, 9);
+  } finally { close(); }
+});
+
+test('KB-C7 admin xem được nội dung gửi đi + đoạn đã nạp; sửa dữ liệu thì báo cần cập nhật lại', async () => {
+  const { ctx } = make(platformFetch({ key: { id: 'chuView', name: 'chuView' } }));
+  const { base, close } = await startServer(ctx);
+  try {
+    const login = await fetch(base + '/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: PASSWORD }) });
+    const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const get = async (m: string, p: string) => (await (await fetch(base + p, { method: m, headers: { cookie } })).json()) as any;
+    const before = await get('GET', '/api/admin/kb');
+    assert.ok(before.docs.every((d: any) => d.text && d.text.length === d.chars), 'xem được toàn văn từng mục sẽ gửi');
+    assert.deepEqual(before.items, []); assert.equal(before.stale, null);
+    await get('POST', '/api/admin/kb/dump');
+    const after = await get('GET', '/api/admin/kb');
+    assert.equal(after.items.length, after.chunks); assert.ok(after.items.every((c: any) => c.text && !('v' in c)), 'có nội dung, không lộ vector');
+    assert.equal(after.stale, false);
+    const h = getHomestay(ctx.db); h.policies.cancellation = 'Chính sách hủy mới: không hoàn cọc.';
+    saveHomestay(ctx.db, h);
+    assert.equal((await get('GET', '/api/admin/kb')).stale, true);
+    await get('POST', '/api/admin/kb/dump');
+    const again = await get('GET', '/api/admin/kb');
+    assert.equal(again.stale, false);
+    assert.ok(again.items.some((c: any) => /không hoàn cọc/.test(c.text)), 'cập nhật xong thì đoạn đã nạp có nội dung mới');
   } finally { close(); }
 });
