@@ -182,3 +182,27 @@ test('Nhớ thông tin khách trong cuộc chat: SĐT đưa từ trước, đặ
   r = await go('kiểm tra đơn của a');
   assert.doesNotMatch(r.reply, /cho em xin số/); assert.match(r.reply, /0912345678/);
 });
+
+test('Giữ chuyến đi, tôn trọng quyền riêng tư: từ chối để lại liên hệ thì quên SĐT; bảo xóa thì xóa; đặt lại không hỏi lại ngày', async () => {
+  const { ctx } = ctxWith({});
+  const show = (r: any, m: string) => { if (process.env.SHOW) console.log(`> ${m}\n${r.source} ${r.state}: ${r.reply}\n`); return r; };
+  let id: string | null = null;
+  const go = async (m: string) => { const r: any = show(await say(ctx, id, m), m); id = r.conversationId; return r; };
+  const known = () => JSON.parse((ctx.db.prepare('SELECT draft FROM conversations WHERE id = ?').get(id) as any).draft).known ?? {};
+  await go('sđt a 0912345678');
+  let r = await go('đặt phòng Bãi Dứa 12/01/2099 đến 14/01/2099 2 khách');
+  assert.match(r.reply, /dùng lại số 0912345678/);
+  r = await go('không');                                   // từ chối để lại liên hệ
+  assert.match(r.reply, /không lưu thông tin liên hệ/);
+  assert.equal(known().contact, undefined);                // đã quên SĐT
+  assert.equal(known().checkIn, '2099-01-12'); assert.equal(known().guests, 2); // chuyến đi vẫn giữ
+  r = await go('thôi đặt phòng đi e');                     // quay lại đặt: không hỏi lại ngày, số khách
+  assert.match(r.reply, /12\/01\/2099 → 14\/01\/2099, 2 khách, Bãi Dứa/); assert.doesNotMatch(r.reply, /dùng lại số/);
+  r = await go('đồng ý'); r = await go('Lan 0987654321');
+  assert.equal(r.state, 'booking_requested');
+  r = await go('xóa số điện thoại của a đi e');
+  assert.match(r.reply, /không lưu và không dùng lại/); assert.match(r.reply, /yêu cầu BK-/);
+  assert.equal(known().contact, undefined); assert.equal(known().name, undefined);
+  r = await go('đặt thêm Bãi Sau 20/01/2099 đến 21/01/2099');
+  assert.doesNotMatch(r.reply, /dùng lại|0987654321|Lan/); assert.match(r.reply, /đồng ý để lại tên/);
+});

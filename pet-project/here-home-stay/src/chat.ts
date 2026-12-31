@@ -30,7 +30,9 @@ export interface Draft {
   availNoted?: boolean;
   availAsk?: boolean; // khách HỎI phòng trống (chưa muốn đặt): chờ ngày + số khách để tra lịch, không mở luồng đặt
   availIn?: string;   // ngày nhận phòng khách đã nói khi hỏi phòng trống (để không hỏi lại)
-  known?: { name?: string; contact?: string; guests?: number }; // khách đã cho trong cuộc chat: giữ qua mọi lần đặt/hủy, không hỏi lại
+  // Khách đã cho trong cuộc chat, giữ qua mọi lần đặt/hủy để khỏi hỏi lại. Chuyến đi (số khách, ngày, phòng) luôn giữ;
+  // tên/SĐT chỉ có khi KHÁCH TỰ ĐƯA, và bị xóa ngay khi khách từ chối để lại liên hệ hoặc bảo xóa.
+  known?: { name?: string; contact?: string; guests?: number; checkIn?: string; checkOut?: string; roomId?: string };
 }
 
 export interface ChatResult {
@@ -405,8 +407,10 @@ export function usageToday(db: Db, cfg: Config, clock: Clock) {
 }
 
 /** Xóa yêu cầu đang làm nhưng GIỮ thông tin khách đã cho (tên, SĐT, số khách) để lần sau khỏi hỏi lại. */
-function resetDraft(d: Draft) {
-  const k = { ...d.known, ...(d.name ? { name: d.name } : {}), ...(d.contact ? { contact: d.contact } : {}), ...(d.guests ? { guests: d.guests } : {}) };
+function resetDraft(d: Draft, forgetContact = false) {
+  const pick = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
+  const k: NonNullable<Draft['known']> = { ...d.known, ...pick({ name: d.name, contact: d.contact, guests: d.guests, checkIn: d.checkIn, checkOut: d.checkOut, roomId: d.roomId }) };
+  if (forgetContact) { delete k.name; delete k.contact; }
   Object.keys(d).forEach((x) => delete (d as any)[x]);
   if (Object.keys(k).length) d.known = k;
 }
@@ -432,7 +436,7 @@ function nextPrompt(d: Draft, h: Homestay): string {
   return '';
 }
 
-interface StepResult { consumed: boolean; errors: string[]; prompt: string; ready: boolean; cancelled?: string; paused?: string }
+interface StepResult { consumed: boolean; errors: string[]; prompt: string; ready: boolean; cancelled?: string; paused?: string; forget?: boolean }
 /** Khách chưa muốn đặt/chưa đồng ý, chỉ đang xem: dừng hỏi thông tin cá nhân nhưng GIỮ ngày, phòng, số khách để tư vấn tiếp. */
 const PAUSE = /\b(chua|khong|ko) (muon |can )?(dong y|dat|book|chot)\b|\bchi (muon |dang )?(xem|hoi|tham khao|coi)( gia| thu| qua)?( thoi)?\b|\b(xem|coi|tham khao) (gia |thu |qua )?thoi\b/;
 const PAUSE_REPLY = 'Dạ vâng ạ, em chưa lưu thông tin gì của anh/chị và cũng chưa tạo yêu cầu đặt phòng nào. Anh/chị cứ xem và hỏi thoải mái, khi nào muốn đặt thì nhắn em nhé.';
@@ -454,7 +458,7 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
     }
     if (PAUSE.test(n) && !stopWord) return { consumed: true, errors, prompt: '', ready: false, paused: PAUSE_REPLY };
     if (stopWord) {
-      return { consumed: true, errors, prompt: '', ready: false, cancelled: 'Dạ không sao ạ, em sẽ không lưu thông tin liên hệ và chưa tạo yêu cầu nào. Cần gì anh/chị cứ hỏi em, hoặc liên hệ trực tiếp chủ homestay nhé.' };
+      return { consumed: true, errors, prompt: '', ready: false, forget: true, cancelled: 'Dạ không sao ạ, em sẽ không lưu thông tin liên hệ và chưa tạo yêu cầu nào. Cần gì anh/chị cứ hỏi em, hoặc liên hệ trực tiếp chủ homestay nhé.' };
     }
     // "Trước khi đồng ý, cho hỏi…", "nếu đồng ý thì…", "chưa đồng ý" hay một câu hỏi: KHÔNG phải sự đồng ý
     const notConsent = /\b(chua|khong|ko|chang|truoc khi|neu|sau khi|de|cho) (dong y|muon)\b/.test(n) || /\?/.test(text) || INFO_MID.test(n) || wordCount(text) > 6;
@@ -606,6 +610,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   const scripts = getScripts(db);
   let cards: RoomCards | undefined;
   let gaveContact: string | null = null; // lượt này khách tự đưa SĐT/email
+  let forgot = false; // lượt này khách bảo xóa tên/SĐT
   let nluBook = false; // AI hiểu ra ý đặt phòng: bên ngoài mở luồng đặt
   let source = 'llm'; // tầng đã trả lời câu này
   const n = fixTypos(message); // bỏ dấu + sửa lỗi gõ nhẹ ('phonhf' -> 'phong')
@@ -663,7 +668,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     if (gaveContact && !draft.active && !/\?/.test(message) && !INFO_MID.test(n) && wordCount(message) <= 16) {
       source = 'contact_noted';
       if (!draft.checkIn) draft.availAsk = true;
-      return `Dạ em đã ghi nhận số ${gaveContact}${draft.guests ? ` và ${draft.guests} khách` : ''} ạ, lúc đặt phòng em sẽ dùng lại, anh/chị khỏi nhập lần nữa. ${draft.checkIn ? 'Anh/chị muốn đặt phòng nào ạ?' : 'Anh/chị dự định đi ngày nào để em kiểm tra phòng trống ạ?'}`;
+      return `Dạ em ghi nhận số ${gaveContact}${draft.guests ? ` và ${draft.guests} khách` : ''} ạ. Khi anh/chị muốn đặt, em sẽ hỏi trước rồi mới dùng số này, anh/chị khỏi nhập lại. ${draft.checkIn ? 'Anh/chị muốn đặt phòng nào ạ?' : 'Anh/chị dự định đi ngày nào để em kiểm tra phòng trống ạ?'}`;
     }
     // Chưa đặt gì mà khách nói "chưa đồng ý / chỉ xem giá thôi / không đặt nữa": trấn an bằng câu có sẵn, không gọi AI
     if (!draft.active && !lastBooking && !/\?/.test(message) && wordCount(message) <= 12 && (PAUSE.test(n) || BOOK_NEG.test(n) || /\b(khong|ko|thoi|chua) (dat|book)( nua)?\b|\bthoi (khong|ko) dat\b/.test(n))) {
@@ -870,6 +875,13 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
 
   // Khách nói số người từ trước ("anh đi 2 người…"): nhớ lại, khi đặt/tra lịch khỏi hỏi lại
   if (!draft.active) { const g0 = extractGuests(message, false); if (g0 && g0 >= 1 && g0 <= 20) draft.guests = g0; }
+  const FORGET = /\b(xoa|bo|dung luu|khong luu|ko luu|quen|huy) (giup |dum |giùm )?(cai |het )?(so|sdt|so dien thoai|thong tin|ten|lien he|email)( (cua )?(minh|toi|anh|chi|a|em|tui))?\b/;
+  if (FORGET.test(n) && (draft.known?.contact || draft.known?.name || draft.contact || draft.name) && !draft.cancel) {
+    if (draft.known) { delete draft.known.contact; delete draft.known.name; }
+    delete draft.contact; delete draft.name; delete draft.consent;
+    if (draft.active && (draft.awaiting === 'name' || draft.awaiting === 'contact')) { draft.active = false; draft.awaiting = null; }
+    forgot = true;
+  }
   { // SĐT/email khách tự đưa ở bất kỳ lượt nào: nhớ lại, lúc đặt/tra/hủy đơn khỏi hỏi lần hai (vẫn hỏi đồng ý trước khi dùng để đặt)
     const c0 = normalizeContact(message.match(PHONE_FIND)?.[0] ?? message.match(EMAIL_FIND)?.[0] ?? '');
     if (c0) { draft.known = { ...draft.known, contact: c0 }; gaveContact = c0; }
@@ -877,7 +889,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   if (!draft.guests && draft.known?.guests) draft.guests = draft.known.guests;
   const awaitingPersonal = draft.awaiting === 'name' || draft.awaiting === 'contact';
   let pre: string | null = null;
-  if (!(SECRET_Q.test(n) && !/wifi/.test(n)) && !(HUMAN_Q.test(n) && !awaitingPersonal) && !STATUS_Q.test(n)) pre = (await cancelAnswer()) ?? (await lookupAnswer());
+  if (forgot) { source = 'forget'; pre = `Dạ vâng ạ, em sẽ không lưu và không dùng lại tên, số điện thoại của anh/chị nữa.${lastBooking ? ` Riêng yêu cầu ${lastBooking} đã gửi thì chủ homestay vẫn cần số đó để liên hệ, anh/chị muốn hủy yêu cầu cứ nhắn em nhé.` : ''} Ngày đi và số khách em vẫn giữ để tư vấn tiếp ạ.`; }
+  else if (!(SECRET_Q.test(n) && !/wifi/.test(n)) && !(HUMAN_Q.test(n) && !awaitingPersonal) && !STATUS_Q.test(n)) pre = (await cancelAnswer()) ?? (await lookupAnswer());
   if (pre !== null) {
     reply = pre;
   } else if (SECRET_Q.test(n) && !/wifi/.test(n)) {
@@ -927,6 +940,10 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       // đã trả lời ở answerQuestion
     } else {
       if (nluBook) { draft.active = true; startedNow = true; }
+      if (startedNow && !draft.checkIn && draft.known?.checkIn && draft.known.checkIn >= today && !extractDates(message, today).length) {
+        draft.checkIn = draft.known.checkIn; draft.checkOut = draft.known.checkOut;
+        if (!draft.roomId && draft.known.roomId && !findRoom(h, message)) draft.roomId = draft.known.roomId;
+      }
       source = 'booking';
       // Đang đặt mà khách hỏi chen (giá, WC, cọc...) hoặc hỏi thử "nếu đổi qua…": nhờ AI hiểu để trả lời ĐỦ các ý, câu giả định không đổi yêu cầu đặt
       const askish = /\?/.test(message) || /\b(bao nhieu|bn|nhieu|sao|the nao|gi|nao|khong|ko|k|hong|chua)$|\b(neu|gia su|so sanh)\b/.test(n);
@@ -937,7 +954,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       const extra = u?.nlu && !step.cancelled && !step.ready ? await answersFrom(u.nlu) : [];
       const soft = draft.awaiting === 'consent' ? `Em vẫn giữ yêu cầu: ${summary(draft, h)}. Khi muốn gửi yêu cầu (để lại tên và số điện thoại), anh/chị nhắn em "đồng ý" nhé, chưa thì em vẫn tư vấn tiếp ạ.` : step.prompt;
       if (step.cancelled) {
-        resetDraft(draft);
+        resetDraft(draft, step.forget);
         reply = step.cancelled;
       } else if (step.paused) {
         draft.active = false; draft.awaiting = null; delete draft.availNoted;

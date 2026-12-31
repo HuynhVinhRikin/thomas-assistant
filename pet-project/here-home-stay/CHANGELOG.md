@@ -1,5 +1,12 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.6
+Thông tin chuyến đi luôn giữ, thông tin liên hệ chỉ giữ khi khách muốn:
+- Ngày nhận, ngày trả, phòng, số khách khách đã nói được giữ cả khi dừng hay hủy luồng đặt; khách quay lại "đặt phòng đi" thì không hỏi lại.
+- Tên, SĐT chỉ lưu khi khách tự đưa. Khách trả lời "không" ở bước xin để lại liên hệ thì quên luôn tên và SĐT (đúng như câu "em sẽ không lưu thông tin liên hệ").
+- Khách bảo "xóa số của a đi", "đừng lưu số": bỏ tên, SĐT, không dùng lại; nói rõ yêu cầu đã gửi chủ nhà vẫn giữ số để liên hệ.
+- Câu xác nhận khi khách để lại số nói rõ sẽ hỏi trước khi dùng.
+
 ## 0.3.5
 Nhớ thông tin khách trong cuộc chat, không hỏi lần hai:
 - Tên, SĐT/email, số khách khách đã cho được giữ suốt cuộc chat (draft.known), kể cả sau khi đặt xong một đơn, dừng hay hủy luồng đặt.
