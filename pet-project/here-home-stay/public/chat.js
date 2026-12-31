@@ -115,21 +115,56 @@
     return j;
   }
 
+  // Gửi theo kiểu stream: chữ hiện dần khi AI đang viết. Trình duyệt/mạng không hỗ trợ thì tự quay về gửi thường.
+  async function chatStream(body, onDelta) {
+    const r = await fetch('/api/chat?stream=1', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify(body) });
+    if (!/event-stream/.test(r.headers.get('content-type') || '') || !r.body) {
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const e = new Error(j.message || 'Lỗi'); e.code = j.error; e.status = r.status; throw e; }
+      return j;
+    }
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = '', final = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        const line = chunk.split('\n').find((l) => l.startsWith('data:'));
+        if (!line) continue;
+        let j; try { j = JSON.parse(line.slice(5)); } catch { continue; }
+        if (j.error) { const e = new Error(j.error.message || 'Lỗi'); e.code = j.error.code; throw e; }
+        if (j.done) final = j; else if (j.delta) onDelta(j.delta);
+      }
+    }
+    if (!final) throw new Error('Kết nối bị ngắt giữa chừng');
+    return final;
+  }
+
   async function submit(text, isRetry) {
     if (busy || !text.trim()) return;
     lastText = text;
     if (!isRetry) add(text, 'user');
     setBusy(true);
     const typing = addTyping();
+    let live = null, acc = '';
     try {
-      const r = await api('/api/chat', { method: 'POST', body: JSON.stringify({ conversationId: convId, message: text }) });
+      const r = await chatStream({ conversationId: convId, message: text }, (d) => {
+        acc += d;
+        if (!live) { typing.remove(); live = add('', 'bot'); }
+        live.textContent = acc; list.scrollTop = list.scrollHeight;
+      });
       convId = r.conversationId; if (!preview) localStorage.setItem(KEY, convId);
       typing.remove();
-      if (r.cards && r.cards.items.length) addCards(r.cards); else add(r.reply, 'bot');
+      if (r.cards && r.cards.items.length) { if (live) live.remove(); addCards(r.cards); }
+      else if (live) { live.textContent = r.reply; list.scrollTop = list.scrollHeight; } // câu cuối có thể khác bản đang hiện (bộ lọc chặn, ghép thêm bước đặt phòng)
+      else add(r.reply, 'bot');
       addHandoff(r.handoff);
       setQuick(r.quickReplies);
     } catch (e) {
-      typing.remove();
+      typing.remove(); if (live) live.remove();
       if (e.code === 'conversation_not_found') { convId = null; localStorage.removeItem(KEY); return submitAgain(text); }
       const box = add(e.status === 429 ? e.message : 'Không gửi được tin nhắn. ' + (e.message || ''), 'bot err');
       if (e.status !== 429 && e.code !== 'message_too_long') {

@@ -103,6 +103,20 @@ export function createApp(ctx: ChatCtx) {
   app.post('/api/chat', wrap(async (req, res) => {
     const body = z.object({ conversationId: z.string().max(100).nullish(), message: z.string() }).safeParse(req.body);
     if (!body.success) throw new HttpError(400, 'invalid_body', 'Dữ liệu không hợp lệ');
+    // Stream: khách thấy chữ hiện dần. Các tầng code trả một lần; tầng AI phát từng đoạn rồi gửi kết quả cuối (có thể khác nếu bộ lọc chặn)
+    if (req.query.stream === '1' || /text\/event-stream/.test(String(req.headers.accept ?? ''))) {
+      let started = false;
+      const send = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+      const start = () => { if (!started) { started = true; res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' }); res.flushHeaders?.(); } };
+      try {
+        const r = await handleChat(ctx, body.data, (d) => { start(); send({ delta: d }); });
+        start(); send({ done: true, ...r }); res.end();
+      } catch (e) {
+        if (!started) throw e; // chưa gửi gì: để bộ xử lý lỗi chung trả JSON như cũ
+        send({ error: { code: (e as any).code ?? 'internal', message: (e as Error).message } }); res.end();
+      }
+      return;
+    }
     res.json(await handleChat(ctx, body.data));
   }));
   app.get('/api/chat/:id', wrap((req, res) => res.json(getHistory(db, String(req.params.id)))));

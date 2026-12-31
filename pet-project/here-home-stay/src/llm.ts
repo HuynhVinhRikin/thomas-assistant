@@ -3,7 +3,9 @@ import type { Tuning } from './settings.js';
 
 export interface LlmMessage { role: 'user' | 'assistant'; content: string }
 export interface LlmResult { text: string; inputTokens: number; outputTokens: number }
-export interface LlmClient { generate(system: string, messages: LlmMessage[]): Promise<LlmResult> }
+/** onDelta: nhận từng đoạn chữ ngay khi model sinh ra (stream). Đã phát chữ rồi thì không thử lại / sang model khác được nữa. */
+export type OnDelta = (chunk: string) => void;
+export interface LlmClient { generate(system: string, messages: LlmMessage[], onDelta?: OnDelta): Promise<LlmResult> }
 
 /** Gộp các lượt cùng vai trò liền nhau và bỏ lượt assistant đứng đầu (API yêu cầu bắt đầu bằng user). */
 export function normalizeMessages(msgs: LlmMessage[]): LlmMessage[] {
@@ -64,7 +66,7 @@ function thinkingFor(model: string, tn: Tuning | null): Record<string, unknown> 
   return { ...(/opus-5-[56]|sonnet-5-6/.test(model) ? {} : { thinking: { type: 'disabled' } }), output_config: { effort: 'low' } };
 }
 
-async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, system: string, msgs: LlmMessage[], timeoutMs: number, tn: Tuning | null = null): Promise<LlmResult> {
+async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, system: string, msgs: LlmMessage[], timeoutMs: number, tn: Tuning | null = null, onDelta?: OnDelta): Promise<LlmResult> {
   const signal = AbortSignal.timeout(timeoutMs);
   if (t.provider === 'anthropic') {
     const res = await fetchImpl((t.baseUrl || 'https://api.anthropic.com') + '/v1/messages', {
@@ -75,21 +77,56 @@ async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, sys
     if (!res.ok) throw new LlmHttpError(res.status);
     const j: any = await res.json();
     const text = (j.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('').trim();
+    if (text) onDelta?.(text); // Anthropic gọi một lần (câu ngắn, 1–2 giây): phát nguyên câu
     return { text, inputTokens: j.usage?.input_tokens ?? 0, outputTokens: j.usage?.output_tokens ?? 0 };
   }
   const qs = tn?.extraQuery ? new URLSearchParams(Object.entries(tn.extraQuery).map(([k, v]) => [k, String(v)])).toString() : '';
   const res = await fetchImpl((t.baseUrl || 'https://api.openai.com/v1') + '/chat/completions' + (qs ? '?' + qs : ''), {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${t.apiKey}` },
-    body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, messages: [{ role: 'system', content: system }, ...withThinkSwitch(msgs, tn)], ...(t.baseUrl && tn?.thinking ? { think: tn.thinking === 'on' } : {}), ...(tn?.extraBody ?? {}) }),
+    body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, ...(onDelta ? { stream: true } : {}), messages: [{ role: 'system', content: system }, ...withThinkSwitch(msgs, tn)], ...(t.baseUrl && tn?.thinking ? { think: tn.thinking === 'on' } : {}), ...(tn?.extraBody ?? {}) }),
   });
   if (!res.ok) throw new LlmHttpError(res.status);
+  if (onDelta && res.body && /event-stream/.test(res.headers.get('content-type') ?? '')) return readStream(res.body, onDelta);
   const j: any = await res.json();
   return {
     text: stripThink(String(j.choices?.[0]?.message?.content ?? '')),
     inputTokens: j.usage?.prompt_tokens ?? 0,
     outputTokens: j.usage?.completion_tokens ?? 0,
   };
+}
+
+/** Đọc SSE kiểu OpenAI. Phần <think>...</think> được giữ lại, không phát ra cho khách. */
+async function readStream(body: ReadableStream<Uint8Array>, onDelta: OnDelta): Promise<LlmResult> {
+  const dec = new TextDecoder();
+  const reader = body.getReader();
+  let buf = '', raw = '', shown = 0, inTok = 0, outTok = 0;
+  const flush = () => {
+    // chỉ phát phần ngoài <think>; đang mở <think> mà chưa đóng thì chờ
+    const open = raw.lastIndexOf('<think>'), close = raw.lastIndexOf('</think>');
+    if (open > close) return;
+    const clean = stripThink(raw.replace(/<(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?$/, '')); // đuôi "<thi" có thể là đầu thẻ <think>: chờ thêm
+    if (clean.length > shown) { onDelta(clean.slice(shown)); shown = clean.length; }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === '[DONE]') continue;
+      let j: any; try { j = JSON.parse(data); } catch { continue; }
+      if (j.error) throw new Error(String(j.error.message ?? 'stream lỗi'));
+      const d = j.choices?.[0]?.delta?.content;
+      if (d) { raw += d; flush(); }
+      if (j.usage) { inTok = j.usage.prompt_tokens ?? inTok; outTok = j.usage.completion_tokens ?? outTok; }
+    }
+  }
+  flush();
+  return { text: stripThink(raw), inputTokens: inTok, outputTokens: outTok };
 }
 
 /** Mô tả cấu hình LLM để hiển thị ở /api/health (không có khóa). */
@@ -112,7 +149,7 @@ export function createLlmClient(cfg: Config, fetchImpl: typeof fetch = fetch, br
     targets.push({ provider: cfg.llmFallbackProvider, model: cfg.llmFallbackModel, apiKey: cfg.llmFallbackApiKey, baseUrl: cfg.llmFallbackBaseUrl });
   }
   return {
-    async generate(system, messages) {
+    async generate(system, messages, onDelta) {
       const msgs = normalizeMessages(messages);
       const tn = getTuning();
       const deadline = Date.now() + (tn?.deadlineMs ?? cfg.llmTurnDeadlineMs);
@@ -128,11 +165,13 @@ export function createLlmClient(cfg: Config, fetchImpl: typeof fetch = fetch, br
           const remaining = deadline - Date.now();
           if (remaining <= 0) throw new Error('LLM vượt trần thời gian của lượt');
           let r: LlmResult;
+          let emitted = false;
           try {
-            r = await callProvider(t, cfg, fetchImpl, system, msgs, Math.min(tt?.timeoutMs ?? cfg.llmTimeoutMs, remaining), tt);
+            r = await callProvider(t, cfg, fetchImpl, system, msgs, Math.min(tt?.timeoutMs ?? cfg.llmTimeoutMs, remaining), tt, onDelta ? (c) => { emitted = true; onDelta(c); } : undefined);
           } catch (e) {
             lastErr = e;
             breaker.fail(key);
+            if (emitted) throw e; // khách đã thấy một phần câu: không thử lại, để lớp trên báo lỗi
             if (isTransient(e) && transientLeft-- > 0) continue;
             break;
           }

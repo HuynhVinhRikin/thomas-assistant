@@ -1,6 +1,7 @@
 # Thomas Platform: lịch sử phiên bản
 
 ## 1.2.1 (2027-01-01)
+- Giữ model trong RAM mặc định 24h (trước 30 phút): khách nhắn thưa không còn gặp lượt nạp lại model chậm. Chỉnh ở /platform → thông số tốc độ.
 - Model local chọn từ danh sách trên /platform là nguồn quyết định: luôn được lưu vào data/model.json, kể cả khi trùng MODEL trong .env (trước đây chọn đúng model của .env thì lựa chọn bị xóa và .env quyết định). MODEL trong .env chỉ còn là phương án dự phòng lần đầu.
 - Chưa chọn gì hoặc model đã chọn không còn trên Ollama: tự chọn model của .env nếu có trên máy, không thì model đầu danh sách.
 - Danh sách chỉ hiện model chat; model embedding (knowledge base) bị ẩn và không chọn được. Model đang dùng nhưng chưa có trên Ollama hiện kèm "(chưa có trên Ollama)", model đang nằm trong RAM hiện "đang nạp".

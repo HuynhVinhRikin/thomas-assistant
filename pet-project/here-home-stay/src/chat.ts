@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 import { createBooking, normalizeContact, type BookingCtx } from './bookings.js';
@@ -426,7 +427,16 @@ export function quickRepliesFor(d: Draft): string[] {
 
 export interface ChatInput { conversationId?: string | null; message: string }
 
-export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatResult> {
+// Cache câu trả lời của AI: cùng câu hỏi + cùng ngữ cảnh đưa cho model (dữ liệu homestay, kịch bản, ngày) + chưa có lịch sử thì trả lại ngay.
+// Khóa gồm cả system prompt nên sửa dữ liệu/kịch bản ở admin là tự hết hiệu lực.
+const ANSWER_TTL_MS = 6 * 3600_000, ANSWER_MAX = 300;
+const answerCaches = new WeakMap<object, Map<string, { text: string; exp: number }>>(); // mỗi CSDL một cache
+const cacheOf = (db: object) => { let m = answerCaches.get(db); if (!m) answerCaches.set(db, m = new Map()); return m; };
+const cacheGetA = (db: object, k: string) => { const c = cacheOf(db), e = c.get(k); if (!e) return null; if (Date.now() > e.exp) { c.delete(k); return null; } c.delete(k); c.set(k, e); return e.text; };
+const cacheSetA = (db: object, k: string, text: string) => { const c = cacheOf(db); c.set(k, { text, exp: Date.now() + ANSWER_TTL_MS }); if (c.size > ANSWER_MAX) c.delete(c.keys().next().value!); };
+export const clearAnswerCache = (db: object) => cacheOf(db).clear();
+
+export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chunk: string) => void): Promise<ChatResult> {
   const { cfg, db, clock } = ctx;
   const message = (input.message ?? '').toString().trim();
   if (!message) throw new HttpError(400, 'empty_message', 'Tin nhắn trống');
@@ -519,8 +529,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       const hist: any[] = [];
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i], nx = rows[i + 1];
-        if (r.role === 'user' && nx && nx.role === 'assistant' && nx.source && !['llm', 'llm_error', 'llm_guard'].includes(nx.source)) { i++; continue; }
-        if (r.role === 'assistant' && r.source && !['llm', 'llm_error', 'llm_guard'].includes(r.source)) continue;
+        if (r.role === 'user' && nx && nx.role === 'assistant' && nx.source && !['llm', 'llm_error', 'llm_guard', 'cache'].includes(nx.source)) { i++; continue; }
+        if (r.role === 'assistant' && r.source && !['llm', 'llm_error', 'llm_guard', 'cache'].includes(r.source)) continue;
         hist.push(r);
       }
       const draftNote = draft.active ? `\nĐang trong luồng đặt phòng, hệ thống sẽ tự hỏi tiếp bước còn thiếu.` : '';
@@ -528,14 +538,23 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       // Chỉ đưa vài đoạn liên quan tới câu hỏi (prompt ngắn: model nhỏ đỡ rối, chạy CPU đọc nhanh hơn).
       // Tìm kết hợp: vector (hiểu ý) + từ khóa tại máy (khớp đúng tên, con số), trộn bằng RRF; không có kết quả nào mới đưa toàn bộ dữ liệu.
       const hits = await T('retrieve', () => hybridRetrieve(cfg, db, h, message, 4, fetchImpl));
-      const system = hits.length
-        ? composeSystem({ notes: scripts.llmNotes, core: coreContext(h), related: hits.map((x) => x.text), draftNote, dateNote })
-        : composeSystem({ notes: scripts.llmNotes, core: buildContext(h), draftNote, dateNote });
-      const r = await T('llm', () => ctx.llm!.generate(system, hist));
+      // Code tra dữ kiện trước, model chỉ diễn đạt lại: ít token phải sinh, ít bịa số
+      const fact = dataAnswer(h, n, false, message);
+      const factNote = fact ? `Dữ kiện đã tra bằng hệ thống (chính xác, dùng đúng số liệu này): ${fact.text}` : '';
+      const note = fact ? draftNote + '\nTrả lời tự nhiên, tối đa 2 câu, dựa trên dữ kiện đã tra.' : draftNote;
+      const related = [...(factNote ? [factNote] : []), ...hits.map((x) => x.text)];
+      const system = hits.length || fact
+        ? composeSystem({ notes: scripts.llmNotes, core: coreContext(h), related, draftNote: note, dateNote })
+        : composeSystem({ notes: scripts.llmNotes, core: buildContext(h), draftNote: note, dateNote });
+      const ck = hist.length === 1 && !draft.active ? `${n}\u0000${createHash('sha1').update(JSON.stringify(h)).digest('hex')}\u0000${system}` : null;
+      const cached = ck ? cacheGetA(db, ck) : null;
+      if (cached) { source = 'cache'; onDelta?.(cached); return cached; }
+      const r = await T('llm', () => ctx.llm!.generate(system, hist, onDelta));
       bumpUsage(db, cfg, clock, r.inputTokens, r.outputTokens);
       const bare = /^chua co thong tin( xac nhan)?[.! ]*$/.test(normalize(r.text ?? '')); // model nhỏ hay chỉ lặp đúng cụm này
       const safe = r.text && !bare ? guardReply(r.text) : null;
       if (!safe) { handoff = true; source = 'llm_guard'; return unk(); }
+      if (ck) cacheSetA(db, ck, safe);
       return safe;
     } catch (e) {
       console.warn('[llm] lỗi:', (e as Error).message);

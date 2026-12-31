@@ -62,7 +62,7 @@ test('num_ctx / luồng CPU đặt trong lab được gửi cho Ollama, không �
   calls.length = 0;
   lab.start({ models: ['fast:0.6b'], turns: 1, numCtx: 4096, numThread: 4 });
   await wait();
-  assert.ok(calls.length >= 2 && calls.every((c) => c.o.num_ctx === 4096 && c.o.num_thread === 4 && c.ka === '30m'));
+  assert.ok(calls.length >= 2 && calls.every((c) => c.o.num_ctx === 4096 && c.o.num_thread === 4 && c.ka === '24h'));
   calls.length = 0;
   lab.start({ models: ['fast:0.6b'], turns: 1 });
   await wait();
@@ -75,7 +75,7 @@ test('chỉnh thông số trực tiếp: có hiệu lực ngay ở request kế 
   calls.length = 0; lab.start({ models: ['fast:0.6b'], turns: 1 }); await wait();
   assert.ok(calls.every((c) => c.o.num_ctx === 2048 && c.o.num_thread === 3 && c.ka === '2h'));
   assert.throws(() => t.update({ numCtx: 10 }), /phải từ 512/);
-  assert.throws(() => t.update({ keepAlive: 'rất lâu' }), /30m/);
+  assert.throws(() => t.update({ keepAlive: 'rất lâu' }), /24h|30m/);
   assert.equal(t.snapshot().values.numCtx, 2048);
   t.reset();
   assert.equal(t.snapshot().values.numCtx, 8192); assert.deepEqual(t.snapshot().custom, []);
