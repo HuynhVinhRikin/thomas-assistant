@@ -103,13 +103,13 @@ test('chế độ AI: nhanh thì thêm /no_think, giới hạn token, bỏ <thin
   const r0 = await llm.generate('s', hi);
   assert.equal(r0.text, 'Dạ có ạ');
   assert.equal(calls[0].messages.at(-1).content, 'hi');           // mặc định: giữ nguyên
-  saveLlmSettings(ctx.db, { mode: 'fast', model: 'qwen-x', extraBody: '{"enable_thinking": false}' });
+  saveLlmSettings(ctx.db, { mode: 'fast', model: 'qwen-x', extraBody: '{"enable_thinking": false}', extraQuery: '', maxTokens: null, timeoutSec: null });
   await llm.generate('s', hi);
   assert.equal(calls[1].messages.at(-1).content, 'hi /no_think');
   assert.equal(calls[1].max_tokens, 150);
   assert.equal(calls[1].model, 'qwen-x');
   assert.equal(calls[1].enable_thinking, false);
-  saveLlmSettings(ctx.db, { mode: 'thinking', model: '', extraBody: '' });
+  saveLlmSettings(ctx.db, { mode: 'thinking', model: '', extraBody: '', extraQuery: '', maxTokens: null, timeoutSec: null });
   await llm.generate('s', hi);
   assert.equal(calls[2].messages.at(-1).content, 'hi /think');
   assert.equal(calls[2].max_tokens, 800);
@@ -126,4 +126,18 @@ test('chế độ AI: nhanh thì thêm /no_think, giới hạn token, bỏ <thin
     assert.equal(put.mode, 'fast');
     assert.equal((await (await fetch(s.base + '/api/admin/llm', { headers: H })).json()).mode, 'fast');
   } finally { s.close(); }
+});
+
+test('chế độ tùy chỉnh: không thêm lệnh suy nghĩ, chỉ gửi payload/query/token do admin nhập', async () => {
+  const { tuningOf } = await import('../src/settings.js');
+  const urls: string[] = []; const bodies: any[] = [];
+  const f = (async (u: any, init: any) => { urls.push(String(u)); bodies.push(JSON.parse(init.body)); return ok('Dạ'); }) as typeof fetch;
+  const tn = tuningOf({ mode: 'custom', model: '', extraBody: '{"think": false}', extraQuery: '{"fast": "1"}', maxTokens: 64, timeoutSec: 8 });
+  assert.equal(tn?.thinking, null);
+  await createLlmClient(cfgOf(), f, undefined, () => tn)!.generate('s', hi);
+  assert.match(urls[0], /\/chat\/completions\?fast=1$/);
+  assert.equal(bodies[0].messages.at(-1).content, 'hi');
+  assert.equal(bodies[0].think, false);
+  assert.equal(bodies[0].max_tokens, 64);
+  assert.equal(tuningOf({ mode: 'default', model: '', extraBody: '', extraQuery: '', maxTokens: null, timeoutSec: null }), null);
 });

@@ -54,17 +54,20 @@ export const saveLimits = (db: Db, v: Limits) => save(db, 'limits', v);
 export const effectiveDailyLimit = (db: Db, envDefault: number) => getLimits(db).dailyChatLimit ?? envDefault;
 
 /** Chế độ AI chỉnh trên admin (không cần sửa .env/restart). 'default' = giữ đúng hành vi cũ theo .env. */
-export const LLM_MODES = ['default', 'fast', 'balanced', 'thinking'] as const;
+export const LLM_MODES = ['default', 'fast', 'balanced', 'thinking', 'custom'] as const;
 export const LlmSettingsSchema = z.object({
   mode: z.enum(LLM_MODES).default('default'),
   model: z.string().trim().max(120).default(''),      // trống = dùng LLM_MODEL trong .env
-  extraBody: z.string().max(1000).default(''),        // JSON gộp thêm vào body gửi platform, vd {"enable_thinking": false}
+  extraBody: z.string().max(1000).default(''),        // JSON gộp thêm vào body (payload) gửi platform, vd {"enable_thinking": false}
+  extraQuery: z.string().max(500).default(''),        // JSON thành query string (?a=b) trên URL gọi platform
+  maxTokens: z.number().int().min(16).max(8000).nullable().default(null), // ghi đè số token trả lời tối đa
+  timeoutSec: z.number().int().min(2).max(120).nullable().default(null),  // ghi đè thời gian chờ tối đa
 });
 export type LlmSettings = z.infer<typeof LlmSettingsSchema>;
 export const getLlmSettings = (db: Db) => load(db, 'llm', LlmSettingsSchema);
 export const saveLlmSettings = (db: Db, v: LlmSettings) => save(db, 'llm', v);
 
-export interface Tuning { thinking: 'off' | 'on' | null; maxTokens?: number; timeoutMs?: number; deadlineMs?: number; model?: string; extraBody?: Record<string, unknown> }
+export interface Tuning { thinking: 'off' | 'on' | null; maxTokens?: number; timeoutMs?: number; deadlineMs?: number; model?: string; extraBody?: Record<string, unknown>; extraQuery?: Record<string, unknown> }
 export const PRESETS: Record<Exclude<LlmSettings['mode'], 'default'>, Omit<Tuning, 'model' | 'extraBody'>> = {
   fast:     { thinking: 'off', maxTokens: 150, timeoutMs: 10_000, deadlineMs: 12_000 },
   balanced: { thinking: 'off', maxTokens: 300, timeoutMs: 20_000, deadlineMs: 30_000 },
@@ -75,7 +78,13 @@ export function parseExtraBody(raw: string): Record<string, unknown> | null {
   try { const j = JSON.parse(raw); return j && typeof j === 'object' && !Array.isArray(j) ? j : null; } catch { return null; }
 }
 export function tuningOf(l: LlmSettings): Tuning | null {
-  const extra = parseExtraBody(l.extraBody);
-  if (l.mode === 'default' && !l.model && !extra) return null;
-  return { thinking: null, ...(l.mode === 'default' ? {} : PRESETS[l.mode]), ...(l.model ? { model: l.model } : {}), ...(extra ? { extraBody: extra } : {}) };
+  const extra = parseExtraBody(l.extraBody), query = parseExtraBody(l.extraQuery);
+  if (l.mode === 'default' && !l.model && !extra && !query && !l.maxTokens && !l.timeoutSec) return null;
+  const t: Tuning = { thinking: null, ...(l.mode === 'default' || l.mode === 'custom' ? {} : PRESETS[l.mode]) };
+  if (l.model) t.model = l.model;
+  if (extra) t.extraBody = extra;
+  if (query) t.extraQuery = query;
+  if (l.maxTokens) t.maxTokens = l.maxTokens;
+  if (l.timeoutSec) { t.timeoutMs = l.timeoutSec * 1000; t.deadlineMs = t.timeoutMs + 2000; }
+  return t;
 }

@@ -236,11 +236,13 @@
 
     async llm() {
       const c = await api('/admin/llm');
-      const st = { mode: c.mode, model: c.model, extraBody: c.extraBody };
+      const st = { mode: c.mode, model: c.model, extraBody: c.extraBody, extraQuery: c.extraQuery, maxTokens: c.maxTokens, timeoutSec: c.timeoutSec };
+      const numOrNull = (key, ph) => { const i = el('input', { type: 'number', value: st[key] ?? '', placeholder: ph }); i.oninput = () => { st[key] = i.value.trim() === '' ? null : Number(i.value); }; return i; };
       const MODES = [
         ['fast', 'Nhanh', 'Tắt suy nghĩ, trả lời tối đa ~150 token, chờ tối đa 10 giây rồi chuyển chủ nhà. Hợp chat khách hàng.'],
         ['balanced', 'Cân bằng', 'Tắt suy nghĩ, trả lời tối đa ~300 token, chờ tối đa 20 giây.'],
         ['thinking', 'Suy nghĩ kỹ', 'Bật suy nghĩ, trả lời tối đa ~800 token, chờ tối đa 45 giây. Chậm, chỉ dùng khi cần câu trả lời cẩn thận.'],
+        ['custom', 'Tùy chỉnh (không gửi lệnh gì)', 'Không thêm /think hay /no_think. Chỉ gửi đúng các tham số anh nhập ở phần "Model và tham số nâng cao" bên dưới (payload JSON, query string, số token, thời gian chờ).'],
         ['default', 'Mặc định (theo file .env)', 'Giữ nguyên cách chạy cũ, không thêm bật/tắt suy nghĩ.'],
       ];
       const box = el('div', { class: 'modes' });
@@ -262,8 +264,11 @@
           el('p', { class: 'hint' }, 'Chỉ áp dụng cho câu phải qua AI. Câu chào hỏi, giá, chính sách… vẫn trả ngay không cần AI. Model Qwen3 hiểu lệnh bật/tắt suy nghĩ; model khác sẽ bỏ qua lệnh này.')),
         card('Model và tham số nâng cao', null,
           field(`Tên model (để trống = ${c.envModel || 'theo .env'}, nhà cung cấp ${c.provider || '—'}, khóa API ${c.apiKeySet ? 'đã cài' : 'chưa cài'})`, txt(st, 'model', c.envModel)),
-          field('Tham số gửi thêm cho platform (JSON, tùy chọn)', txt(st, 'extraBody', '{"enable_thinking": false}')),
-          el('p', { class: 'hint' }, 'Khóa API và địa chỉ platform vẫn nằm trong file .env (bí mật, không đưa lên trang này). Nếu platform có cờ riêng để tắt suy nghĩ, điền vào ô JSON.')),
+          field('Tham số trong payload (JSON, gộp vào body gửi platform)', txt(st, 'extraBody', '{"enable_thinking": false}')),
+          field('Tham số trên URL (JSON, thành ?khóa=giá trị)', txt(st, 'extraQuery', '{"think": "false"}')),
+          field('Số token trả lời tối đa (để trống = theo chế độ)', numOrNull('maxTokens', 'vd 150')),
+          field('Thời gian chờ tối đa, giây (để trống = theo chế độ)', numOrNull('timeoutSec', 'vd 10')),
+          el('p', { class: 'hint' }, 'Khóa API và địa chỉ platform vẫn nằm trong file .env (bí mật, không đưa lên trang này). Nếu platform có cờ riêng để tắt suy nghĩ, điền vào ô payload hoặc URL. Các ô này áp dụng ở mọi chế độ và ghi đè giá trị của chế độ.')),
         card('Thử tốc độ', null, el('button', { class: 'btn', onclick: test }, 'Hỏi thử một câu'), out));
     },
 

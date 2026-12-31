@@ -65,7 +65,8 @@ async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, sys
     const text = (j.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('').trim();
     return { text, inputTokens: j.usage?.input_tokens ?? 0, outputTokens: j.usage?.output_tokens ?? 0 };
   }
-  const res = await fetchImpl((t.baseUrl || 'https://api.openai.com/v1') + '/chat/completions', {
+  const qs = tn?.extraQuery ? new URLSearchParams(Object.entries(tn.extraQuery).map(([k, v]) => [k, String(v)])).toString() : '';
+  const res = await fetchImpl((t.baseUrl || 'https://api.openai.com/v1') + '/chat/completions' + (qs ? '?' + qs : ''), {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${t.apiKey}` },
     body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, messages: [{ role: 'system', content: system }, ...withThinkSwitch(msgs, tn)], ...(tn?.extraBody ?? {}) }),

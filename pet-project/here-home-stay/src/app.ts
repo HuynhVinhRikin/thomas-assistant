@@ -149,7 +149,8 @@ export function createApp(ctx: ChatCtx) {
   app.put('/api/admin/llm', requireAdmin, wrap((req, res) => {
     const p = LlmSettingsSchema.safeParse(req.body);
     if (!p.success) throw new HttpError(400, 'invalid_llm', 'Chế độ AI không hợp lệ');
-    if (p.data.extraBody.trim() && !parseExtraBody(p.data.extraBody)) throw new HttpError(400, 'invalid_llm', 'Tham số thêm phải là một đối tượng JSON, ví dụ {"enable_thinking": false}');
+    for (const [raw, ex] of [[p.data.extraBody, '{"enable_thinking": false}'], [p.data.extraQuery, '{"think": "false"}']])
+      if (raw.trim() && !parseExtraBody(raw)) throw new HttpError(400, 'invalid_llm', `Tham số thêm phải là một đối tượng JSON, ví dụ ${ex}`);
     saveLlmSettings(db, p.data);
     res.json(llmInfo());
   }));
