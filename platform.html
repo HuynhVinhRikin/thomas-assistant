@@ -90,7 +90,7 @@
   <section class="card" id="modelCard" data-tab="home">
     <h2>Model</h2>
     <div class="row" style="justify-content:space-between">
-      <div><b id="mName">qwen3:0.6b</b> <span class="muted">· ~523 MB</span><br>
+      <div><b id="mName">qwen3:0.6b</b> <span class="muted" id="mSize"></span><br>
         <span id="bOllama" class="badge">Ollama …</span> <span id="bModel" class="badge">Model …</span></div>
       <button class="btn primary" id="pullBtn">⬇ Tải model về server</button>
     </div>
@@ -101,6 +101,11 @@
         <option value="anthropic">Anthropic API</option>
       </select>
       <span id="bBackend" class="badge"></span>
+    </div>
+    <div class="row" style="margin-top:10px;gap:10px;align-items:center" id="modelRow">
+      <label for="modelSel"><b>Model local đang dùng:</b></label>
+      <select id="modelSel" class="sel" style="min-width:220px"></select>
+      <span class="muted" id="modelMsg">Chọn trong các model đã có trên Ollama. Đổi có hiệu lực ngay và xoá cache. Muốn tải thêm model: tab Phòng lab.</span>
     </div>
     <p class="muted" id="backendMsg">Khách vẫn gọi đúng API của platform, không biết bên dưới dùng model nào. Đổi có hiệu lực ngay và xoá cache.</p>
     <div class="bar" id="barWrap" hidden><i id="bar"></i></div>
@@ -299,10 +304,10 @@ async function refresh() {
   try {
     const s = await api('/api/admin/status');
     if (s.version) $('ver').textContent = '· phiên bản ' + s.version;
-        $('mName').textContent = s.model;
+        $('mName').textContent = s.model; $('mSize').textContent = s.size ? '· ' + mb(s.size) : '';
     badge($('bOllama'), s.ollama ? 'Ollama: chạy' : 'Ollama: không kết nối', s.ollama ? 'ok' : 'bad');
     badge($('bModel'), s.installed ? `Model: đã cài (${mb(s.size)})` : 'Model: chưa cài', s.installed ? 'ok' : 'warn');
-    $('backendSel').value = s.backend;
+    $('backendSel').value = s.backend; $('modelRow').hidden = s.backend === 'anthropic';
     badge($('bBackend'), s.backend === 'anthropic' ? (s.anthropic.ready ? `Anthropic: ${s.anthropic.model}` : 'Anthropic: thiếu API key') : `Local: ${s.model}`, s.backend === 'anthropic' && !s.anthropic.ready ? 'bad' : 'ok');
     const p = s.pull, running = p.state === 'running';
     $('pullBtn').disabled = running || !s.ollama;
@@ -384,6 +389,18 @@ async function loadDumps() {
   } catch {}
 }
 $('logout').onclick = async (e) => { e.preventDefault(); await fetch('/api/logout', { method: 'POST' }); location.reload(); };
+async function loadModelSel() {
+  try {
+    const j = await api('/api/admin/lab/models'); const sel = $('modelSel'); const keep = document.activeElement === sel;
+    if (keep) return;
+    sel.replaceChildren();
+    for (const m of j.models) { const o = document.createElement('option'); o.value = m.name; o.textContent = m.name + ' · ' + gb(m.size) + (m.params ? ' · ' + m.params : ''); sel.append(o); }
+    if (!j.models.length) { const o = document.createElement('option'); o.textContent = j.ollama ? 'Chưa có model nào' : 'Không kết nối được Ollama'; sel.append(o); }
+    sel.value = j.active;
+  } catch {}
+}
+$('modelSel').onchange = async () => { try { await api('/api/admin/model', 'PUT', { model: $('modelSel').value }); $('modelMsg').textContent = '✓ Đã chuyển sang ' + $('modelSel').value + ', cache đã xoá.'; } catch (e) { $('modelMsg').textContent = '✗ ' + e.message; } refresh(); loadModelSel(); };
+loadModelSel(); setInterval(loadModelSel, 15000);
 $('backendSel').onchange = async () => { try { await api('/api/admin/backend', 'PUT', { backend: $('backendSel').value }); $('backendMsg').textContent = '✓ Đã chuyển model.'; } catch (e) { $('backendMsg').textContent = '✗ ' + e.message; } refresh(); };
 $('pullBtn').onclick = async () => { $('pullBtn').disabled = true; try { await api('/api/admin/model/pull', 'POST'); } catch (e) { $('pullMsg').textContent = '✗ ' + e.message; } refresh(); };
 $('clearCache').onclick = async () => { await api('/api/admin/cache/clear', 'POST'); refresh(); };

@@ -80,3 +80,17 @@ test('chỉnh thông số trực tiếp: có hiệu lực ngay ở request kế 
   t.reset();
   assert.equal(t.snapshot().values.numCtx, 8192); assert.deepEqual(t.snapshot().custom, []);
 });
+test('chọn model local lúc đang chạy: request mặc định đi tới model đã chọn, chọn lại model của .env thì xóa lựa chọn', async () => {
+  const { setActiveModel, activeModel } = await import('../lib/model.js');
+  const llm = await import('../lib/llm.js');
+  await wait();
+  setActiveModel('slow:1b');
+  calls.length = 0;
+  await llm.chatWith('ollama', [{ role: 'user', content: 'hi' }], { maxTokens: 5 });
+  assert.equal(calls[0].model, 'slow:1b');
+  assert.equal(llm.modelName(), 'ollama:slow:1b');
+  assert.throws(() => setActiveModel('a b;x'), /không hợp lệ/);
+  setActiveModel('qwen3:0.6b');
+  assert.equal(activeModel(), 'qwen3:0.6b');
+  assert.ok(!fs.existsSync(path.join(process.env.DATA_DIR, 'model.json')));
+});

@@ -15,6 +15,7 @@ import { resolveMode } from './lib/mode.js';
 import * as bench from './lib/bench.js';
 import * as lab from './lib/lab.js';
 import * as tuning from './lib/tuning.js';
+import { activeModel, setActiveModel } from './lib/model.js';
 import * as kb from './lib/knowledge.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
@@ -93,7 +94,7 @@ async function completeChat(req, res, k, t0, mk) {
   const bk = (stage) => (stage === 'llm' || stage === 'coalesce' ? llm.backend() : undefined); // chỉ ghi vào monitor, không lộ cho khách
   const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
   const created = Math.floor(Date.now() / 1000);
-  const model = config.model;
+  const model = activeModel();
   const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 
   if (body.stream) {
@@ -162,7 +163,7 @@ async function admin(req, res, pathname) {
   const m = req.method;
   if (pathname === '/api/admin/status' && m === 'GET') {
     return json(res, 200, {
-      version: VERSION, model: config.model, ...(await ollama.modelInfo()), pull: ollama.pull,
+      version: VERSION, model: activeModel(), defaultModel: config.model, ...(await ollama.modelInfo()), pull: ollama.pull,
       backend: llm.backend(), anthropic: llm.anthropicInfo(),
       queue: ollama.queueStats(), cache: pipeline.cacheSize(), stats: pipeline.stats,
     });
@@ -222,12 +223,20 @@ async function admin(req, res, pathname) {
     if (name && !/^[\w.\-:\/]{1,160}$/.test(name)) return err(res, 400, 'invalid_model', 'Tên model không hợp lệ (ví dụ qwen3:1.7b hoặc hf.co/user/repo:Q4_K_M)');
     return json(res, 202, await ollama.startPull(name));
   }
+  // Chọn model local trả lời khách lúc đang chạy (phải là model đã có trên Ollama)
+  if (pathname === '/api/admin/model' && m === 'PUT') {
+    const b = await readJson(req);
+    const have = (await ollama.listModels()).models.map((x) => x.name);
+    if (!have.includes(b.model)) return err(res, 400, 'model_not_installed', 'Model này chưa có trên Ollama của server. Tải về ở tab Phòng lab trước.');
+    setActiveModel(b.model); pipeline.clearCache();
+    return json(res, 200, { model: activeModel() });
+  }
   // Thông số tốc độ chỉnh trực tiếp (có hiệu lực ngay, lưu ở data/tuning.json)
   if (pathname === '/api/admin/tuning' && m === 'GET') return json(res, 200, tuning.snapshot());
   if (pathname === '/api/admin/tuning' && m === 'PUT') return json(res, 200, tuning.update(await readJson(req)));
   if (pathname === '/api/admin/tuning' && m === 'DELETE') return json(res, 200, tuning.reset());
   // Phòng lab: liệt kê model có trên máy và chạy kịch bản nhiều lượt để so tốc độ
-  if (pathname === '/api/admin/lab/models' && m === 'GET') return json(res, 200, { ...(await ollama.listModels()), pull: ollama.pull, active: config.model });
+  if (pathname === '/api/admin/lab/models' && m === 'GET') return json(res, 200, { ...(await ollama.listModels()), pull: ollama.pull, active: activeModel() });
   if (pathname === '/api/admin/lab' && m === 'GET') return json(res, 200, { ...lab.job, script: lab.SCRIPT });
   if (pathname === '/api/admin/lab' && m === 'POST') { const b = await readJson(req); lab.start(b); return json(res, 202, lab.job); }
   if (pathname === '/api/admin/lab' && m === 'DELETE') { lab.stop(); return json(res, 200, { ok: true }); }
@@ -276,10 +285,10 @@ const server = http.createServer(async (req, res) => {
       auth.logout(auth.sessionId(req));
       return json(res, 200, { ok: true }, { 'set-cookie': auth.cookie('', secure(req)) });
     }
-    if (pathname === '/api/health') { const ready = llm.backend() === 'anthropic' ? llm.anthropicInfo().ready : (await ollama.modelInfo()).installed; return json(res, 200, { ok: true, version: VERSION, model: config.model, ready }, CORS); }
+    if (pathname === '/api/health') { const ready = llm.backend() === 'anthropic' ? llm.anthropicInfo().ready : (await ollama.modelInfo()).installed; return json(res, 200, { ok: true, version: VERSION, model: activeModel(), ready }, CORS); }
     if (pathname === '/v1/models' && req.method === 'GET') {
       if (!isAdmin(req) && !keys.verifyKey(bearer(req))) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ', CORS);
-      return json(res, 200, { object: 'list', data: [{ id: config.model, object: 'model', owned_by: 'thomas' }] }, CORS);
+      return json(res, 200, { object: 'list', data: [{ id: activeModel(), object: 'model', owned_by: 'thomas' }] }, CORS);
     }
     if (pathname === '/v1/chat/completions' && req.method === 'POST') return await chatCompletions(req, res);
     if (pathname.startsWith('/v1/knowledge/')) return await knowledge(req, res, pathname);
@@ -295,6 +304,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(config.port, process.env.HOST || '0.0.0.0', () => {
   console.log(`Thomas platform  → http://localhost:${config.port}/platform`);
-  console.log(llm.backend() === "anthropic" ? `Model: Anthropic ${config.anthropicModel}` : `Model: ${config.model}  |  Ollama: ${config.ollamaUrl}`);
+  console.log(llm.backend() === "anthropic" ? `Model: Anthropic ${config.anthropicModel}` : `Model: ${activeModel()}  |  Ollama: ${config.ollamaUrl}`);
   console.log(auth.isConfigured() ? 'Đăng nhập /platform: đã cấu hình tài khoản.' : '⚠ Chưa có tài khoản — chạy: npm run admin:set (trang /platform sẽ không đăng nhập được)');
 });

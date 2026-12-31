@@ -4,6 +4,7 @@
 - Trang /platform chia thành các tab: Tổng quan, Chat thử, Phòng lab, Monitor, Phân tích, API keys, Knowledge base, Thử nhanh & API (nhớ tab qua #địa-chỉ).
 - Tab Phòng lab: liệt kê mọi model đang có trên máy (cỡ, số tham số, kiểu nén, đang nạp bằng CPU hay GPU), tải thêm model theo tên (Ollama hoặc hf.co/...), chọn nhiều model rồi chạy cùng một kịch bản khách hỏi 1–20 lượt có nhớ hội thoại. Chạy lần lượt từng model, so chữ đầu tiên, thời gian cả câu (TB/p50/p90/chậm nhất), token/giây, biểu đồ từng lượt và nội dung trả lời.
 - Tab Monitor: khung "Thông số tốc độ" chỉnh trực tiếp num_ctx, luồng CPU, num_batch, thời gian giữ model trong RAM, số request chạy cùng lúc, ngân sách suy nghĩ. Có hiệu lực ngay, lưu ở data/tuning.json. Phòng lab thử được num_ctx và luồng CPU theo từng lượt chạy. .env.example có chú thích giá trị nên dùng.
+- Tab Tổng quan: chọn được model local nào trả lời khách ngay lúc đang chạy (danh sách lấy từ Ollama), lưu ở data/model.json, đổi có hiệu lực ngay và xóa cache. Không còn bị khóa vào MODEL trong .env.
 - Tải model nhận tên tùy ý (trước chỉ tải model mặc định).
 
 ## 1.1.0 (2026-12-31)
