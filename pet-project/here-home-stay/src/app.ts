@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { RateLimiter, SESSION_COOKIE, parseCookies, safeEqual, signSession, verifyPassword, verifySession } from './auth.js';
 import { createBooking, deleteClosedBooking, listBookings, updateBookingStatus } from './bookings.js';
 import { getHistory, handleChat, usageToday, type ChatCtx } from './chat.js';
+import { BusinessSchema, buildSolution, getBusiness, publicLegal, saveBusiness } from './business.js';
 import { HomestaySchema, getHomestay, publicConfig, saveHomestay } from './knowledge.js';
 import { describeLlm } from './llm.js';
 import { HttpError } from './util.js';
@@ -79,7 +80,7 @@ export function createApp(ctx: ChatCtx) {
 
   // ---- Public ----
   app.get('/api/health', (_req, res) => res.json({ ok: true, version: VERSION, mode: cfg.llmMode, llm: describeLlm(cfg), sheets: { enabled: !!ctx.sheets, ok: ctx.sheets ? !ctx.sheets.lastError : null } }));
-  app.get('/api/public/config', wrap((_req, res) => res.json({ ...publicConfig(getHomestay(db)), mode: cfg.llmMode, privacy: { retentionDays: cfg.retentionDays, aiProvider: cfg.llmMode === 'live' ? cfg.llmProvider : null, crossBorder: cfg.llmMode === 'live' && !cfg.llmBaseUrl } })));
+  app.get('/api/public/config', wrap((_req, res) => res.json({ ...publicConfig(getHomestay(db)), mode: cfg.llmMode, legal: publicLegal(getBusiness(db)), privacy: { retentionDays: cfg.retentionDays, aiProvider: cfg.llmMode === 'live' ? cfg.llmProvider : null, crossBorder: cfg.llmMode === 'live' && !cfg.llmBaseUrl } })));
 
   app.post('/api/chat', wrap(async (req, res) => {
     const body = z.object({ conversationId: z.string().max(100).nullish(), message: z.string() }).safeParse(req.body);
@@ -186,12 +187,22 @@ export function createApp(ctx: ChatCtx) {
     res.json(p.data);
   }));
 
+  // ---- Hồ sơ doanh nghiệp & giải pháp gửi chủ nhà ----
+  app.get('/api/admin/business', requireAdmin, wrap((_req, res) => res.json(getBusiness(db))));
+  app.put('/api/admin/business', requireAdmin, wrap((req, res) => {
+    const p = BusinessSchema.safeParse(req.body);
+    if (!p.success) throw new HttpError(400, 'invalid_business', p.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+    saveBusiness(db, p.data);
+    res.json(p.data);
+  }));
+  app.get('/api/admin/solution', requireAdmin, wrap((_req, res) => res.json(buildSolution(getHomestay(db), getBusiness(db), cfg))));
+
   // ---- Hội thoại: xem khách hỏi gì, tầng nào trả lời, mất bao lâu ----
   app.get('/api/admin/conversations', requireAdmin, wrap((req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
     analyzeAll(db, clock, false); // chỉ làm các cuộc mới / có tin mới (rẻ, không gọi AI)
     const rows = db.prepare(`
-      SELECT c.id, c.created_at createdAt, c.updated_at updatedAt, c.state, c.msg_count msgCount, c.outcome, c.outcome_note outcomeNote, c.issues, c.analyzed_at analyzedAt,
+      SELECT c.id, c.created_at createdAt, c.updated_at updatedAt, c.state, c.msg_count msgCount, c.outcome, c.outcome_note outcomeNote, c.issues, c.analyzed_at analyzedAt, c.human_requested_at humanRequestedAt,
         (SELECT content FROM messages m WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.id LIMIT 1) firstUser,
         (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) lastMsg,
         (SELECT role FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) lastRole,

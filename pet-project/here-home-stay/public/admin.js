@@ -46,6 +46,7 @@
     ['crm', 'Kết nối CRM', 'Nối CRM của homestay để chat và admin xem phòng trống theo lịch thật.'],
     ['kb', 'Knowledge base', 'Cập nhật tri thức cho trợ lý: mỗi lần cập nhật tốn 1 trong số lượt của năm.'],
     ['widget', 'Giao diện chat', 'Màu sắc, vị trí và lời chào của khung chat trên website.'],
+    ['onboard', 'Hồ sơ & giải pháp', 'Thu thập thông tin doanh nghiệp, kiểm tra còn thiếu gì và ra giải pháp gửi chủ nhà.'],
     ['info', 'Thông tin', 'Thông tin cơ bản mà trợ lý dùng để trả lời khách.'],
     ['rooms', 'Phòng', 'Tối đa 4 phòng. Thiếu thông tin nào, trợ lý sẽ nói "chưa có thông tin xác nhận" thay vì đoán.'],
     ['policy', 'Chính sách', 'Hủy phòng, phụ thu, trẻ em, thú cưng, đặt cọc.'],
@@ -200,7 +201,7 @@
           el('span', { class: 'cmid' },
             el('span', { class: 'crow1' }, el('b', {}, 'Khách #' + String(c.id).slice(0, 6)), el('span', { class: 'ctime' }, ago(c.updatedAt))),
             el('span', { class: 'cprev' }, (c.lastRole === 'assistant' ? 'Trợ lý: ' : '') + (c.lastMsg || c.firstUser || '').replace(/\s+/g, ' ').slice(0, 80)),
-            el('span', { class: 'ctags' }, el('span', { class: 'dot ' + tone(c.outcome) }), el('span', { class: 'muted' }, L[c.outcome] || 'Chưa phân tích'), c.llmCount ? el('span', { class: 'muted' }, ' · AI ' + c.llmCount) : '', c.issues.length ? el('span', { class: 'cbad' }, ' · ' + c.issues.length + ' lỗi') : '')))) : [el('p', { class: 'muted pad' }, 'Không có cuộc chat nào ở mục này.')]));
+            el('span', { class: 'ctags' }, el('span', { class: 'dot ' + tone(c.outcome) }), el('span', { class: 'muted' }, L[c.outcome] || 'Chưa phân tích'), c.llmCount ? el('span', { class: 'muted' }, ' · AI ' + c.llmCount) : '', c.humanRequestedAt ? el('span', { class: 'pill s-pending' }, 'Khách cần người') : '', c.issues.length ? el('span', { class: 'cbad' }, ' · ' + c.issues.length + ' lỗi') : '')))) : [el('p', { class: 'muted pad' }, 'Không có cuộc chat nào ở mục này.')]));
       };
       drawList();
       const reBtn = el('button', { class: 'btn main', onclick: async () => {
@@ -361,6 +362,36 @@
             field('Chữ gợi ý trong ô nhập', txt(w, 'placeholder')),
             field('Các nút gợi ý nhanh (cách nhau dấu phẩy, tối đa 6)', list(w, 'quickReplies', 'Xem các phòng, Giá phòng bao nhiêu?')))),
         el('div', { class: 'previewbox' }, el('div', { class: 'hint' }, 'Xem trước (chạy thật, có thể hỏi thử)'), preview)));
+    },
+
+    async onboard() {
+      const biz = await api('/admin/business');
+      const draw = async () => {
+        const sol = await api('/admin/solution');
+        const groups = ['Nội dung', 'Pháp lý'].map((g) => {
+          const cs = sol.checks.filter((c) => c.group === g);
+          return card(g + `: ${cs.filter((c) => c.ok).length}/${cs.length} đạt`, null, ...cs.map((c) => el('div', { class: 'row' }, el('span', { class: 'pill ' + (c.ok ? 's-closed' : 's-pending') }, c.ok ? 'Đạt' : 'Thiếu'), ' ', c.label, c.ok ? '' : el('div', { class: 'hint' }, c.hint))));
+        });
+        const view = sol.sections.map((s) => el('div', {}, el('h3', {}, s.h), s.p ? el('p', {}, s.p) : '',
+          s.items ? el('ul', {}, ...s.items.map((i) => el('li', {}, i))) : '',
+          s.table ? el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...s.table.head.map((h) => el('th', {}, h))), ...s.table.rows.map((r) => el('tr', {}, ...r.map((c) => el('td', {}, c)))))) : ''));
+        const copy = el('button', { class: 'btn sm', onclick: async () => { try { await navigator.clipboard.writeText(sol.markdown); flash('Đã chép giải pháp'); } catch { flash('Không chép được, hãy bôi đen và chép tay', false); } } }, 'Chép giải pháp');
+        out.replaceChildren(...groups, card('Giải pháp gửi chủ nhà', copy, ...view));
+      };
+      const sel = (key, opts) => { const s = el('select', {}, ...opts.map(([v, l]) => el('option', { value: v, selected: v === biz[key] }, l))); s.onchange = () => { biz[key] = s.value; }; return s; };
+      const out = el('div', {});
+      setActs(el('button', { class: 'btn main', onclick: async () => { try { Object.assign(biz, await api('/admin/business', 'PUT', biz)); flash('Đã lưu'); await draw(); } catch (e) { flash(e.message, false); } } }, 'Lưu và cập nhật giải pháp'));
+      tab.replaceChildren(
+        card('Hồ sơ pháp lý và mục tiêu', null,
+          el('div', { class: 'grid2' }, field('Tên chủ nhà / người liên hệ', txt(biz, 'ownerName')), field('Tên pháp nhân hoặc hộ kinh doanh', txt(biz, 'legalName'))),
+          el('div', { class: 'grid2' }, field('Mã số thuế', txt(biz, 'taxId')), field('Email nhận yêu cầu về dữ liệu cá nhân của khách', txt(biz, 'privacyEmail'))),
+          field('Địa chỉ pháp lý', txt(biz, 'legalAddress')),
+          el('div', { class: 'grid2' },
+            field('AI chạy ở đâu', sel('aiHosting', [['', 'Chưa chọn'], ['local', 'Máy chủ riêng (local)'], ['cloud', 'Dịch vụ AI nước ngoài']])),
+            field('Hồ sơ chuyển dữ liệu ra nước ngoài', sel('dossierStatus', [['', 'Chưa làm'], ['in_progress', 'Đang làm'], ['filed', 'Đã nộp'], ['not_needed', 'Không cần (đã hỏi pháp chế)']]))),
+          field('Chủ nhà muốn trợ lý giúp gì', area(biz, 'goals'))),
+        out);
+      await draw();
     },
 
     info() {

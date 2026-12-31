@@ -32,7 +32,7 @@ fetch('/api/public/config').then((r) => r.json()).then((c) => {
     : c.privacy.crossBorder
       ? 'Nội dung chat được gửi tới nhà cung cấp dịch vụ AI (' + c.privacy.aiProvider + ') đặt ở nước ngoài để tạo câu trả lời. Việc chuyển dữ liệu thực hiện theo quy định về chuyển dữ liệu cá nhân ra nước ngoài (Luật Bảo vệ dữ liệu cá nhân và Nghị định 356/2025/NĐ-CP). Bằng việc đồng ý và chat, bạn đồng ý cho việc chuyển dữ liệu này.'
       : 'Nội dung chat được gửi tới máy chủ AI do chúng tôi vận hành để tạo câu trả lời.');
-  const k = c.contact || {}; t('contact', [c.name, c.address, k.phone && 'Điện thoại: ' + k.phone].filter(Boolean).join(' · '));
+  const k = c.contact || {}, l = c.legal || {}; t('contact', [l.legalName || c.name, l.legalAddress || c.address, k.phone && 'Điện thoại: ' + k.phone, l.privacyEmail && 'Email: ' + l.privacyEmail].filter(Boolean).join(' · '));
 });
 </script>
 </body>

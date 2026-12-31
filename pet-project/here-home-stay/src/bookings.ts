@@ -76,8 +76,10 @@ export function validateBookingFields(ctx: BookingCtx, v: { checkIn: string; che
   if (v.checkOut <= v.checkIn) throw new HttpError(400, 'invalid_dates', 'Ngày trả phòng phải sau ngày nhận phòng');
   const nights = (Date.parse(v.checkOut) - Date.parse(v.checkIn)) / 86_400_000;
   if (nights > 30) throw new HttpError(400, 'invalid_dates', 'Thời gian lưu trú tối đa 30 đêm cho mỗi yêu cầu');
-  if (v.roomId && !getHomestay(ctx.db).rooms.some((r) => r.id === v.roomId)) {
-    throw new HttpError(400, 'invalid_room', 'Phòng không tồn tại');
+  const room = v.roomId ? getHomestay(ctx.db).rooms.find((r) => r.id === v.roomId) : null;
+  if (v.roomId && !room) throw new HttpError(400, 'invalid_room', 'Phòng không tồn tại');
+  if (room?.maxGuests != null && v.guestCount > room.maxGuests) {
+    throw new HttpError(400, 'over_capacity', `${room.name} nhận tối đa ${room.maxGuests} khách`);
   }
 }
 

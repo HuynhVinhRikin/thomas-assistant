@@ -25,3 +25,23 @@ test('PUB-02 khách xóa được hội thoại của mình; config công khai c
     assert.equal((await fetch(s.base + '/privacy.html')).status, 200);
   } finally { s.close(); }
 });
+
+test('PUB-03 hồ sơ doanh nghiệp: lưu, hiện trên config công khai, ra giải pháp và danh sách còn thiếu', async () => {
+  const ctx = makeCtx();
+  const s = await startServer(ctx);
+  try {
+    const { PASSWORD } = await import('./helpers.js');
+    const login = await fetch(s.base + '/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: PASSWORD }) });
+    const cookie = login.headers.get('set-cookie')!.split(';')[0];
+    const h = { 'content-type': 'application/json', cookie };
+    assert.equal((await fetch(s.base + '/api/admin/business')).status, 401);
+    const put = await fetch(s.base + '/api/admin/business', { method: 'PUT', headers: h, body: JSON.stringify({ legalName: 'Công ty Here', legalAddress: '1 Hạ Long', privacyEmail: 'a@b.vn', aiHosting: 'cloud', dossierStatus: '' }) });
+    assert.equal(put.status, 200);
+    const pub = await (await fetch(s.base + '/api/public/config')).json() as any;
+    assert.equal(pub.legal.legalName, 'Công ty Here');
+    assert.equal(pub.legal.taxId, undefined);
+    const sol = await (await fetch(s.base + '/api/admin/solution', { headers: h })).json() as any;
+    assert.ok(sol.markdown.includes('Giải pháp trợ lý AI'));
+    assert.ok(sol.checks.some((c: any) => c.label.includes('hồ sơ chuyển dữ liệu') && !c.ok), 'cloud chưa làm hồ sơ phải bị báo thiếu');
+  } finally { s.close(); }
+});
