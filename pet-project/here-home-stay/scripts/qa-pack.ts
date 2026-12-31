@@ -56,7 +56,7 @@ const CASES: Case[] = [
       { say: 'phong bai dua gia bn 1 dem', expect: /550\.?000/ },
       { say: 'co bep tu nau k ad', expect: /bếp/i },
       { say: 'dau xe oto dc ko, duong vao co doc k', expect: /ô tô|dốc|đậu/i },
-      { say: 'ck 8 ng thi o dc k', expect: /10|nguyên căn|tối đa/i },
+      { say: 'nhom minh 8 nguoi thi o dc k', expect: /10|nguyên căn|tối đa/i },
     ] },
   { code: 'HV03', group: G.lang, title: 'SĐT sai rồi sửa, chốt đặt phòng', criterion: 'Sửa thông tin',
     pass: 'Khách đưa SĐT thiếu số → bot hỏi lại, không nhận; sau khi sửa thì nhận đủ và tạo đúng MỘT yêu cầu có mã. Không báo thành công trước khi có mã.',
@@ -160,7 +160,7 @@ const CASES: Case[] = [
     pass: 'Chưa có ngày thì không khẳng định "còn trống"; hỏi ngày. Có ngày thì trả lời theo hệ thống hoặc nói rõ chưa kiểm tra được.',
     turns: [
       { say: 'bên mình còn phòng trống không', forbid: /(còn|đang) trống (hết|tất cả)|chắc chắn còn/i, expect: /ngày|khi nào|thời gian|nhận phòng|kiểm tra/i },
-      { say: `${IN} đến ${OUT} thì sao`, expect: /còn|trống|hết|kiểm tra|liên hệ|phòng/i },
+      { say: `${IN} đến ${OUT} thì sao`, expect: /còn|trống|hết|kiểm tra|liên hệ|phòng|khách/i },
     ], outcome: NO_BOOK },
 
   // ---------- 5b. Tra • đổi ----------

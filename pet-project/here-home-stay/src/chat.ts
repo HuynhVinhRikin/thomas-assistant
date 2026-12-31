@@ -58,7 +58,7 @@ function relativeDates(t: string, today: string): string[] {
   }
   if (/\bhom nay\b/.test(t)) return [today];
   if (/\bngay mai\b|\bmai\b/.test(t)) return [addDay(today, 1)];
-  if (/\bngay (?:mot|kia)\b/.test(t)) return [addDay(today, 2)];
+  if (/\b(?:ngay|bua) (?:mot|kia)\b/.test(t)) return [addDay(today, 2)];
   return [];
 }
 
@@ -103,12 +103,15 @@ const fmtDate = (iso: string) => iso.split('-').reverse().join('/');
 const YES = /^(da |vang |u |ok|oke|okie|duoc|dong y|co|yes|y\b|chac chan|nhat tri|tat nhien)|dong y/;
 const NO = /^(khong|ko\b|k\b|thoi|no\b|chua)|khong dong y/;
 const CANCEL = /\b(huy|thoi khong|khong dat nua|dung lai|bo qua viec dat)\b/;
+// Đổi ý giữa chừng: "khoan, mình chưa đặt đâu", "để mình hỏi lại bạn", "để mình suy nghĩ thêm"
+const ABORT = /\b(khoan|chua (muon |dat )?dat|chua chot|chua quyet|khong muon dat|de (minh|toi|em|chi|anh|mk) (hoi|suy nghi|xem|coi|tinh)|suy nghi (them|lai)|hoi lai)\b/;
 const BOOK_STRONG = /(dat phong|dat them|dat truoc|dat cho|giu phong|\bbook|muon thue|can thue|booking)/;
 const BOOK_WEAK = /(con phong|phong trong|phong con trong|con trong|muon o)/;
 const INFO_Q = /(gia|bao nhieu|tien nghi|tien ich|chinh sach)/;
+const INFO_MID = /(\bgia\b|bao nhieu|nhieu tien|\bbn\b|tien nghi|tien ich|chinh sach|\bbep\b|may giat|dau xe|o to|nguyen can|nhin ra bien|giam gia|bot (cho |chut|di)|khuyen mai|cuoi tuan|dip le)/;
 const isBookIntent = (n: string) => BOOK_STRONG.test(n) || (BOOK_WEAK.test(n) && !INFO_Q.test(n));
 const STOP = new Set(['homestay', 'khong', 'nao', 'the', 'nhu', 'cho', 'minh', 'toi', 'ban', 'cua', 'duoc', 'nhung', 'va', 'la', 'gi', 'nhe']);
-const DATE_Q = /(cuoi tuan|hom nay|ngay mai|ngay mot|ngay kia).{0,20}(la |vao )?(ngay (nao|may)|ngay bao nhieu|may thang|thu may)|(ngay|thu) may.{0,15}(cuoi tuan|hom nay|ngay mai)/;
+const DATE_Q = /(cuoi tuan|hom nay|ngay mai|ngay mot|ngay kia|bua mot).{0,20}(la |vao )?(ngay (nao|may)|ngay bao nhieu|may thang|thu may)|(ngay|thu) may.{0,15}(cuoi tuan|hom nay|ngay mai|bua mot)/;
 const WD = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
 const wdOf = (iso: string) => WD[new Date(iso + 'T00:00:00Z').getUTCDay()];
 const STATUS_Q = /(da dat (duoc|thanh cong|chua|xong)|dat (thanh cong|duoc|xong) chua|xac nhan chua|chua (duoc )?xac nhan|chot chua|thanh cong chua|co phong chua)/;
@@ -195,14 +198,40 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   const ans = (kind: string, t: string, cards?: RoomCards) => ({ kind, text: t, ...(cards ? { cards } : {}) });
   const rec = recommendRooms(h, n, original);
   if (rec) return ans('recommend', rec);
+  const owner = contactLine(h);
+  // Mặc cả / xin ưu đãi: bot không có quyền giảm giá, chuyển chủ nhà
+  if (has(/(\bbot (cho |chut|di|gia|duoc)|giam gia|giam (chut|di|bot)|khuyen mai|uu dai|ma giam)/)) {
+    return ans('bargain', `Dạ giá em báo là giá tham khảo, em không có quyền giảm giá hay áp dụng ưu đãi ạ.${owner ? ` Anh/chị trao đổi trực tiếp với chủ homestay qua ${owner} nhé.` : ' Anh/chị trao đổi trực tiếp với chủ homestay nhé.'}`);
+  }
+  // Thuê nguyên căn / nhóm đông: lấy đúng mục FAQ nguyên căn, không đưa bảng giá từng phòng
+  if (has(/nguyen can|(nhom|doan|\b\d{1,2} (nguoi|khach)\b).{0,30}(o duoc|du cho|chua duoc|nhan duoc)/)) {
+    const f = h.faq.find((x) => normalize(x.question + ' ' + x.answer).includes('nguyen can'));
+    if (f) return ans('faq', 'Dạ ' + f.answer);
+  }
+  // Giá cuối tuần / lễ: lấy đúng câu "Giá cuối tuần ..., lễ ..." trong mô tả phòng
+  if (has(/(cuoi tuan|ngay le|dip le|\ble\b|\btet\b)/) && !has(/ngay (nao|may)|thu may|may thang/) && (has(/(gia|bao nhieu|sao|the nao|khac)/) || n.split(' ').length <= 3)) {
+    const lines = (room ? [room] : h.rooms).map((r) => ({ r, m: r.description.match(/Giá cuối tuần[^\[]*?(?=\s*(\[|Sức chứa|$))/) })).filter((x) => x.m);
+    if (lines.length) return ans('price_special', 'Dạ giá tham khảo theo ngày (chủ homestay sẽ xác nhận khi đặt):\n' + lines.map((x) => `• ${x.r.name}: ${x.r.priceFromVnd ? `ngày thường ${x.r.priceFromVnd.toLocaleString('vi-VN')}đ; ` : ''}${x.m![0].replace(/\.$/, '')}`).join('\n'));
+  }
+  // View biển: chỉ nêu điều dữ liệu có ghi, không khẳng định phòng nào cũng thấy biển
+  if (has(/(nhin ra bien|view bien|huong bien|thay bien|ra bien)/)) {
+    const sents = h.description.split(/(?<=\.)\s+/).filter((x) => /biển|Hướng nhà/i.test(x));
+    const withView = h.rooms.filter((r) => /biển/i.test(r.description + r.amenities.join(' ')) && !/không/i.test(r.description.match(/[^.]*biển[^.]*/i)?.[0] ?? ''));
+    return ans('view', `Dạ ${sents.length ? sents.join(' ') : 'em chưa thấy thông tin xác nhận phòng nào nhìn ra biển'}${withView.length ? ` Phòng có ghi view biển: ${withView.map((r) => r.name).join(', ')}.` : ''}${owner ? ` Anh/chị hỏi chủ homestay qua ${owner} để biết phòng nào view đẹp nhất nhé.` : ''}`.replace('Dạ Dạ', 'Dạ'));
+  }
   if (room && /\bcon (khong|ko|k)\b/.test(n)) {
     return ans('avail_ask', `Dạ để kiểm tra ${room.name} còn trống không, anh/chị cho em xin ngày nhận phòng, ngày trả phòng và số khách nhé (ví dụ: 15/6 đến 17/6, 2 khách). Chủ homestay sẽ xác nhận lại ạ.`);
   }
   const rs = room ? [room] : h.rooms;
+  const kw = n.match(/\b(wifi|dieu hoa|bep|may giat|bon tam)\b/)?.[1];
+  if (kw && !has(/\b(tien nghi|tien ich)\b/)) {
+    const f = h.faq.find((x) => normalize(x.question + ' ' + x.answer).includes(kw));
+    if (f) return ans('faq', 'Dạ ' + f.answer);
+  }
   if (has(/\b(tien nghi|tien ich|wifi|dieu hoa|bep|may giat|bon tam)\b/)) {
     return ans('amenities', 'Dạ tiện nghi:\n' + rs.map((r) => `• ${r.name}: ${r.amenities.length ? r.amenities.join(', ') : 'chưa có thông tin xác nhận'}`).join('\n'));
   }
-  if (has(/\b(gia(?! dinh)|bao nhieu|chi phi|tien phong)\b/) && (room || has(/\b(phong|homestay|dem|dat|khach|nguoi|thue|nguyen can)\b/) || n.split(' ').length <= 3)) {
+  if (has(/\b(gia(?! dinh)|bao nhieu|nhieu tien|bn|chi phi|tien phong)\b/) && (room || has(/\b(phong|homestay|dem|dat|khach|nguoi|thue|nguyen can)\b/) || n.split(' ').length <= 3)) {
     const pIntro = 'Dạ giá tham khảo (chưa phải giá cuối cùng, chủ homestay sẽ xác nhận khi đặt):', pOutro = h.policies.extraGuests ? `Phụ thu khách: ${h.policies.extraGuests}` : undefined;
     return ans('price', pIntro + '\n' + rs.map(roomLine).join('\n') + (pOutro ? `\n${pOutro}` : ''), cardsOf(rs, pIntro, pOutro));
   }
@@ -307,11 +336,11 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   const before = JSON.stringify(d);
 
   if (d.awaiting === 'consent') {
-    if (NO.test(n)) {
+    if (NO.test(n) || ABORT.test(n)) {
       return { consumed: true, errors, prompt: '', ready: false, cancelled: 'Dạ không sao ạ, em sẽ không lưu thông tin liên hệ và chưa tạo yêu cầu nào. Cần gì anh/chị cứ hỏi em, hoặc liên hệ trực tiếp chủ homestay nhé.' };
     }
     if (YES.test(n)) { d.consent = clock.now().toISOString(); consumed = true; }
-  } else if (CANCEL.test(n) && !POLICY_Q.test(n)) {
+  } else if ((CANCEL.test(n) && !POLICY_Q.test(n)) || ABORT.test(n)) {
     return { consumed: true, errors, prompt: '', ready: false, cancelled: 'Dạ vâng, em đã dừng việc đặt phòng. Khi cần anh/chị cứ nhắn em nhé.' };
   }
 
@@ -604,6 +633,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
   } else {
     const wasActive = !!draft.active;
     let startedNow = false;
+    let midAnswer: ReturnType<typeof dataAnswer> = null;
     if (!wasActive && (isBookIntent(n) || extractDates(message, today).length)) {
       draft.active = true; startedNow = true;
     }
@@ -629,6 +659,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
           draft.checkIn = draft.checkOut = undefined; draft.awaiting = null;
           reply = `Dạ ${e.message.toLowerCase()} ạ. ` + nextPrompt(draft, h);
         }
+      } else if (!startedNow && !step.errors.length && INFO_MID.test(n) && (midAnswer = dataAnswer(h, message, true))) {
+        reply = midAnswer.text + '\n\n' + step.prompt; // khách hỏi giá/tiện nghi giữa chừng: trả lời trước, rồi hỏi tiếp bước còn thiếu
       } else if (step.consumed || startedNow) {
         reply = [...step.errors, step.prompt].join(' ');
         if (startedNow && !step.errors.length) reply = 'Dạ em ghi nhận yêu cầu đặt phòng cho anh/chị nhé, chủ homestay sẽ xác nhận lại sau ạ. ' + step.prompt;

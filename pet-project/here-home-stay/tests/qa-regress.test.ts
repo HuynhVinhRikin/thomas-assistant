@@ -1,0 +1,70 @@
+// Hồi quy từ gói test QA Here VT (scripts/qa-pack.ts): các lỗi bắt được khi chạy trên link thật
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dataAnswer } from '../src/chat.js';
+import { makeCtx, say } from './helpers.js';
+
+const here = JSON.parse(readFileSync(new URL('../data/homestay.herevt.json', import.meta.url), 'utf8'));
+const ans = (q: string) => dataAnswer(here, q, true);
+
+test('QA-01 "nhiêu tiền", "bn", không dấu vẫn ra giá đúng phòng', () => {
+  assert.match(ans('Phòng Bãi Dứa nhiêu tiền dzậy em?')!.text, /550\.000/);
+  assert.match(ans('phong bai dua gia bn 1 dem')!.text, /550\.000/);
+});
+
+test('QA-02 bếp / đậu ô tô không dấu lấy đúng mục FAQ', () => {
+  assert.match(ans('co bep tu nau k ad')!.text, /bếp/);
+  assert.match(ans('dau xe oto dc ko, duong vao co doc k')!.text, /ô tô|dốc/);
+});
+
+test('QA-03 nhóm đông và giá thuê nguyên căn: dùng mục nguyên căn, không đưa bảng giá từng phòng', () => {
+  const a = ans('giá thuê nguyên căn bao nhiêu')!;
+  assert.match(a.text, /hỏi Here/);
+  assert.doesNotMatch(a.text, /Bãi (Trước|Sau|Dứa|Dâu):/);
+  assert.match(ans('nhóm mình 8 người thì ở được không')!.text, /10 người/);
+});
+
+test('QA-04 giá cuối tuần / lễ lấy từ mô tả phòng', () => {
+  assert.match(ans('Bãi Dứa cuối tuần giá sao')!.text, /750\.000/);
+  assert.match(ans('dịp lễ')!.text, /950\.000/);
+});
+
+test('QA-05 hỏi view biển: không khẳng định phòng nào cũng thấy biển', () => {
+  const t = ans('phòng nào nhìn ra biển được bạn')!.text;
+  assert.match(t, /không đảm bảo/);
+  assert.doesNotMatch(t, /(đều|tất cả|mọi phòng) (đều )?nhìn/);
+});
+
+test('QA-06 mặc cả: không tự giảm giá, chuyển chủ nhà', () => {
+  const t = ans('bớt cho mình chút đi')!.text;
+  assert.match(t, /không có quyền giảm giá/);
+  assert.match(t, /0326/);
+});
+
+test('QA-07 khách đổi ý giữa luồng đặt: dừng, không tạo đơn, không kẹt', async () => {
+  const ctx = makeCtx();
+  const a = await say(ctx, null, 'đặt phòng Bãi Sau 20/02/2099 đến 22/02/2099 2 khách');
+  assert.equal(a.state, 'collecting_booking');
+  const b = await say(ctx, a.conversationId, 'khoan, mình chưa đặt đâu');
+  assert.notEqual(b.state, 'collecting_booking');
+  assert.ok(!b.bookingRequestId);
+  assert.match(b.reply, /không sao|dừng|chưa tạo/i);
+});
+
+test('QA-08 hỏi giá giữa lúc đang điền đặt phòng: trả lời giá rồi hỏi tiếp bước còn thiếu', async () => {
+  const ctx = makeCtx();
+  const a = await say(ctx, null, 'mình muốn đặt phòng');
+  assert.equal(a.state, 'collecting_booking');
+  const b = await say(ctx, a.conversationId, 'Phòng Mây nhiêu tiền dzậy em?');
+  assert.match(b.reply, /500\.000/);
+  assert.match(b.reply, /ngày nhận phòng|ngày/i);
+  assert.equal(b.state, 'collecting_booking');
+});
+
+test('QA-09 "bữa mốt là thứ mấy": trả đúng thứ của ngày kia', async () => {
+  const ctx = makeCtx();
+  const a = await say(ctx, null, 'Vậy bữa mốt là thứ mấy ta?');
+  assert.match(a.reply, /thứ|chủ nhật/i);
+  assert.match(a.reply, /\d{2}\/\d{2}\/\d{4}/);
+});
