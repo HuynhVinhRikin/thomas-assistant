@@ -49,10 +49,12 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 
 // rate limit cửa sổ trượt 60s theo key
 const hits = new Map();
-function rateLimit(id) {
+// Giới hạn theo key mỗi phút. Một key thường là một doanh nghiệp có nhiều khách chat cùng lúc: các API rẻ (ý định, vector, lưu lượt) cho gấp 10 lần
+const CHEAP = 10;
+function rateLimit(id, max = config.rateLimitPerMin) {
   const now = Date.now();
   const arr = (hits.get(id) || []).filter((t) => now - t < 60_000);
-  if (arr.length >= config.rateLimitPerMin) { hits.set(id, arr); return Math.ceil((60_000 - (now - arr[0])) / 1000); }
+  if (arr.length >= max) { hits.set(id, arr); return Math.ceil((60_000 - (now - arr[0])) / 1000); }
   arr.push(now); hits.set(id, arr);
   return 0;
 }
@@ -147,7 +149,7 @@ async function knowledge(req, res, pathname) {
   const t0 = Date.now();
   const k = isAdmin(req) ? { id: 'admin', name: 'admin' } : keys.verifyKey(bearer(req));
   if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
-  const wait = rateLimit('kb:' + k.id);
+  const wait = rateLimit('kb:' + k.id, config.rateLimitPerMin * CHEAP);
   if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
   try {
     if (pathname === '/v1/knowledge/quota' && req.method === 'GET') return json(res, 200, { quota: kb.quotaOf(k.id), history: kb.historyOf(k.id, 10) }, CORS);
@@ -175,7 +177,7 @@ async function intentApi(req, res, pathname) {
   const t0 = Date.now();
   const k = keys.verifyKey(bearer(req));
   if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
-  const wait = rateLimit('intent:' + k.id);
+  const wait = rateLimit('intent:' + k.id, config.rateLimitPerMin * CHEAP);
   if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
   try {
     if (pathname === '/v1/intent' && req.method === 'POST') {
@@ -374,8 +376,8 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/v1/turns' && req.method === 'POST') {
       const k = keys.verifyKey(bearer(req));
       if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
-      const wait = rateLimit('turns:' + k.id);
-      if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
+      const wait = rateLimit('turns:' + k.id, config.rateLimitPerMin * CHEAP);
+      if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin * CHEAP} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
       try { return json(res, 200, turns.record(k, await readJson(req, 64 * 1024)), CORS); }
       catch (e) { if (e instanceof turns.TurnError) return err(res, e.status, e.code, e.message, CORS); throw e; }
     }
