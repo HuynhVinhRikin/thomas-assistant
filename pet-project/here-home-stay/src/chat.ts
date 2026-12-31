@@ -99,6 +99,11 @@ export function extractGuests(text: string, awaitingGuests: boolean): number | n
   return null;
 }
 
+/** Tách câu gộp thành các ý nhỏ theo dấu câu và từ nối; bỏ mảnh quá ngắn ("ạ", "nha", "vậy"). */
+export function splitClauses(text: string): string[] {
+  return text.split(/[?!.,;\n]+|\s+(?:và|với|còn|rồi|thì|nữa)\s+/i).map((x) => x.trim()).filter((x) => wordCount(x) >= 2 && !/^(dạ|vâng|ok|nhé|nha|vậy|thế|à|ừ)\b[ ạ]*$/i.test(x));
+}
+
 const fmtDate = (iso: string) => iso.split('-').reverse().join('/');
 const YES = /^(da |vang |u |ok|oke|okie|duoc|dong y|co|yes|y\b|chac chan|nhat tri|tat nhien)|dong y/;
 const NO = /^(khong|ko\b|k\b|thoi|no\b|chua)|khong dong y/;
@@ -483,6 +488,20 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       if (isLabel || wordCount(message) <= 9) {
         const a = dataAnswer(h, n, true, message);
         if (a) { source = isLabel ? 'label' : 'data'; cards = a.cards; return a.text; }
+      }
+    }
+    // Câu gộp nhiều ý ("có bếp không, giá bao nhiêu, đậu ô tô được không"): tách từng ý, MỖI ý đều trả lời được bằng dữ liệu thì ghép lại, khỏi gọi AI.
+    // Chỉ cần một ý không khớp là bỏ cả nhóm để AI xử lý như cũ (không trả lời thiếu ý).
+    if (R.data && wordCount(message) > 4) {
+      const parts = splitClauses(message);
+      if (parts.length >= 2 && parts.length <= 4) {
+        const outs = parts.map((x) => dataAnswer(h, fixTypos(x), true, x));
+        if (outs.every(Boolean)) {
+          const uniq: string[] = [];
+          for (const o of outs as { text: string }[]) { const t = o.text.replace(/^Dạ\s+/, ''); if (!uniq.includes(t)) uniq.push(t); }
+          source = 'data_multi';
+          return 'Dạ ' + uniq.join('\n\n');
+        }
       }
     }
     // Không liên quan homestay (thời tiết, toán, thơ...): trả lời có sẵn, không gọi AI

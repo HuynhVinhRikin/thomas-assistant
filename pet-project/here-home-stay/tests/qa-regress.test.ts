@@ -88,3 +88,19 @@ test('QA-11 từ chối ngắn, rõ ràng vẫn dừng ngay', async () => {
     assert.ok(!b.bookingRequestId, m);
   }
 });
+
+test('QA-12 câu gộp nhiều ý: tách từng ý, trả lời hết bằng dữ liệu, không gọi AI', async () => {
+  let llm = 0;
+  const ctx = makeCtx({}, { generate: async () => { llm++; return { text: 'AI', inputTokens: 1, outputTokens: 1 }; } });
+  const a = await say(ctx, null, 'cho mình hỏi phòng Phòng Mây giá bao nhiêu, rồi có bếp không, và chính sách thú cưng thế nào');
+  assert.equal(llm, 0);
+  assert.match(a.reply, /500\.000/);
+  assert.ok(a.reply.split('\n\n').length >= 2);
+});
+
+test('QA-13 câu gộp có một ý không khớp dữ liệu: vẫn để AI xử lý, không trả thiếu ý', async () => {
+  let llm = 0;
+  const ctx = makeCtx({}, { generate: async () => { llm++; return { text: 'Dạ AI trả lời ạ.', inputTokens: 1, outputTokens: 1 }; } });
+  await say(ctx, null, 'cho mình hỏi giá phòng Phòng Mây, rồi bên mình có nhận trang trí sinh nhật bất ngờ không');
+  assert.equal(llm, 1);
+});
