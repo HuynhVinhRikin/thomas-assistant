@@ -51,6 +51,39 @@
     list.appendChild(d); list.scrollTop = list.scrollHeight;
     return d;
   }
+  const vnd = (n) => n.toLocaleString('vi-VN') + 'đ';
+  const pick = (t, re) => { const m = re.exec(t || ''); return m ? m[1] : null; };
+  // Danh sách phòng kiểu Orchexa: "N sản phẩm", thẻ trượt ngang (mỗi phòng một thẻ), chấm báo vị trí, nút Xem chi tiết / Đặt ngay
+  function addCards(c) {
+    if (c.intro) add(c.intro, 'bot');
+    const cap = document.createElement('div'); cap.className = 'cards-cap';
+    cap.textContent = c.items.length + ' sản phẩm'; list.appendChild(cap);
+    const track = document.createElement('div'); track.className = 'cards';
+    for (const it of c.items) {
+      const d = document.createElement('div'); d.className = 'card';
+      const img = document.createElement('div'); img.className = 'card-img';
+      if (it.photo && safeUrl(it.photo)) img.style.backgroundImage = 'url("' + encodeURI(it.photo) + '")';
+      else { const m = document.createElement('div'); m.className = 'mono'; m.textContent = it.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(); const l = document.createElement('div'); l.className = 'mono-l'; l.textContent = it.name; img.append(m, l); }
+      const h = document.createElement('div'); h.className = 'card-name'; h.textContent = it.name;
+      const price = document.createElement('div'); price.className = 'card-price';
+      const we = pick(it.note, /cuối tuần\s*([\d.]+)\s*đ/i), hol = pick(it.note, /lễ\s*([\d.]+)\s*đ/i);
+      price.textContent = it.price == null ? 'Giá chưa xác nhận' : we || hol ? ['Ngày thường ' + vnd(it.price), we && 'Cuối tuần ' + we + 'đ', hol && 'Lễ ' + hol + 'đ'].filter(Boolean).join(' · ') : 'Từ ' + vnd(it.price) + '/đêm';
+      const meta = document.createElement('div'); meta.className = 'card-meta'; meta.textContent = it.guests ? 'Tối đa ' + it.guests + ' khách' : '';
+      const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'card-btn ghost'; b1.textContent = 'Xem chi tiết';
+      b1.onclick = () => { if (!busy) submit('Cho mình xem chi tiết phòng ' + it.name); };
+      const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'card-btn solid'; b2.textContent = 'Đặt ngay';
+      b2.onclick = () => { if (!busy) submit('Đặt phòng ' + it.name); };
+      d.append(img, h, price, meta, b1, b2); track.append(d);
+    }
+    list.appendChild(track);
+    const dots = document.createElement('div'); dots.className = 'dots';
+    c.items.forEach(() => dots.append(document.createElement('i')));
+    list.appendChild(dots);
+    const upd = () => { const w = track.firstChild ? track.firstChild.offsetWidth + 8 : 1; const k = Math.min(c.items.length - 1, Math.round(track.scrollLeft / w)); [...dots.children].forEach((x, n) => x.classList.toggle('on', n === k)); };
+    track.addEventListener('scroll', upd, { passive: true }); upd();
+    if (c.outro) add(c.outro, 'bot');
+    list.scrollTop = list.scrollHeight;
+  }
   function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : null; }
   function addHandoff(h) {
     if (!h) return;
@@ -92,7 +125,7 @@
       const r = await api('/api/chat', { method: 'POST', body: JSON.stringify({ conversationId: convId, message: text }) });
       convId = r.conversationId; if (!preview) localStorage.setItem(KEY, convId);
       typing.remove();
-      add(r.reply, 'bot');
+      if (r.cards && r.cards.items.length) addCards(r.cards); else add(r.reply, 'bot');
       addHandoff(r.handoff);
       setQuick(r.quickReplies);
     } catch (e) {

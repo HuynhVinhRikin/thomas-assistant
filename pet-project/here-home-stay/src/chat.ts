@@ -36,7 +36,11 @@ export interface ChatResult {
   degraded?: boolean;
   /** Câu này do tầng nào trả lời: smalltalk | spam | label | data | booking | handoff | llm ... (để chủ nhà xem trong admin) */
   source?: string;
+  /** Danh sách phòng để khung chat vẽ thành thẻ riêng từng phòng (reply vẫn là bản chữ đầy đủ). */
+  cards?: RoomCards;
 }
+export interface RoomCards { intro: string; outro?: string; items: { id: string; name: string; guests: number | null; price: number | null; note: string; photo: string | null }[] }
+const cardsOf = (rs: Homestay['rooms'], intro: string, outro?: string): RoomCards => ({ intro, outro, items: rs.map((r) => ({ id: r.id, name: r.name, guests: r.maxGuests ?? null, price: r.priceFromVnd ?? null, note: r.description || '', photo: (r as { photos?: string[] }).photos?.[0] ?? null })) });
 
 // ---------- trích xuất thông tin từ tiếng Việt ----------
 const PHONE_FIND = /(?:\+?84|0)(?:[\s.\-]?\d){9,10}/g;
@@ -163,12 +167,12 @@ export function recommendRooms(h: Homestay, n: string, original = ''): string | 
  * Trả lời thẳng từ dữ liệu homestay (giá, tiện nghi, chính sách, FAQ...), không cần AI.
  * Trả null nếu không nhận ra ý. strict=true (dùng ở tầng định tuyến) thì bỏ các suy đoán rộng để câu phức tạp đi tiếp sang AI.
  */
-export function dataAnswer(h: Homestay, text: string, strict = false, original = text): { text: string; kind: string } | null {
+export function dataAnswer(h: Homestay, text: string, strict = false, original = text): { text: string; kind: string; cards?: RoomCards } | null {
   const n = normalize(text);
   const room = findRoom(h, text);
   const has = (re: RegExp) => re.test(n);
   if (has(/(ban la ai|ban la bot|la nguoi hay may|ai dang tra loi)/)) return { kind: 'who', text: `Dạ em là trợ lý ảo của ${h.name}, hỗ trợ anh/chị xem phòng, giá, chính sách và gửi yêu cầu đặt phòng ạ.` };
-  const ans = (kind: string, t: string) => ({ kind, text: t });
+  const ans = (kind: string, t: string, cards?: RoomCards) => ({ kind, text: t, ...(cards ? { cards } : {}) });
   const rec = recommendRooms(h, n, original);
   if (rec) return ans('recommend', rec);
   if (room && /\bcon (khong|ko|k)\b/.test(n)) {
@@ -179,7 +183,8 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
     return ans('amenities', 'Dạ tiện nghi:\n' + rs.map((r) => `• ${r.name}: ${r.amenities.length ? r.amenities.join(', ') : 'chưa có thông tin xác nhận'}`).join('\n'));
   }
   if (has(/\b(gia(?! dinh)|bao nhieu|chi phi|tien phong)\b/) && (room || has(/\b(phong|homestay|dem|dat|khach|nguoi|thue|nguyen can)\b/) || n.split(' ').length <= 3)) {
-    return ans('price', 'Dạ giá tham khảo (chưa phải giá cuối cùng, chủ homestay sẽ xác nhận khi đặt):\n' + rs.map(roomLine).join('\n') + (h.policies.extraGuests ? `\nPhụ thu khách: ${h.policies.extraGuests}` : ''));
+    const pIntro = 'Dạ giá tham khảo (chưa phải giá cuối cùng, chủ homestay sẽ xác nhận khi đặt):', pOutro = h.policies.extraGuests ? `Phụ thu khách: ${h.policies.extraGuests}` : undefined;
+    return ans('price', pIntro + '\n' + rs.map(roomLine).join('\n') + (pOutro ? `\n${pOutro}` : ''), cardsOf(rs, pIntro, pOutro));
   }
   if (has(/\b(dia chi|o dau|vi tri|duong nao)\b/)) return ans('address', h.address ? `Dạ homestay ở: ${h.address}` : unknownReply(h));
   if (has(/(check ?-?in|check ?-?out|nhan phong|tra phong|may gio|gio nhan|gio tra)/)) {
@@ -209,7 +214,8 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   // Xem danh sách phòng: ở chế độ strict chỉ nhận đúng ý "xem phòng", không đoán khi câu hỏi có thêm điều kiện
   const nn = n.replace(/^(cho )?(minh|toi|em|anh|chi|mk|tui) (xin |muon )?/, '');
   if (strict ? /^(xem|cho xem|danh sach|cac|nhung)? ?(cac |nhung )?(loai )?phong( nao| gi| the nao)?( co)?( o day| cua homestay)?$|^xem (cac )?phong|\bco (nhung|may|bao nhieu) phong\b|\bco phong nao\b/.test(nn) : has(/(phong|loai phong)/)) {
-    return ans('rooms', `Dạ homestay có ${h.rooms.length} phòng:\n` + rs.map((r) => roomLine(r) + (r.description ? ` – ${r.description}` : '')).join('\n'));
+    const rIntro = `Dạ homestay có ${h.rooms.length} phòng:`;
+    return ans('rooms', rIntro + '\n' + rs.map((r) => roomLine(r) + (r.description ? ` – ${r.description}` : '')).join('\n'), cardsOf(rs, rIntro));
   }
   return null;
 }
@@ -386,6 +392,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
 
   const t0 = Date.now();
   const scripts = getScripts(db);
+  let cards: RoomCards | undefined;
   let source = 'llm'; // tầng đã trả lời câu này
   const n = fixTypos(message); // bỏ dấu + sửa lỗi gõ nhẹ ('phonhf' -> 'phong')
   const today = todayISO(cfg, clock);
@@ -413,7 +420,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       const isLabel = h.widget.quickReplies.some((q) => normalize(q) === n);
       if (isLabel || wordCount(message) <= 9) {
         const a = dataAnswer(h, n, true, message);
-        if (a) { source = isLabel ? 'label' : 'data'; return a.text; }
+        if (a) { source = isLabel ? 'label' : 'data'; cards = a.cards; return a.text; }
       }
     }
     // Không liên quan homestay (thời tiết, toán, thơ...): trả lời có sẵn, không gọi AI
@@ -627,7 +634,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
   return {
     conversationId: convId, reply, state, bookingRequestId, quickReplies: quickRepliesFor(draft),
     handoff: handoff && (handoffObj.phone || handoffObj.zaloUrl) ? handoffObj : null,
-    mode: cfg.llmMode, source, ...(degraded ? { degraded: true } : {}),
+    mode: cfg.llmMode, source, ...(cards ? { cards } : {}), ...(degraded ? { degraded: true } : {}),
   };
 }
 
