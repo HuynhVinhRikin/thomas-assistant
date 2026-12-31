@@ -183,3 +183,23 @@ test('TEN-01 /v1/turns lưu lượt chat (che SĐT), trang tenant nối lượt 
   assert.equal((await call('DELETE', '/api/admin/keys/' + id, { admin: true })).status, 200);
   assert.equal((await call('GET', `/api/admin/tenants/${id}/conversations/conv-1`, { admin: true })).status, 404, 'thu hồi key thì xóa luôn nội dung chat');
 });
+
+test('EXP-01 xuất dữ liệu phân tích: cấu hình, tóm tắt, request có mã hội thoại, lượt chat, log ý định; không lộ API key', async () => {
+  const key = await newKey('export-here');
+  const id = await keyId('export-here');
+  await call('PUT', '/v1/intent/set', { key, body: SET });
+  await fetch(base + '/v1/intent', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key, 'x-thomas-conversation': 'cx', 'x-thomas-turn': '1' }, body: JSON.stringify({ text: 'hủy booking, sđt 0912345678' }) });
+  await call('POST', '/v1/turns', { key, body: { conversation_id: 'cx', turn_id: '1', question: 'hủy booking, sđt 0912345678', reply: 'Dạ em tìm đơn ạ.', source: 'cancel', ms: 300, info: '2 khách · có SĐT' } });
+  const r = await fetch(base + `/api/admin/export?range=24h&key=${id}`, { headers: { authorization: 'Bearer ' + ADMIN } });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-disposition') ?? '', /attachment; filename="thomas-export-export-here-24h-\d+\.json"/);
+  const text = await r.text(); const j = JSON.parse(text);
+  assert.ok(j.system.cpu.cores >= 1); assert.ok(j.system.tuning); assert.ok(j.meta.legend.decodeTps);
+  assert.equal(j.meta.key, 'export-here'); assert.ok(j.requests.every((x) => x.key === 'export-here'));
+  assert.ok(j.requests.some((x) => x.stage === 'intent' && x.conv === 'cx' && x.turn === '1'));
+  assert.ok(j.summary.stages.intent.n >= 1);
+  assert.equal(j.turns.length, 1); assert.equal(j.turns[0].info, '2 khách · có SĐT'); assert.doesNotMatch(j.turns[0].question, /0912/);
+  assert.equal(j.intents[0].key, 'export-here'); assert.ok(j.intents[0].log.length >= 1); assert.doesNotMatch(JSON.stringify(j.intents), /0912/);
+  assert.ok(!text.includes(key), 'không chứa API key'); assert.ok(!text.includes(ADMIN), 'không chứa admin token');
+  assert.equal((await fetch(base + '/api/admin/export')).status, 401);
+});

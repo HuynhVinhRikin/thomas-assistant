@@ -22,6 +22,7 @@ import { presetList } from './lib/intent-presets.js';
 import { resolveDomain, domainList, DomainError, withDomainSystem } from './lib/domains.js';
 import * as turns from './lib/turns.js';
 import * as tenants from './lib/tenants.js';
+import * as exporter from './lib/export.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 
@@ -316,6 +317,12 @@ async function admin(req, res, pathname) {
     catch (e) { if (e instanceof kb.KbError) return err(res, e.status, e.code, e.message); throw e; }
   }
   // Ý định: admin sửa bộ câu mẫu cho từng key, gõ thử, xem log
+  if (pathname === '/api/admin/export' && m === 'GET') {
+    const q = new URL(req.url, 'http://x').searchParams;
+    const data = await exporter.build({ range: q.get('range') || '24h', keyId: q.get('key') || undefined, keyList: keys.listKeys() });
+    const name = `thomas-export-${data.meta.key.replace(/[^\w-]/g, '_')}-${data.meta.range}-${data.meta.exportedAt.slice(0, 16).replace(/[-:T]/g, '')}.json`;
+    return json(res, 200, data, { 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' });
+  }
   if (pathname === '/api/admin/tenants' && m === 'GET') return json(res, 200, tenants.list(keys.listKeys(), new URL(req.url, 'http://x').searchParams.get('range')));
   const tm = pathname.match(/^\/api\/admin\/tenants\/([a-f0-9]{6,12})(?:\/conversations(?:\/([\w.:-]{1,80}))?)?$/);
   if (tm && m === 'GET') {

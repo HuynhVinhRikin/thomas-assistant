@@ -213,12 +213,12 @@
   </section>
 
   <section class="card" id="tnSec" data-tab="tenant">
-    <div class="mon-head"><h2 style="margin:0" id="tnTitle">Khách hàng (tenant)</h2><div class="row"><button class="btn" id="tnBack" hidden>← Quay lại</button><div class="seg" id="tnRange"></div></div></div>
+    <div class="mon-head"><h2 style="margin:0" id="tnTitle">Khách hàng (tenant)</h2><div class="row"><button class="btn" id="tnBack" hidden>← Quay lại</button><button class="btn" id="tnExportAll" title="Tải file JSON của mọi khách hàng trong khoảng thời gian đang chọn">Xuất dữ liệu</button><div class="seg" id="tnRange"></div></div></div>
     <p class="muted" id="tnSub">Mỗi API key là một khách hàng. Bấm vào một dòng để xem hội thoại và tốc độ riêng của khách đó.</p>
     <div id="tnList"><div class="tw"><table><thead><tr><th>Khách hàng</th><th class="num">Hội thoại</th><th class="num">Lượt chat</th><th class="num">Request</th><th class="num">Gọi model</th><th class="num">Chữ đầu TB</th><th class="num">Token prompt TB</th><th class="num">Lỗi</th><th>Gần nhất</th></tr></thead><tbody id="tnRows"></tbody></table></div></div>
     <div id="tnOne" hidden>
       <div class="grid" id="tnKpi" style="margin-top:8px"></div>
-      <div class="row" style="margin-top:14px"><input id="tnQ" placeholder="Tìm trong câu khách / câu trả lời" style="flex:1;min-width:220px"><button class="btn" id="tnMon">Xem Monitor của khách này</button></div>
+      <div class="row" style="margin-top:14px"><input id="tnQ" placeholder="Tìm trong câu khách / câu trả lời" style="flex:1;min-width:220px"><button class="btn" id="tnMon">Xem Monitor của khách này</button><button class="btn primary" id="tnExport">Xuất dữ liệu khách này</button></div>
       <div class="tw" style="margin-top:10px"><table><thead><tr><th>Lúc</th><th>Câu đầu tiên</th><th class="num">Lượt</th><th class="num">Gọi model</th><th class="num">Token</th><th class="num">Lượt chậm nhất</th><th class="num">Lỗi</th></tr></thead><tbody id="tnConvs"></tbody></table></div>
       <p class="muted" id="tnConvNote" style="margin-top:8px"></p>
     </div>
@@ -241,7 +241,7 @@
       <div class="row">
         <select id="monKey" style="background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px"><option value="">Tất cả key</option></select>
         <div class="seg" id="monRange"></div>
-        <button class="btn" id="monReset" title="Xoá toàn bộ số đo">Xoá số liệu</button>
+        <button class="btn primary" id="monExport" title="Tải file JSON để gửi phân tích hiệu năng">Xuất dữ liệu phân tích</button><button class="btn" id="monReset" title="Xoá toàn bộ số đo">Xoá số liệu</button>
       </div>
     </div>
     <div class="grid" id="monKpi"></div>
@@ -823,7 +823,7 @@ let tnRange = '24h', tnKey = null, tnKeyName = '', tnQTimer;
 const tnAgo = (t) => (t ? new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—');
 const tnMs = (n) => (n == null ? '—' : fmtMs(n));
 const SRC_VN = { llm: 'AI trả lời', cache: 'cache', data: 'dữ liệu', data_multi: 'dữ liệu (nhiều ý)', smalltalk: 'câu chào', offtopic: 'ngoài chủ đề', spam: 'tin rác', booking: 'đặt phòng', avail: 'phòng trống', lookup: 'tra đơn', cancel: 'hủy đơn', handoff: 'chuyển chủ nhà', llm_error: 'AI lỗi', llm_guard: 'bộ lọc chặn' };
-function tnView(v) { $('tnList').hidden = v !== 'list'; $('tnOne').hidden = v !== 'one'; $('tnConv').hidden = v !== 'conv'; $('tnBack').hidden = v === 'list'; $('tnRange').hidden = v !== 'list'; }
+function tnView(v) { $('tnExportAll').hidden = v !== 'list'; $('tnList').hidden = v !== 'list'; $('tnOne').hidden = v !== 'one'; $('tnConv').hidden = v !== 'conv'; $('tnBack').hidden = v === 'list'; $('tnRange').hidden = v !== 'list'; }
 function tnSeg() {
   const box = $('tnRange'); box.replaceChildren();
   for (const [v, l] of [['1h', '1 giờ'], ['24h', '24 giờ'], ['7d', '7 ngày'], ['30d', '30 ngày']]) {
@@ -891,6 +891,25 @@ async function tnConvOpen(cid) {
 $('tnBack').onclick = () => { if (!$('tnConv').hidden) { tnView('one'); $('tnTitle').textContent = tnKeyName; } else tnLoad(); };
 $('tnQ').addEventListener('input', () => { clearTimeout(tnQTimer); tnQTimer = setTimeout(() => tnConvs().catch(() => {}), 300); });
 $('tnMon').onclick = () => { showTab('mon'); const sel = $('monKey'); if ([...sel.options].some((o) => o.value === tnKey)) { sel.value = tnKey; sel.dispatchEvent(new Event('change')); } };
+
+// ---------- Xuất dữ liệu phân tích ----------
+async function exportData(range, key, btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = 'Đang xuất…';
+  try {
+    const r = await fetch(`/api/admin/export?range=${encodeURIComponent(range)}${key ? '&key=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' });
+    if (r.status === 401) return location.reload();
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error?.message || r.status);
+    const name = (r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'thomas-export.json';
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    btn.textContent = 'Đã tải ✓'; setTimeout(() => { btn.textContent = old; }, 2000);
+  } catch (e) { alert('Không xuất được: ' + e.message); btn.textContent = old; }
+  finally { btn.disabled = false; }
+}
+$('monExport').onclick = () => exportData(monRange, $('monKey').value, $('monExport'));
+$('tnExport').onclick = () => exportData(tnRange, tnKey, $('tnExport'));
+$('tnExportAll').onclick = () => exportData(tnRange, '', $('tnExportAll'));
 
 // ---------- Tab ----------
 const TABS = ['home','chat','lab','tenant','mon','ana','keys','kb','intent','api'];
