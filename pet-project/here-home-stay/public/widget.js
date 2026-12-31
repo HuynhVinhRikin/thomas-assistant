@@ -14,8 +14,7 @@
 
   const style = document.createElement('style');
   style.textContent = `
-  .hsc-btn{--c:#0f766e;position:fixed;bottom:20px;right:20px;z-index:2147483000;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;height:56px;padding:0 18px 0 16px;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 70%,#000));color:#fff;font:600 14px/1 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(15,23,42,.3);cursor:pointer;max-width:min(240px,calc(100vw - 40px));overflow:hidden;animation:hsc-in .4s ease-out;transition:transform .25s cubic-bezier(.4,0,.2,1),box-shadow .25s cubic-bezier(.4,0,.2,1)}
-  .hsc-btn::before{content:'';position:absolute;inset:0 0 50% 0;background:linear-gradient(rgba(255,255,255,.16),transparent);pointer-events:none}
+  .hsc-btn{--c:#0f766e;position:fixed;bottom:20px;right:20px;z-index:2147483000;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;height:56px;padding:0 18px 0 16px;background:var(--c);color:#fff;font:600 14px/1 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(15,23,42,.3);cursor:pointer;max-width:min(240px,calc(100vw - 40px));overflow:hidden;animation:hsc-in .4s ease-out;transition:transform .25s cubic-bezier(.4,0,.2,1),box-shadow .25s cubic-bezier(.4,0,.2,1)}
   .hsc-btn:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(15,23,42,.38)}
   .hsc-btn.icon{width:56px;padding:0}
   .hsc-btn svg{flex:none;position:relative}.hsc-btn span{position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
