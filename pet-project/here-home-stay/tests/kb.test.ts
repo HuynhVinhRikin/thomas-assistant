@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { makeCtx, say, startServer, PASSWORD } from './helpers.js';
-import { dumpKnowledge, homestayDocs, kbStatus, localRetrieve, retrieve, scrub } from '../src/kb.js';
+import { dumpKnowledge, homestayDocs, kbStatus, fuseHits, hybridRetrieve, localRetrieve, retrieve, scrub } from '../src/kb.js';
 import { buildContext, getHomestay, saveHomestay } from '../src/knowledge.js';
 import { composeSystem } from '../src/prompt.js';
 
@@ -160,4 +160,22 @@ test('KB-C7 admin xem được nội dung gửi đi + đoạn đã nạp; sửa 
     assert.equal(again.stale, false);
     assert.ok(again.items.some((c: any) => /không hoàn cọc/.test(c.text)), 'cập nhật xong thì đoạn đã nạp có nội dung mới');
   } finally { close(); }
+});
+
+test('KB-C10 tìm kết hợp: đoạn được cả vector lẫn từ khóa chọn lên đầu, trùng thì gộp; vector hỏng vẫn còn từ khóa', async () => {
+  const A = { text: 'Hủy trước 3 ngày được hoàn cọc 100%.', score: 0.5, doc: 'policy' }, B = { text: 'Phòng Bãi Dứa có bồn tắm.', score: 0.4, doc: 'rooms' }, C = { text: 'Giờ nhận phòng 14:00.', score: 0.3, doc: 'info' };
+  const f = fuseHits([[A, B], [C, { ...A, text: 'Chính sách: Hủy trước 3 ngày được hoàn cọc 100%.' }]], 3);
+  assert.equal(f.length, 3);
+  assert.match(f[0].text, /hoàn cọc/);                       // A có mặt ở cả hai danh sách
+  assert.equal(f.filter((x) => /hoàn cọc/.test(x.text)).length, 1); // gộp, không lặp
+  const f2 = f0();
+  function f0() { return fuseHits([[], [A, B]], 4).map((x) => x.text); }
+  assert.deepEqual(f2, [A.text, B.text]);
+  const { ctx } = make(platformFetch());
+  const h = getHomestay(ctx.db);
+  const down = await hybridRetrieve(ctx.cfg, ctx.db, h, ASK, 4, platformFetch({ down: true }));
+  assert.ok(down.length > 0 && /hoàn cọc|hủy/i.test(down.map((x) => x.text).join(' ')));
+  await dumpKnowledge(ctx.cfg, ctx.db, homestayDocs(h), platformFetch());
+  const both = await hybridRetrieve(ctx.cfg, ctx.db, h, ASK, 4, platformFetch());
+  assert.ok(both.length > 0 && both.length <= 4 && /hoàn cọc|hủy/i.test(both[0].text));
 });

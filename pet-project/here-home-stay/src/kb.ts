@@ -158,3 +158,27 @@ export function localRetrieve(h: Homestay, query: string, k = 4): { text: string
   return chunks.map((c) => ({ doc: c.doc, text: c.text, score: q.reduce((a, w) => a + (c.set.has(w) ? weight.get(w)! : 0), 0) }))
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, k).map((x) => ({ ...x, score: +x.score.toFixed(2) }));
 }
+
+type Hit = { text: string; score: number; doc: string };
+const flat = (t: string) => normalize(t).replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Trộn nhiều danh sách kết quả (vector + từ khóa) bằng reciprocal rank fusion: đoạn nào được CẢ HAI cách cùng chọn thì lên đầu.
+ * Vector giỏi hiểu ý ("hủy sớm có mất tiền không" ~ chính sách hoàn cọc), từ khóa giỏi khớp đúng tên, con số, từ lạ ("Bãi Dứa", "bồn tắm").
+ * Hai danh sách có thể cắt đoạn khác nhau: đoạn nằm gọn trong đoạn kia thì gộp lại, giữ bản dài hơn.
+ */
+export function fuseHits(lists: Hit[][], k = 4): Hit[] {
+  const merged: { hit: Hit; rrf: number; key: string }[] = [];
+  for (const list of lists) list.forEach((h, rank) => {
+    const key = flat(h.text), w = 1 / (60 + rank);
+    const same = merged.find((m) => m.key.includes(key) || key.includes(m.key));
+    if (same) { same.rrf += w; if (key.length > same.key.length) { same.key = key; same.hit = h; } } else merged.push({ hit: h, rrf: w, key });
+  });
+  return merged.sort((a, b) => b.rrf - a.rrf).slice(0, k).map((m) => ({ ...m.hit, score: +(m.rrf * 60).toFixed(3) }));
+}
+
+/** Tìm kết hợp: vector (nếu có gói và platform trả lời kịp) + từ khóa tại máy. Luôn trả về được dù vector hỏng. */
+export async function hybridRetrieve(cfg: Config, db: Db, h: Homestay, query: string, k = 4, fetchImpl: typeof fetch = fetch): Promise<Hit[]> {
+  const [vec, kw] = [await retrieve(cfg, db, query, k + 2, fetchImpl), localRetrieve(h, query, k + 2)];
+  return fuseHits([vec ?? [], kw], k);
+}
