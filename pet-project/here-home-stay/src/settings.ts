@@ -43,3 +43,12 @@ export const getScripts = (db: Db) => load(db, 'scripts', ScriptsSchema);
 export const saveScripts = (db: Db, v: Scripts) => save(db, 'scripts', v);
 export const getCrm = (db: Db) => load(db, 'crm', CrmSchema);
 export const saveCrm = (db: Db, v: CrmCfg) => save(db, 'crm', v);
+
+/** Giới hạn tin nhắn/ngày chỉnh trên admin. null = dùng DAILY_CHAT_LIMIT trong .env. */
+export const LimitsSchema = z.object({
+  dailyChatLimit: z.number().int().min(1).max(100000).nullable().default(null),
+});
+export type Limits = z.infer<typeof LimitsSchema>;
+export const getLimits = (db: Db) => load(db, 'limits', LimitsSchema);
+export const saveLimits = (db: Db, v: Limits) => save(db, 'limits', v);
+export const effectiveDailyLimit = (db: Db, envDefault: number) => getLimits(db).dailyChatLimit ?? envDefault;

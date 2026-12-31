@@ -6,7 +6,7 @@ import { SYSTEM_PROMPT, type LlmClient } from './llm.js';
 import type { SheetSync } from './sheets.js';
 import { HttpError, newId, normalize, nowISO, todayISO, type Clock } from './util.js';
 import { classifySmallTalk, spamReason, wordCount } from './intent.js';
-import { getScripts } from './settings.js';
+import { effectiveDailyLimit, getScripts } from './settings.js';
 import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, type AvailResult } from './availability.js';
 import { fixTypos, isOffTopic } from './text.js';
 import { retrieve } from './kb.js';
@@ -303,7 +303,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
   const message = (input.message ?? '').toString().trim();
   if (!message) throw new HttpError(400, 'empty_message', 'Tin nhắn trống');
   if (message.length > cfg.maxMessageChars) throw new HttpError(400, 'message_too_long', `Tin nhắn tối đa ${cfg.maxMessageChars} ký tự`);
-  if (usageToday(db, cfg, clock).chats >= cfg.dailyChatLimit) {
+  if (usageToday(db, cfg, clock).chats >= effectiveDailyLimit(db, cfg.dailyChatLimit)) {
     throw new HttpError(429, 'daily_limit', 'Hôm nay trợ lý đã đạt giới hạn tin nhắn. Vui lòng liên hệ trực tiếp chủ homestay.');
   }
 

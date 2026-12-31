@@ -360,7 +360,18 @@
         card('3. REST API cho hệ thống khác', null,
           el('pre', {}, `POST ${o}/api/chat\n{"conversationId": null, "message": "Giá phòng bao nhiêu?"}\n\nPOST ${o}/api/bookings\nGET  ${o}/api/admin/bookings        (cần API key)\nPATCH ${o}/api/admin/bookings/:id  (cần API key)\n\nHeader: Authorization: Bearer <INTEGRATION_API_KEY>`),
           el('p', { class: 'muted' }, `API key: ${k.apiKey ? 'đã bật' : 'chưa bật (đặt INTEGRATION_API_KEY trong .env)'} · Webhook: ${k.webhook ? 'đã bật' : 'chưa bật (đặt BOOKING_WEBHOOK_URL)'}`)),
-        card('Mức dùng hôm nay', null, el('p', { class: 'muted' }, `${u.chats} tin nhắn · ${u.input_tokens + u.output_tokens} token`)));
+        card('Mức dùng hôm nay', null, el('p', { class: 'muted' }, `${u.chats}/${u.limit} tin nhắn · ${u.input_tokens + u.output_tokens} token`),
+          u.chats >= u.limit ? el('div', { class: 'warnbox' }, 'Đã chạm giới hạn: khách chat sẽ nhận lỗi cho tới khi sang ngày mới hoặc anh nâng giới hạn bên dưới.') : '',
+          (() => {
+            const st = { v: u.limitCustom ?? '' };
+            const inp = el('input', { type: 'number', min: 1, max: 100000, value: st.v, placeholder: `Mặc định ${u.limitDefault}` });
+            inp.oninput = () => { st.v = inp.value.trim(); };
+            const saveL = async (val) => { try { const r = await api('/admin/limits', 'PUT', { dailyChatLimit: val === '' ? null : Number(val) }); Object.assign(u, { limit: r.limit, limitCustom: r.limitCustom }); flash('Đã lưu: giới hạn ' + r.limit + ' tin/ngày'); pages.embed(); } catch (e) { flash(e.message, false); } };
+            return el('div', {}, field('Giới hạn tin nhắn mỗi ngày (để trống = dùng mặc định)', inp),
+              el('p', { class: 'hint' }, 'Có hiệu lực ngay, không cần khởi động lại. Mỗi tin khách gửi tính 1.'),
+              el('button', { class: 'btn main', onclick: () => saveL(st.v) }, 'Lưu giới hạn'), ' ',
+              el('button', { class: 'btn', onclick: () => saveL((u.limit * 2).toString()) }, 'Nhân đôi giới hạn'));
+          })()));
     },
   };
 

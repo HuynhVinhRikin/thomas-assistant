@@ -10,7 +10,7 @@ import { HomestaySchema, getHomestay, publicConfig, saveHomestay } from './knowl
 import { describeLlm } from './llm.js';
 import { HttpError } from './util.js';
 import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
-import { CrmSchema, ScriptsSchema, getCrm, getScripts, saveCrm, saveScripts } from './settings.js';
+import { CrmSchema, LimitsSchema, ScriptsSchema, effectiveDailyLimit, getCrm, getLimits, getScripts, saveCrm, saveLimits, saveScripts } from './settings.js';
 import { assertSafeCrmUrl, checkAvailability, testCrm } from './availability.js';
 import { dumpKnowledge, homestayDocs, kbQuota, kbStatus, platformBase } from './kb.js';
 
@@ -118,7 +118,7 @@ export function createApp(ctx: ChatCtx) {
   const requireAdminOrKey = (req: Request, _res: Response, next: NextFunction) =>
     adminSession(req) || hasApiKey(req) ? next() : next(new HttpError(401, 'unauthorized', 'Cần đăng nhập hoặc API key'));
 
-  app.get('/api/admin/me', requireAdmin, (_req, res) => res.json({ ok: true, mode: cfg.llmMode, sheets: sheetStatus(), usage: usageToday(db, cfg, clock), integration: { apiKey: !!cfg.integrationApiKey, webhook: !!cfg.webhookUrl, origins: cfg.allowedOrigins, appOrigin: cfg.appOrigin } }));
+  app.get('/api/admin/me', requireAdmin, (_req, res) => res.json({ ok: true, mode: cfg.llmMode, sheets: sheetStatus(), usage: { ...usageToday(db, cfg, clock), limit: effectiveDailyLimit(db, cfg.dailyChatLimit), limitDefault: cfg.dailyChatLimit, limitCustom: getLimits(db).dailyChatLimit }, integration: { apiKey: !!cfg.integrationApiKey, webhook: !!cfg.webhookUrl, origins: cfg.allowedOrigins, appOrigin: cfg.appOrigin } }));
   app.post('/api/admin/sync', requireAdmin, wrap(async (_req, res) => {
     if (!ctx.sheets) throw new HttpError(409, 'sheets_disabled', 'Chưa cấu hình Google Sheet');
     const r = await ctx.sheets.syncAll();
@@ -136,6 +136,12 @@ export function createApp(ctx: ChatCtx) {
     }
     else saveHomestay(db, p.data);
     res.json(p.data);
+  }));
+  app.put('/api/admin/limits', requireAdmin, wrap((req, res) => {
+    const p = LimitsSchema.safeParse(req.body);
+    if (!p.success) throw new HttpError(400, 'invalid_limits', 'Giới hạn phải là số nguyên từ 1 đến 100000, hoặc để trống để dùng mặc định');
+    saveLimits(db, p.data);
+    res.json({ limit: effectiveDailyLimit(db, cfg.dailyChatLimit), limitDefault: cfg.dailyChatLimit, limitCustom: p.data.dailyChatLimit });
   }));
   // ---- Knowledge base qua platform: cập nhật = một lần dump (tốn 1 lượt hạn mức năm của API key) ----
   app.get('/api/admin/kb', requireAdmin, wrap(async (_req, res) => {

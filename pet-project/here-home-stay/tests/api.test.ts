@@ -158,3 +158,23 @@ test('rate limit theo IP không áp cho admin đã đăng nhập và API key', a
     assert.ok(guest.includes(429), 'khách vẫn bị giới hạn');
   } finally { s.close(); }
 });
+
+test('admin chỉnh giới hạn tin/ngày, có hiệu lực ngay không cần restart', async () => {
+  const s = await startServer(makeCtx({ DAILY_CHAT_LIMIT: '1' }));
+  try {
+    const chat = () => fetch(s.base + '/api/chat', { method: 'POST', headers: J, body: JSON.stringify({ message: 'Giá phòng Mây?' }) });
+    assert.equal((await chat()).status, 200);
+    assert.equal((await chat()).status, 429);
+    assert.equal((await fetch(s.base + '/api/admin/limits', { method: 'PUT', headers: J, body: JSON.stringify({ dailyChatLimit: 5 }) })).status, 401);
+    const cookie = await login(s.base);
+    const H = { ...J, cookie };
+    const put = await fetch(s.base + '/api/admin/limits', { method: 'PUT', headers: H, body: JSON.stringify({ dailyChatLimit: 5 }) });
+    assert.equal((await put.json()).limit, 5);
+    assert.equal((await chat()).status, 200);
+    assert.equal((await fetch(s.base + '/api/admin/limits', { method: 'PUT', headers: H, body: JSON.stringify({ dailyChatLimit: 0 }) })).status, 400);
+    const me = await (await fetch(s.base + '/api/admin/me', { headers: { cookie } })).json();
+    assert.equal(me.usage.limit, 5);
+    const back = await (await fetch(s.base + '/api/admin/limits', { method: 'PUT', headers: H, body: JSON.stringify({ dailyChatLimit: null }) })).json();
+    assert.equal(back.limit, 1);
+  } finally { s.close(); }
+});
