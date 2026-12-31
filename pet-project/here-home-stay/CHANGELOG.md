@@ -6,6 +6,7 @@
 - Chủ sửa phòng ở CRM (giá, sức chứa, tiện nghi, mô tả) thì chat đổi theo ngay, kể cả kiểm tra số khách khi đặt. Chưa có tạo hoặc xóa phòng: CRM vẫn cố định 4 phòng.
 - Admin "Kiểm tra kết nối CRM" kiểm tra CRM nhúng khi có.
 - Admin > Hội thoại: thanh "Hệ thống đang chậm ở đâu?" (trung bình 7 ngày, tách câu gọi AI và câu code tự trả lời) và thanh nhỏ dưới từng câu trả lời, chia theo chặng: code, CRM, tìm đoạn liên quan (embedding), model AI. Chỉ có số liệu từ các câu trả lời sau bản này.
+- Sửa từ bộ test QA Here VT (`npm run qa`, 21 case): khách đổi ý giữa luồng đặt thì dừng, không đòi tên/SĐT; câu phủ định kép hoặc vừa từ chối vừa hỏi thì hỏi lại thay vì tự huỷ; hỏi giá, bếp, đậu xe giữa lúc đặt thì trả lời rồi hỏi tiếp; hiểu "nhiêu tiền", "bn", "bữa mốt"; giá thuê nguyên căn lấy từ FAQ; giá cuối tuần/lễ; view biển không khẳng định quá; mặc cả chuyển chủ nhà; câu gộp nhiều ý được tách và trả lời từng ý bằng dữ liệu.
 - Chat hiểu "cuối tuần này", "ngày mai", "ngày mốt" khi đặt phòng; trả lời "cuối tuần này là ngày nào" bằng ngày thật; sửa lỗi gõ telex dư phím dấu.
 
 ## Chưa phát hành
