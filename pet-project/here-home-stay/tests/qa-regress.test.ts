@@ -115,3 +115,24 @@ test('QA-14 chê đắt, cân nhắc, cọc, phàn nàn, giá cuối tuần thi�
   const bare = { ...here, rooms: here.rooms.map((r: any) => ({ ...r, description: '' })) };
   assert.match(dataAnswer(bare, 'cuối tuần thì sao', true)!.text, /chủ homestay sẽ báo/);
 });
+
+test('QA-15 giá cuối tuần/lễ lấy từ trường giá (CRM), không cần chữ trong mô tả', () => {
+  const crm = { ...here, rooms: here.rooms.map((r: any) => ({ ...r, description: 'Phòng đẹp.', priceWeekendVnd: r.id === 'BAI_DUA' ? 750000 : 800000, priceHolidayVnd: r.id === 'BAI_DUA' ? 950000 : 1000000 })) };
+  const t = dataAnswer(crm, 'Bãi Dứa cuối tuần giá sao', true)!.text;
+  assert.match(t, /750\.000/);
+  assert.match(t, /950\.000/);
+});
+
+test('QA-16 chưa có chính sách thì nói rõ thiếu mục nào, không lặp một câu', () => {
+  const a = ans('nhà có cho mang chó vào không')!.text, b = ans('đặt cọc bao nhiêu phần trăm vậy')!.text, c = ans('check-in mấy giờ')!.text;
+  assert.match(a, /thú cưng/); assert.match(b, /đặt cọc/); assert.match(c, /giờ nhận/);
+  assert.equal(new Set([a, b, c]).size, 3);
+});
+
+test('QA-17 "chưa đặt phòng đâu, chỉ tư vấn thôi" không mở luồng đặt phòng', async () => {
+  for (const m of ['mình chưa đặt phòng đâu, chỉ cần tư vấn thôi', 'không muốn đặt phòng, chỉ hỏi thôi']) {
+    const r = await say(makeCtx(), null, m);
+    assert.notEqual(r.state, 'collecting_booking', m);
+  }
+  assert.equal((await say(makeCtx(), null, 'mình muốn đặt phòng')).state, 'collecting_booking');
+});

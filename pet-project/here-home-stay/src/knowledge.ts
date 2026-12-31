@@ -11,6 +11,9 @@ export const RoomSchema = z.object({
   name: z.string().min(1).max(80),
   maxGuests: z.number().int().min(1).max(30).nullable(),
   priceFromVnd: z.number().int().min(0).max(1_000_000_000).nullable(),
+  // Giá cuối tuần / lễ (tuỳ chọn): lấy từ CRM nhúng khi có, để chat báo đúng mà không phụ thuộc chữ trong mô tả
+  priceWeekendVnd: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
+  priceHolidayVnd: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
   amenities: z.array(z.string().min(1).max(60)).max(30),
   description: text(600),
   photos: z.array(httpUrl).max(10),
@@ -95,7 +98,7 @@ export function buildContext(h: Homestay): string {
     `Hotline: ${v(h.contact.phone)}; Zalo: ${v(h.contact.zaloUrl)}`,
     'Phòng:',
     ...h.rooms.map((r) =>
-      `- ${r.name} (id ${r.id}): tối đa ${r.maxGuests ?? '(trống)'} khách; giá tham khảo từ ${r.priceFromVnd != null ? vnd(r.priceFromVnd) + '/đêm' : '(trống)'}; tiện nghi: ${r.amenities.join(', ') || '(trống)'}; ${r.description || ''}`),
+      `- ${r.name} (id ${r.id}): tối đa ${r.maxGuests ?? '(trống)'} khách; giá tham khảo từ ${r.priceFromVnd != null ? vnd(r.priceFromVnd) + '/đêm' : '(trống)'}${r.priceWeekendVnd ? `, cuối tuần ${vnd(r.priceWeekendVnd)}` : ''}${r.priceHolidayVnd ? `, lễ ${vnd(r.priceHolidayVnd)}` : ''}; tiện nghi: ${r.amenities.join(', ') || '(trống)'}; ${r.description || ''}`),
     'Chính sách:',
     `- Hủy phòng: ${v(h.policies.cancellation)}`,
     `- Khách phụ thu: ${v(h.policies.extraGuests)}`,

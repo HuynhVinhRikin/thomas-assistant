@@ -115,7 +115,9 @@ const BOOK_STRONG = /(dat phong|dat them|dat truoc|dat cho|giu phong|\bbook|muon
 const BOOK_WEAK = /(con phong|phong trong|phong con trong|con trong|muon o)/;
 const INFO_Q = /(gia|bao nhieu|tien nghi|tien ich|chinh sach)/;
 const INFO_MID = /(\bgia\b|bao nhieu|nhieu tien|\bbn\b|tien nghi|tien ich|chinh sach|\bbep\b|may giat|dau xe|o to|nguyen can|nhin ra bien|giam gia|bot (cho |chut|di)|khuyen mai|cuoi tuan|dip le)/;
-const isBookIntent = (n: string) => BOOK_STRONG.test(n) || (BOOK_WEAK.test(n) && !INFO_Q.test(n));
+// "chưa đặt phòng đâu", "không muốn đặt", "chỉ tư vấn thôi": có chữ đặt phòng nhưng KHÔNG phải ý đặt
+const BOOK_NEG = /((chua|khong|ko|chang) (muon |can |co y )?(dat|book|thue))|chi (can |muon )?(tu van|hoi)( thoi)?/;
+const isBookIntent = (n: string) => !BOOK_NEG.test(n) && (BOOK_STRONG.test(n) || (BOOK_WEAK.test(n) && !INFO_Q.test(n)));
 const STOP = new Set(['homestay', 'khong', 'nao', 'the', 'nhu', 'cho', 'minh', 'toi', 'ban', 'cua', 'duoc', 'nhung', 'va', 'la', 'gi', 'nhe']);
 const DATE_Q = /(cuoi tuan|hom nay|ngay mai|ngay mot|ngay kia|bua mot).{0,20}(la |vao )?(ngay (nao|may)|ngay bao nhieu|may thang|thu may)|(ngay|thu) may.{0,15}(cuoi tuan|hom nay|ngay mai|bua mot)/;
 const WD = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
@@ -225,7 +227,11 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   }
   // Giá cuối tuần / lễ: lấy đúng câu "Giá cuối tuần ..., lễ ..." trong mô tả phòng
   if (has(/(cuoi tuan|ngay le|dip le|\ble\b|\btet\b)/) && !has(/ngay (nao|may)|thu may|may thang/) && (has(/(\bgia\b(?! dinh)|bao nhieu|nhieu tien|phi)/) || (n.split(' ').length <= 5 && has(/(\bsao\b|the nao|khac)/)) || n.split(' ').length <= 3)) {
-    const lines = (room ? [room] : h.rooms).map((r) => ({ r, m: r.description.match(/Giá cuối tuần[^\[]*?(?=\s*(\[|Sức chứa|$))/) })).filter((x) => x.m);
+    const vn = (x: number) => x.toLocaleString('vi-VN') + 'đ';
+    const pick = room ? [room] : h.rooms;
+    const byField = pick.filter((r) => r.priceWeekendVnd || r.priceHolidayVnd);
+    if (byField.length) return ans('price_special', 'Dạ giá tham khảo theo ngày (chủ homestay sẽ xác nhận khi đặt):\n' + byField.map((r) => `• ${r.name}: ${[r.priceFromVnd ? `ngày thường ${vn(r.priceFromVnd)}` : '', r.priceWeekendVnd ? `cuối tuần ${vn(r.priceWeekendVnd)}` : '', r.priceHolidayVnd ? `lễ ${vn(r.priceHolidayVnd)}` : ''].filter(Boolean).join(', ')}`).join('\n'));
+    const lines = pick.map((r) => ({ r, m: r.description.match(/Giá cuối tuần[^\[]*?(?=\s*(\[|Sức chứa|$))/) })).filter((x) => x.m);
     if (!lines.length) return ans('price_special', `Dạ em chỉ có giá tham khảo ngày thường (từ ${Math.min(...h.rooms.map((r) => r.priceFromVnd ?? Infinity).filter(Number.isFinite)).toLocaleString('vi-VN')}đ/đêm) ạ. Giá cuối tuần và dịp lễ chủ homestay sẽ báo khi nhận yêu cầu${owner ? `, anh/chị cũng có thể hỏi trực tiếp qua ${owner}` : ''} nhé.`);
     if (lines.length) return ans('price_special', 'Dạ giá tham khảo theo ngày (chủ homestay sẽ xác nhận khi đặt):\n' + lines.map((x) => `• ${x.r.name}: ${x.r.priceFromVnd ? `ngày thường ${x.r.priceFromVnd.toLocaleString('vi-VN')}đ; ` : ''}${x.m![0].replace(/\.$/, '')}`).join('\n'));
   }
@@ -253,10 +259,11 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   }
   if (has(/\b(dia chi|o dau|vi tri|duong nao)\b/)) return ans('address', h.address ? `Dạ homestay ở: ${h.address}` : unknownReply(h));
   if (has(/(check ?-?in|check ?-?out|nhan phong|tra phong|may gio|gio nhan|gio tra)/)) {
-    if (!h.checkInTime && !h.checkOutTime) return ans('hours', unknownReply(h));
+    if (!h.checkInTime && !h.checkOutTime) return ans('hours', `Dạ giờ nhận và trả phòng hiện em chưa có thông tin chính thức ạ.${owner ? ` Anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
     return ans('hours', `Dạ giờ nhận phòng: ${h.checkInTime ?? 'chưa có thông tin'}; giờ trả phòng: ${h.checkOutTime ?? 'chưa có thông tin'}.`);
   }
-  const pol = (kind: string, label: string, v: string) => ans(kind, v ? `Dạ ${label}: ${v}` : unknownReply(h));
+  // Chưa có dữ liệu thì nói rõ là thiếu MỤC NÀO, tránh lặp đúng một câu "chưa có thông tin" cho mọi câu hỏi
+  const pol = (kind: string, label: string, v: string) => ans(kind, v ? `Dạ ${label}: ${v}` : `Dạ ${label} hiện em chưa có thông tin chính thức ạ.${owner ? ` Anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
   if (has(/(huy phong|hoan coc|huy dat)/)) return pol('policy', 'chính sách hủy', h.policies.cancellation);
   if (has(/(tre em|em be|con nho)/)) return pol('policy', 'chính sách trẻ em', h.policies.children);
   if (has(/(thu cung|cho meo|nuoi (cho|meo|thu)|thu nuoi|\bcho\b.*\bmang\b)/)) return pol('policy', 'chính sách thú cưng', h.policies.pets);
@@ -505,7 +512,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     }
     if (R.data) {
       const isLabel = h.widget.quickReplies.some((q) => normalize(q) === n);
-      if (isLabel || wordCount(message) <= 9) {
+      // Câu dài vẫn cho qua tầng dữ liệu nếu là chê đắt / cân nhắc / nguyên căn (khách hay nói dài ở các ý này)
+      if (isLabel || wordCount(message) <= 9 || /(mac qua|dat qua|re hon|cho khac|suy nghi|hoi lai|nguyen can)/.test(n)) {
         const a = dataAnswer(h, n, true, message);
         if (a) { source = isLabel ? 'label' : 'data'; cards = a.cards; return a.text; }
       }

@@ -195,10 +195,12 @@ export function syncRoomsFromCrm(db: Db, crm: CrmEmbed): number {
     const next = {
       maxGuests: Number.isInteger(c.max_guests) && c.max_guests >= 1 && c.max_guests <= 30 ? c.max_guests : r.maxGuests,
       priceFromVnd: Number.isInteger(c.price_weekday) && c.price_weekday > 0 ? c.price_weekday : r.priceFromVnd,
+      priceWeekendVnd: Number.isInteger(c.price_weekend) && c.price_weekend > 0 ? c.price_weekend : r.priceWeekendVnd ?? null,
+      priceHolidayVnd: Number.isInteger(c.price_holiday) && c.price_holiday > 0 ? c.price_holiday : r.priceHolidayVnd ?? null,
       amenities: Array.isArray(c.features) && c.features.length ? c.features.map((f: unknown) => String(f).slice(0, 60)).slice(0, 30) : r.amenities,
       description: typeof c.summary === 'string' && c.summary ? c.summary.slice(0, 600) : r.description,
     };
-    if (JSON.stringify(next) !== JSON.stringify({ maxGuests: r.maxGuests, priceFromVnd: r.priceFromVnd, amenities: r.amenities, description: r.description })) { Object.assign(r, next); changed++; }
+    if (JSON.stringify(next) !== JSON.stringify({ maxGuests: r.maxGuests, priceFromVnd: r.priceFromVnd, priceWeekendVnd: r.priceWeekendVnd ?? null, priceHolidayVnd: r.priceHolidayVnd ?? null, amenities: r.amenities, description: r.description })) { Object.assign(r, next); changed++; }
   }
   if (changed) saveHomestay(db, h);
   return changed;
