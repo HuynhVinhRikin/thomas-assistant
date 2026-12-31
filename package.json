@@ -6,6 +6,8 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node server.js",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check server.js && node --check cli.js && for f in lib/*.js; do node --check $f || exit 1; done",
     "model:pull": "node cli.js pull",
     "model:status": "node cli.js status",
     "admin:set": "node cli.js admin",

@@ -1,0 +1,55 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm run check
+      - run: npm test
+
+  deploy:
+    # chỉ deploy khi push vào main và test đã qua
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bỏ qua nếu chưa cấu hình server
+        if: env.DEPLOY_HOST == ''
+        run: echo "::notice::Chưa có secret DEPLOY_HOST — bỏ qua bước deploy."
+      - name: Cấu hình SSH
+        if: env.DEPLOY_HOST != ''
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          # known_hosts cố định (chống MITM). Lấy bằng: ssh-keyscan -t ed25519 <host>
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Đẩy code lên server
+        if: env.DEPLOY_HOST != ''
+        run: |
+          SSH="ssh -i ~/.ssh/id_deploy -p ${{ secrets.DEPLOY_PORT || 22 }}"
+          rsync -az --delete -e "$SSH" \
+            --exclude '.git' --exclude '.github' --exclude 'test' \
+            --exclude 'data/*' --exclude '!data/faq.json' --exclude '.env' --exclude 'node_modules' \
+            ./ "${{ secrets.DEPLOY_USER }}@$DEPLOY_HOST:${{ secrets.DEPLOY_PATH }}/"
+          $SSH "${{ secrets.DEPLOY_USER }}@$DEPLOY_HOST" "sudo systemctl restart thomas && sleep 2 && curl -fsS http://127.0.0.1:\${PORT:-3000}/api/health"

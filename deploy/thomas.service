@@ -1,0 +1,23 @@
+# Cài: sudo cp deploy/thomas.service /etc/systemd/system/ && sudo systemctl enable --now thomas
+# Sửa User / WorkingDirectory / đường dẫn node cho đúng server của anh.
+[Unit]
+Description=Thomas platform
+After=network.target ollama.service
+Wants=ollama.service
+
+[Service]
+User=thomas
+WorkingDirectory=/opt/thomas
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+EnvironmentFile=-/opt/thomas/.env
+# siết quyền
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/thomas/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
