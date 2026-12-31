@@ -25,6 +25,10 @@ export const RoomSchema = z.object({
   agentNote: text(400).optional(),
   description: text(600),
   photos: z.array(httpUrl).max(10),
+  /** Ảnh phòng lấy từ CRM nhúng, phục vụ ngay trên domain chat (/img/...). Dùng cho thẻ phòng khi chưa có ảnh riêng ở photos. */
+  crmPhoto: z.string().regex(/^\/img\/[\w-]{1,80}\.(?:jpg|jpeg|png|webp|svg)$/).optional(),
+  /** CRM ghi ảnh chỉ là minh họa: thẻ phòng hiện nhãn "Ảnh minh họa" như landing */
+  photoIllustrative: z.boolean().optional(),
 });
 
 export const DEFAULT_QUICK_REPLIES = ['Xem các phòng', 'Giá phòng bao nhiêu?', 'Hỏi phòng trống', 'Liên hệ chủ homestay'];

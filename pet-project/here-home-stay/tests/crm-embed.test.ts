@@ -83,3 +83,17 @@ test('CRMX-07 mỗi câu trả lời lưu thời gian từng chặng; admin xem 
   const s = await admin('GET', '/api/admin/chat-stats?days=1');
   assert.ok(s.json.stages.all.n >= 1); assert.ok('crm' in s.json.stages.all.stages);
 });
+
+test('CRMX-08 ảnh phòng từ CRM hiện trên thẻ phòng của chat (đường dẫn /img/ trên domain chat), ảnh minh họa có nhãn', async () => {
+  const h = getHomestay(ctx.db);
+  const dua = h.rooms.find((r) => r.name === 'Bãi Dứa')!, truoc = h.rooms.find((r) => r.name === 'Bãi Trước')!;
+  assert.equal(dua.crmPhoto, '/img/photo-bai-dua-desk.jpg'); assert.equal(dua.photoIllustrative, false);
+  assert.equal(truoc.crmPhoto, '/img/photo-bai-truoc.jpg'); assert.equal(truoc.photoIllustrative, true);
+  const r: any = await say(ctx, null, 'Xem các phòng');
+  assert.ok(r.cards?.items?.length >= 4, JSON.stringify(r).slice(0, 300));
+  const c = (n: string) => r.cards.items.find((x: any) => x.name === n);
+  assert.equal(c('Bãi Dứa').photo, '/img/photo-bai-dua-desk.jpg'); assert.ok(!c('Bãi Dứa').illustrative);
+  assert.equal(c('Bãi Trước').photo, '/img/photo-bai-truoc.jpg'); assert.equal(c('Bãi Trước').illustrative, true);
+  const img = await fetch(srv.base + '/img/photo-bai-truoc.jpg');
+  assert.equal(img.status, 200); assert.match(img.headers.get('content-type') ?? '', /image/);
+});

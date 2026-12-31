@@ -49,8 +49,11 @@ export interface ChatResult {
   /** Danh sách phòng để khung chat vẽ thành thẻ riêng từng phòng (reply vẫn là bản chữ đầy đủ). */
   cards?: RoomCards;
 }
-export interface RoomCards { intro: string; outro?: string; items: { id: string; name: string; guests: number | null; price: number | null; note: string; photo: string | null; total?: number | null; nights?: number }[] }
-const cardsOf = (rs: Homestay['rooms'], intro: string, outro?: string): RoomCards => ({ intro, outro, items: rs.map((r) => ({ id: r.id, name: r.name, guests: r.maxGuests ?? null, price: r.priceFromVnd ?? null, note: r.description || '', photo: (r as { photos?: string[] }).photos?.[0] ?? null })) });
+export interface RoomCards { intro: string; outro?: string; items: { id: string; name: string; guests: number | null; price: number | null; note: string; photo: string | null; illustrative?: boolean; total?: number | null; nights?: number }[] }
+const cardsOf = (rs: Homestay['rooms'], intro: string, outro?: string): RoomCards => ({ intro, outro, items: rs.map((r) => {
+  const own = r.photos?.[0]; // ảnh chủ nhà nhập riêng thắng ảnh từ CRM
+  return { id: r.id, name: r.name, guests: r.maxGuests ?? null, price: r.priceFromVnd ?? null, note: r.description || '', photo: own ?? r.crmPhoto ?? null, ...(!own && r.crmPhoto && r.photoIllustrative ? { illustrative: true } : {}) };
+}) });
 /** Thẻ phòng cho kết quả tra lịch: chỉ phòng còn trống (và đủ chỗ), kèm tổng tiền theo số đêm */
 const availCards = (h: Homestay, av: AvailResult, ids: string[] | null, intro: string, outro?: string): RoomCards | undefined => {
   const ok = av.rooms.filter((r) => r.available && r.fitsGuests !== false);

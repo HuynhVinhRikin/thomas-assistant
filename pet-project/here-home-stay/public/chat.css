@@ -79,6 +79,8 @@ footer a { color: inherit; text-decoration: underline; }
 .cards::-webkit-scrollbar { display: none; }
 .card { flex: 0 0 min(210px, 72%); scroll-snap-align: start; background: #f8fafc; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 1px 4px rgba(15,23,42,.06); }
 .card-img { height: 110px; background: color-mix(in srgb, var(--brand) 7%, #fff) center/cover; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.card-img.has-photo { height: 150px; position: relative; background-size: cover; background-position: center; }
+.card-badge { position: absolute; right: 8px; bottom: 8px; font-style: normal; font-size: 11px; color: #fff; background: rgba(17,17,17,.62); padding: 3px 9px; border-radius: 999px; }
 .mono { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; color: color-mix(in srgb, var(--brand) 55%, #fff); background: color-mix(in srgb, var(--brand) 14%, #fff); border: 1px solid color-mix(in srgb, var(--brand) 20%, #fff); }
 .mono-l { font-size: 12.5px; color: var(--muted); }
 .card-name { font-weight: 700; font-size: 15px; padding: 12px 12px 0; }

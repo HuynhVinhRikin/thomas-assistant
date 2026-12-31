@@ -1,5 +1,8 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.7
+- Thẻ phòng trong widget có ảnh phòng như landing (Bãi Trước, Bãi Sau, Bãi Dứa, Bãi Dâu): lấy từ CRM nhúng khi đồng bộ phòng, ảnh phục vụ ngay trên domain chat (/img/...). Phòng CRM ghi ảnh minh họa thì thẻ có nhãn "Ảnh minh họa". Ảnh chủ nhà nhập riêng (photos) vẫn được ưu tiên.
+
 ## 0.3.6
 Thông tin chuyến đi luôn giữ, thông tin liên hệ chỉ giữ khi khách muốn:
 - Ngày nhận, ngày trả, phòng, số khách khách đã nói được giữ cả khi dừng hay hủy luồng đặt; khách quay lại "đặt phòng đi" thì không hỏi lại.

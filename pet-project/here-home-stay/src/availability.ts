@@ -207,8 +207,11 @@ export function syncRoomsFromCrm(db: Db, crm: CrmEmbed): number {
       bed: field(c.bed, 60) ?? r.bed ?? '',
       unconfirmed: Array.isArray(c.unconfirmed) ? c.unconfirmed.map((x: unknown) => String(x).slice(0, 80)).filter(Boolean).slice(0, 20) : r.unconfirmed ?? [],
       agentNote: typeof c.agent_note === 'string' ? c.agent_note.slice(0, 400) : r.agentNote ?? '',
+      // ảnh: chỉ lấy tên file trong /img/ (CRM nhúng phục vụ ngay trên domain chat), bỏ phần domain PUBLIC_URL của CRM
+      crmPhoto: (typeof c.image_url === 'string' && c.image_url.match(/\/img\/[\w-]{1,80}\.(?:jpg|jpeg|png|webp|svg)$/)?.[0]) || r.crmPhoto,
+      photoIllustrative: !!c.image_note,
     };
-    const cur = { maxGuests: r.maxGuests, priceFromVnd: r.priceFromVnd, priceWeekendVnd: r.priceWeekendVnd ?? null, priceHolidayVnd: r.priceHolidayVnd ?? null, amenities: r.amenities, description: r.description, bathroom: r.bathroom ?? '', view: r.view ?? '', bed: r.bed ?? '', unconfirmed: r.unconfirmed ?? [], agentNote: r.agentNote ?? '' };
+    const cur = { maxGuests: r.maxGuests, priceFromVnd: r.priceFromVnd, priceWeekendVnd: r.priceWeekendVnd ?? null, priceHolidayVnd: r.priceHolidayVnd ?? null, amenities: r.amenities, description: r.description, bathroom: r.bathroom ?? '', view: r.view ?? '', bed: r.bed ?? '', unconfirmed: r.unconfirmed ?? [], agentNote: r.agentNote ?? '', crmPhoto: r.crmPhoto, photoIllustrative: !!r.photoIllustrative };
     if (JSON.stringify(next) !== JSON.stringify(cur)) { Object.assign(r, next); changed++; }
   }
   if (changed) saveHomestay(db, h);

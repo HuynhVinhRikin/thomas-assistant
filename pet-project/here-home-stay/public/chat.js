@@ -54,6 +54,7 @@
     list.appendChild(d); list.scrollTop = list.scrollHeight;
     return d;
   }
+  const monEl2 = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
   const vnd = (n) => n.toLocaleString('vi-VN') + 'đ';
   const pick = (t, re) => { const m = re.exec(t || ''); return m ? m[1] : null; };
   // Danh sách phòng kiểu Orchexa: "N sản phẩm", thẻ trượt ngang (mỗi phòng một thẻ), chấm báo vị trí, nút Xem chi tiết / Đặt ngay
@@ -65,7 +66,8 @@
     for (const it of c.items) {
       const d = document.createElement('div'); d.className = 'card';
       const img = document.createElement('div'); img.className = 'card-img';
-      if (it.photo && safeUrl(it.photo)) img.style.backgroundImage = 'url("' + encodeURI(it.photo) + '")';
+      const ph = it.photo && (safeUrl(it.photo) || (/^\/img\/[\w-]+\.(jpe?g|png|webp|svg)$/.test(it.photo) ? it.photo : null));
+      if (ph) { img.classList.add('has-photo'); img.style.backgroundImage = 'url("' + encodeURI(ph) + '")'; img.setAttribute('role', 'img'); img.setAttribute('aria-label', (it.illustrative ? 'Ảnh minh họa phòng ' : 'Ảnh phòng ') + it.name); if (it.illustrative) img.append(monEl2('em', 'Ảnh minh họa', 'card-badge')); }
       else { const m = document.createElement('div'); m.className = 'mono'; m.textContent = it.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(); const l = document.createElement('div'); l.className = 'mono-l'; l.textContent = it.name; img.append(m, l); }
       const h = document.createElement('div'); h.className = 'card-name'; h.textContent = it.name;
       const price = document.createElement('div'); price.className = 'card-price';
