@@ -1,5 +1,9 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.3
+- Câu đệm: AI trả lời quá N giây mà chưa có chữ nào thì khung chat hiện một câu chờ theo ý định của khách (tìm đơn: "Dạ em vẫn đang tìm đơn…"), chấm "đang trả lời" vẫn chạy bên dưới. Câu đệm không lưu vào lịch sử, mỗi lượt tối đa một lần. Thời gian chờ: `fillerAfterMs` trong payload `/api/chat` (0 = tắt; widget: `data-filler-after="3"` hoặc `chat.html?filler=3`) > cấu hình theo key ở Platform > mặc định 5 giây. Stream gửi sự kiện `{filler}`.
+- Gọi Platform bằng tên model theo domain `thomas-homestay` (biến THOMAS_MODEL, để trống thì gửi LLM_MODEL như cũ), cả lúc trả lời lẫn lúc phân loại ý định.
+
 ## 0.2.2
 - Gọi Platform `POST /v1/intent` cho mỗi tin của khách, chạy song song (INTENT_MODE=shadow, mặc định): không chờ, không đổi câu trả lời, chỉ ghi ý định vào tin trả lời. Platform lỗi hoặc chậm (trần 1,5 giây) thì bỏ qua. INTENT_MODE=off để tắt.
 - Admin > Hội thoại: mỗi câu trả lời hiện ý định Platform chấm; bảng "Ý định từ Platform so với bộ định tuyến" để thấy chỗ bộ định tuyến sót hoặc nhầm trước khi bật thật.

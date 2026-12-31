@@ -4,6 +4,9 @@
   const params = new URLSearchParams(location.search);
   const embed = params.has('embed');
   const preview = params.has('preview'); // xem trước trong admin: không lưu phiên
+  // Câu đệm: ?filler=3 (giây, 0 = tắt) hoặc data-filler-after trên widget.js. Không có thì để server quyết (Platform, mặc định 5 giây)
+  const fillerSec = params.has('filler') ? Number(params.get('filler')) : NaN;
+  const fillerAfterMs = Number.isFinite(fillerSec) && fillerSec >= 0 && fillerSec <= 30 ? Math.round(fillerSec * 1000) : null;
   if (embed) { document.body.classList.add('embed'); $('close').hidden = false; }
   $('close').onclick = () => parent.postMessage({ type: 'homestay-chat:close' }, '*');
 
@@ -116,7 +119,7 @@
   }
 
   // Gửi theo kiểu stream: chữ hiện dần khi AI đang viết. Trình duyệt/mạng không hỗ trợ thì tự quay về gửi thường.
-  async function chatStream(body, onDelta) {
+  async function chatStream(body, onDelta, onFiller) {
     const r = await fetch('/api/chat?stream=1', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'text/event-stream' }, body: JSON.stringify(body) });
     if (!/event-stream/.test(r.headers.get('content-type') || '') || !r.body) {
       const j = await r.json().catch(() => ({}));
@@ -136,7 +139,7 @@
         if (!line) continue;
         let j; try { j = JSON.parse(line.slice(5)); } catch { continue; }
         if (j.error) { const e = new Error(j.error.message || 'Lỗi'); e.code = j.error.code; throw e; }
-        if (j.done) final = j; else if (j.delta) onDelta(j.delta);
+        if (j.done) final = j; else if (j.delta) onDelta(j.delta); else if (j.filler && onFiller) onFiller(j.filler);
       }
     }
     if (!final) throw new Error('Kết nối bị ngắt giữa chừng');
@@ -148,13 +151,18 @@
     lastText = text;
     if (!isRetry) add(text, 'user');
     setBusy(true);
-    const typing = addTyping();
+    let typing = addTyping();
     let live = null, acc = '';
     try {
-      const r = await chatStream({ conversationId: convId, message: text }, (d) => {
+      const body = { conversationId: convId, message: text };
+      if (fillerAfterMs != null) body.fillerAfterMs = fillerAfterMs;
+      const r = await chatStream(body, (d) => {
         acc += d;
         if (!live) { typing.remove(); live = add('', 'bot'); }
         live.textContent = acc; list.scrollTop = list.scrollHeight;
+      }, (f) => { // câu đệm: hiện như một tin của bot, chấm "đang trả lời" chạy tiếp ở dưới
+        if (live) return;
+        typing.remove(); add(f, 'bot filler'); typing = addTyping();
       });
       convId = r.conversationId; if (!preview) localStorage.setItem(KEY, convId);
       typing.remove();

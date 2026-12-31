@@ -19,6 +19,7 @@ import { activeModel, setActiveModel, ensureActive } from './lib/model.js';
 import * as kb from './lib/knowledge.js';
 import * as intent from './lib/intent.js';
 import { presetList } from './lib/intent-presets.js';
+import { resolveDomain, domainList, DomainError } from './lib/domains.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 
@@ -88,6 +89,9 @@ async function chatCompletions(req, res) {
 
 async function completeChat(req, res, k, t0, mk) {
   const body = await readJson(req);
+  let dom;
+  try { dom = resolveDomain(body.model); } catch (e) { if (e instanceof DomainError) { mk({ stage: 'error', ms: Date.now() - t0, status: 404 }); return err(res, 404, e.code, e.message, CORS); } throw e; }
+  if (dom) { const m0 = mk; mk = (extra) => m0({ domain: dom.id, ...extra }); }
   const md = resolveMode(body, new URL(req.url, 'http://x').searchParams, body.messages);
   body.messages = md.messages;
   const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024), think: md.think };
@@ -96,7 +100,7 @@ async function completeChat(req, res, k, t0, mk) {
   const bk = (stage) => (stage === 'llm' || stage === 'coalesce' ? llm.backend() : undefined); // chỉ ghi vào monitor, không lộ cho khách
   const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
   const created = Math.floor(Date.now() / 1000);
-  const model = activeModel();
+  const model = dom ? dom.id : activeModel(); // gọi theo domain thì trả lại đúng tên domain, không lộ model nền
   const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 
   if (body.stream) {
@@ -168,7 +172,11 @@ async function intentApi(req, res, pathname) {
   if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
   try {
     if (pathname === '/v1/intent' && req.method === 'POST') {
-      const out = await intent.classify(k, await readJson(req));
+      const body = await readJson(req);
+      const dom = resolveDomain(body?.model);
+      // Gọi theo domain mà key chưa có bộ ý định: tự gắn bộ mẫu của domain, bên khách không phải cài gì
+      if (dom && !intent.getSet(k.id)) await intent.applyPreset(k.id, dom.preset);
+      const out = await intent.classify(k, body);
       metrics.record({ keyId: k.id, keyName: k.name, stage: 'intent', ms: Date.now() - t0, tokens: 0 });
       return json(res, 200, out, CORS);
     }
@@ -178,7 +186,7 @@ async function intentApi(req, res, pathname) {
     }
     if (pathname === '/v1/intent/set' && req.method === 'PUT') return json(res, 200, await intent.putSet(k.id, await readJson(req, 256 * 1024)), CORS);
   } catch (e) {
-    if (!(e instanceof intent.IntentError) && !(e instanceof kb.KbError)) throw e;
+    if (!(e instanceof intent.IntentError) && !(e instanceof kb.KbError) && !(e instanceof DomainError)) throw e;
     metrics.record({ keyId: k.id, keyName: k.name, stage: 'error', ms: Date.now() - t0, status: e.status });
     return err(res, e.status, e.code, e.message, CORS);
   }
@@ -192,7 +200,7 @@ async function admin(req, res, pathname) {
   if (pathname === '/api/admin/status' && m === 'GET') {
     return json(res, 200, {
       version: VERSION, model: activeModel(), defaultModel: config.model, ...(await ollama.modelInfo()), pull: ollama.pull,
-      backend: llm.backend(), anthropic: llm.anthropicInfo(),
+      backend: llm.backend(), anthropic: llm.anthropicInfo(), domains: domainList(),
       queue: ollama.queueStats(), cache: pipeline.cacheSize(), stats: pipeline.stats,
     });
   }
@@ -343,7 +351,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/health') { const ready = llm.backend() === 'anthropic' ? llm.anthropicInfo().ready : (await ollama.modelInfo()).installed; return json(res, 200, { ok: true, version: VERSION, model: activeModel(), ready }, CORS); }
     if (pathname === '/v1/models' && req.method === 'GET') {
       if (!isAdmin(req) && !keys.verifyKey(bearer(req))) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ', CORS);
-      return json(res, 200, { object: 'list', data: [{ id: activeModel(), object: 'model', owned_by: 'thomas' }] }, CORS);
+      return json(res, 200, { object: 'list', data: [...domainList().map((d) => ({ id: d.id, object: 'model', owned_by: 'thomas', label: d.label, description: d.description })), { id: activeModel(), object: 'model', owned_by: 'thomas' }] }, CORS);
     }
     if (pathname === '/v1/chat/completions' && req.method === 'POST') return await chatCompletions(req, res);
     if (pathname.startsWith('/v1/knowledge/')) return await knowledge(req, res, pathname);

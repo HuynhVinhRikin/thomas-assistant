@@ -61,3 +61,20 @@ test('INTR-05 Platform sập: chat vẫn trả lời bình thường, cột ý �
   const row = ctx.db.prepare("SELECT intent FROM messages WHERE conversation_id = ? AND role = 'assistant'").get(r.conversationId) as { intent: string | null };
   assert.equal(row.intent, null);
 });
+
+test('INTR-06 gọi Platform bằng tên model theo domain thomas-homestay (cả trả lời lẫn phân loại ý định), đọc câu đệm', async () => {
+  const { loadConfig } = await import('../src/config.js');
+  const { createLlmClient } = await import('../src/llm.js');
+  const cfg = loadConfig(live);
+  assert.equal(cfg.thomasModel, 'thomas-homestay');
+  const { f, seen } = platform(() => new Response(JSON.stringify({ intent: 'tra_don', score: 0.9, level: 'high', filler: 'Dạ em đang tìm đơn ạ.', filler_after_ms: 3000 })));
+  const it = await classifyRemote(cfg, 'xem lại đơn', f);
+  assert.equal(seen[0].body.model, 'thomas-homestay');
+  assert.equal(it?.filler, 'Dạ em đang tìm đơn ạ.'); assert.equal(it?.fillerAfterMs, 3000);
+  let sent: any;
+  const g = (async (_u: any, init: any) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] })); }) as typeof fetch;
+  await createLlmClient(cfg, g)!.generate('sys', [{ role: 'user', content: 'hi' }]);
+  assert.equal(sent.model, 'thomas-homestay');
+  await createLlmClient(loadConfig({ ...live, THOMAS_MODEL: '' }), g)!.generate('sys', [{ role: 'user', content: 'hi' }]);
+  assert.equal(sent.model, 'm', 'THOMAS_MODEL rỗng thì gửi LLM_MODEL như cũ');
+});

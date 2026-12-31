@@ -448,7 +448,15 @@ export function quickRepliesFor(d: Draft): string[] {
   return ['Hủy đặt phòng'];
 }
 
-export interface ChatInput { conversationId?: string | null; message: string }
+export interface ChatInput { conversationId?: string | null; message: string; /** Khách tự chọn thời gian chờ trước câu đệm (ms, 0 = tắt). Không gửi thì lấy theo Platform, rồi mặc định 5 giây. */ fillerAfterMs?: number | null }
+
+export const FILLER_DEFAULT_MS = 5000;
+export const FILLER_DEFAULT_TEXT = 'Dạ anh/chị đợi em một chút nhé, em đang xem ạ.';
+/** Thời gian chờ câu đệm: payload của khách > cấu hình theo key ở Platform > 5 giây. */
+export function fillerDelay(input: ChatInput, intent: { fillerAfterMs?: number | null } | null): number {
+  const v = input.fillerAfterMs ?? intent?.fillerAfterMs ?? FILLER_DEFAULT_MS;
+  return Math.max(0, Math.min(30_000, Number(v) || 0));
+}
 
 // Cache câu trả lời của AI: cùng câu hỏi + cùng ngữ cảnh đưa cho model (dữ liệu homestay, kịch bản, ngày) + chưa có lịch sử thì trả lại ngay.
 // Khóa gồm cả system prompt nên sửa dữ liệu/kịch bản ở admin là tự hết hiệu lực.
@@ -459,7 +467,7 @@ const cacheGetA = (db: object, k: string) => { const c = cacheOf(db), e = c.get(
 const cacheSetA = (db: object, k: string, text: string) => { const c = cacheOf(db); c.set(k, { text, exp: Date.now() + ANSWER_TTL_MS }); if (c.size > ANSWER_MAX) c.delete(c.keys().next().value!); };
 export const clearAnswerCache = (db: object) => cacheOf(db).clear();
 
-export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chunk: string) => void): Promise<ChatResult> {
+export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chunk: string) => void, onFiller?: (text: string) => void): Promise<ChatResult> {
   const { cfg, db, clock } = ctx;
   const message = (input.message ?? '').toString().trim();
   if (!message) throw new HttpError(400, 'empty_message', 'Tin nhắn trống');
@@ -493,6 +501,18 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   const T = async <X>(k: string, fn: () => Promise<X>): Promise<X> => { const a = Date.now(); try { return await fn(); } finally { tm[k] = (tm[k] ?? 0) + (Date.now() - a); } };
   // Ý định từ Platform, chạy song song: không chờ, không đổi câu trả lời; có kết quả thì ghi vào tin trả lời để so với bộ định tuyến
   const intentP = classifyRemote(cfg, message, ctx.fetchImpl ?? fetch);
+  // Câu đệm: trả lời lâu quá N giây mà chưa có chữ nào thì gửi một câu chờ theo ý định (không hứa hẹn gì, không lưu vào lịch sử)
+  let emitted = false, finished = false, fillerTimer: ReturnType<typeof setTimeout> | undefined;
+  const userDelta = onDelta;
+  if (onDelta) onDelta = (c: string) => { if (c) emitted = true; userDelta!(c); };
+  if (onFiller && input.fillerAfterMs !== 0) {
+    void intentP.then((it) => {
+      const delay = fillerDelay(input, it);
+      if (finished || delay <= 0) return;
+      fillerTimer = setTimeout(() => { if (!finished && !emitted) onFiller((it && it.level !== 'low' && it.filler) || FILLER_DEFAULT_TEXT); }, Math.max(0, delay - (Date.now() - t0)));
+      fillerTimer.unref?.();
+    });
+  }
   const scripts = getScripts(db);
   let cards: RoomCards | undefined;
   let source = 'llm'; // tầng đã trả lời câu này
@@ -772,6 +792,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     .run(state, JSON.stringify(draft), lastBooking, ts2, convId);
   if (humanRequested) db.prepare('UPDATE conversations SET human_requested_at = ? WHERE id = ?').run(ts2, convId);
 
+  finished = true; clearTimeout(fillerTimer);
   return {
     conversationId: convId, reply, state, bookingRequestId, quickReplies: quickRepliesFor(draft),
     handoff: handoff && (handoffObj.phone || handoffObj.zaloUrl) ? handoffObj : null,

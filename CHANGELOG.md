@@ -1,5 +1,10 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.4.0
+- Model theo domain: khách gọi API bằng tên model của ngành, đầu tiên là `thomas-homestay` (tư vấn và đặt phòng homestay). Tên này gói sẵn bộ ý định, câu đệm, và về sau là tiền xử lý trước khi vào LLM; model nền vẫn chọn ở /platform. `/v1/models` liệt kê các domain; `/v1/chat/completions` trả lại đúng tên domain (không lộ model nền); tên `thomas-...` không có thì báo 404 `model_not_found`. Thêm ngành mới ở `lib/domains.js`.
+- `/v1/intent` gửi `model: "thomas-homestay"` mà key chưa có bộ ý định thì Platform tự gắn bộ mẫu homestay: bên khách không phải cài gì.
+- Câu đệm: mỗi ý định có một câu chờ (chỉ nói đang xử lý, không hứa hẹn), cộng câu mặc định và thời gian chờ theo key (1–30 giây, để trống là bên gọi tự quyết, mặc định 5 giây). `/v1/intent` trả `filler` và `filler_after_ms`. Chỉnh ở /platform → tab "Ý định".
+
 ## 1.3.0
 - Phân loại ý định theo API key: `POST /v1/intent {text}` trả ý định, điểm, mức high (làm luôn) / mid (nên hỏi lại khách) / low (không khớp) và 3 ý gần nhất. Platform giữ bộ câu mẫu, ngưỡng, vector câu mẫu và log của từng key; bên gọi chỉ gửi câu khách.
 - `GET/PUT /v1/intent/set`: khách tự xem, cập nhật bộ ý định bằng key của mình (lưu là vector hóa câu mẫu ngay).

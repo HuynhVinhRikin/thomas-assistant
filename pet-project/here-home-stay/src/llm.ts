@@ -133,7 +133,7 @@ async function readStream(body: ReadableStream<Uint8Array>, onDelta: OnDelta): P
 export function describeLlm(cfg: Config) {
   if (cfg.llmMode !== 'live') return { mode: 'mock' };
   return {
-    mode: 'live', provider: cfg.llmProvider, model: cfg.llmModel,
+    mode: 'live', provider: cfg.llmProvider, model: cfg.llmProvider === 'openai' && cfg.llmBaseUrl && cfg.thomasModel ? cfg.thomasModel : cfg.llmModel,
     fallback: cfg.llmFallbackModel ? `${cfg.llmFallbackProvider}:${cfg.llmFallbackModel}` : null,
   };
 }
@@ -144,7 +144,9 @@ export function describeLlm(cfg: Config) {
  */
 export function createLlmClient(cfg: Config, fetchImpl: typeof fetch = fetch, breaker = new CircuitBreaker(), getTuning: () => Tuning | null = () => null): LlmClient | null {
   if (cfg.llmMode !== 'live') return null;
-  const targets: Target[] = [{ provider: cfg.llmProvider, model: cfg.llmModel, apiKey: cfg.llmApiKey, baseUrl: cfg.llmBaseUrl }];
+  // Gọi qua Thomas Platform (có LLM_BASE_URL) thì gửi tên model theo domain; Platform tự chọn model nền
+  const primaryModel = cfg.llmProvider === 'openai' && cfg.llmBaseUrl && cfg.thomasModel ? cfg.thomasModel : cfg.llmModel;
+  const targets: Target[] = [{ provider: cfg.llmProvider, model: primaryModel, apiKey: cfg.llmApiKey, baseUrl: cfg.llmBaseUrl }];
   if (cfg.llmFallbackModel) {
     targets.push({ provider: cfg.llmFallbackProvider, model: cfg.llmFallbackModel, apiKey: cfg.llmFallbackApiKey, baseUrl: cfg.llmFallbackBaseUrl });
   }

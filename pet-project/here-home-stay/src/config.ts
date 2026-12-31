@@ -36,6 +36,8 @@ export interface Config {
   sheetSyncSeconds: number;
   /** Phân loại ý định qua Platform: shadow = chỉ ghi log để so với bộ định tuyến, off = tắt */
   intentMode: 'shadow' | 'off';
+  /** Tên model theo domain khi gọi Thomas Platform (LLM_BASE_URL). Gói sẵn bộ ý định + câu đệm homestay. Để trống thì gửi LLM_MODEL như cũ. */
+  thomasModel: string;
 }
 
 const num = (v: string | undefined, d: number) => {
@@ -86,6 +88,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     googleServiceAccountJson: env.GOOGLE_SERVICE_ACCOUNT_JSON || '',
     sheetSyncSeconds: num(env.SHEET_SYNC_SECONDS, 60),
     intentMode: (env.INTENT_MODE || 'shadow').toLowerCase() === 'off' ? 'off' : 'shadow',
+    thomasModel: (env.THOMAS_MODEL ?? 'thomas-homestay').trim(),
   };
   if (cfg.llmMode === 'live') {
     const missing = [!cfg.llmProvider && 'LLM_PROVIDER', !cfg.llmModel && 'LLM_MODEL', !cfg.llmApiKey && 'LLM_API_KEY'].filter(Boolean);

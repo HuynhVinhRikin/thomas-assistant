@@ -65,7 +65,7 @@
   }
 
   const api = {
-    open() { dismissTeaser(true); if (!loaded) { frame.src = origin + '/chat.html?embed=1'; loaded = true; } frame.classList.add('open'); btn.style.display = 'none'; },
+    open() { dismissTeaser(true); if (!loaded) { frame.src = origin + '/chat.html?embed=1' + (/^\d+(\.\d+)?$/.test(s.dataset.fillerAfter || '') ? '&filler=' + s.dataset.fillerAfter : ''); loaded = true; } frame.classList.add('open'); btn.style.display = 'none'; },
     close() { frame.classList.remove('open'); btn.style.display = ''; },
     toggle() { frame.classList.contains('open') ? api.close() : api.open(); },
   };

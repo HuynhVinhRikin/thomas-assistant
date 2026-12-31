@@ -121,3 +121,29 @@ test('INT-06 vector câu mẫu tính một lần lúc lưu, mỗi lần chấm c
   assert.doesNotMatch(JSON.stringify((await call('GET', '/v1/intent/set', { key })).json), /qwen|embedding/i, 'API không lộ tên model');
   assert.ok(disk.length > 0);
 });
+
+test('INT-07 câu đệm: theo ý định, mặc định khi không chắc, thời gian chờ theo key', async () => {
+  const key = await newKey('cau-dem');
+  const set = { ...SET, fillerAfterMs: 3000, defaultFiller: 'Dạ đợi em chút ạ.', intents: SET.intents.map((i) => (i.id === 'tra_don' ? { ...i, filler: 'Dạ em đang tìm đơn ạ.' } : i)) };
+  assert.equal((await call('PUT', '/v1/intent/set', { key, body: set })).status, 200);
+  const a = (await call('POST', '/v1/intent', { key, body: { text: 'xem lại đơn đặt phòng của mình' } })).json;
+  assert.equal(a.filler, 'Dạ em đang tìm đơn ạ.'); assert.equal(a.filler_after_ms, 3000);
+  const b = (await call('POST', '/v1/intent', { key, body: { text: 'thời tiết sao mai trời mưa không' } })).json;
+  assert.equal(b.level, 'low'); assert.equal(b.filler, 'Dạ đợi em chút ạ.');
+  assert.equal((await call('PUT', '/v1/intent/set', { key, body: { ...set, fillerAfterMs: 200 } })).json.error.code, 'invalid_filler_delay');
+});
+
+test('INT-08 model theo domain: thomas-homestay có trong /v1/models, tự gắn bộ ý định, tên lạ báo 404', async () => {
+  const key = await newKey('domain-here');
+  const models = (await call('GET', '/v1/models', { key })).json.data.map((m) => m.id);
+  assert.ok(models.includes('thomas-homestay'));
+  const no = await call('POST', '/v1/intent', { key, body: { text: 'mình muốn hủy phòng đã đặt' } });
+  assert.equal(no.status, 404, 'không gửi model thì như cũ: chưa có bộ ý định');
+  const r = await call('POST', '/v1/intent', { key, body: { text: 'mình muốn hủy phòng đã đặt', model: 'thomas-homestay' } });
+  assert.equal(r.status, 200); assert.equal(r.json.intent, 'huy_don'); assert.ok(r.json.filler);
+  assert.equal((await call('GET', '/v1/intent/set', { key })).json.preset, 'homestay');
+  const bad = await call('POST', '/v1/intent', { key, body: { text: 'hi', model: 'thomas-spa' } });
+  assert.equal(bad.status, 404); assert.equal(bad.json.error.code, 'model_not_found');
+  const c = await call('POST', '/v1/chat/completions', { key, body: { model: 'thomas-khong-co', messages: [{ role: 'user', content: 'hi' }] } });
+  assert.equal(c.status, 404); assert.equal(c.json.error.code, 'model_not_found');
+});

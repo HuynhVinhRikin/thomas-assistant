@@ -101,7 +101,7 @@ export function createApp(ctx: ChatCtx) {
   app.get('/api/public/config', wrap((_req, res) => res.json({ ...publicConfig(getHomestay(db)), mode: cfg.llmMode, legal: publicLegal(getBusiness(db)), privacy: { retentionDays: cfg.retentionDays, aiProvider: cfg.llmMode === 'live' ? cfg.llmProvider : null, crossBorder: cfg.llmMode === 'live' && !cfg.llmBaseUrl } })));
 
   app.post('/api/chat', wrap(async (req, res) => {
-    const body = z.object({ conversationId: z.string().max(100).nullish(), message: z.string() }).safeParse(req.body);
+    const body = z.object({ conversationId: z.string().max(100).nullish(), message: z.string(), fillerAfterMs: z.number().int().min(0).max(30_000).nullish() }).safeParse(req.body);
     if (!body.success) throw new HttpError(400, 'invalid_body', 'Dữ liệu không hợp lệ');
     // Stream: khách thấy chữ hiện dần. Các tầng code trả một lần; tầng AI phát từng đoạn rồi gửi kết quả cuối (có thể khác nếu bộ lọc chặn)
     if (req.query.stream === '1' || /text\/event-stream/.test(String(req.headers.accept ?? ''))) {
@@ -109,7 +109,8 @@ export function createApp(ctx: ChatCtx) {
       const send = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`);
       const start = () => { if (!started) { started = true; res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' }); res.flushHeaders?.(); } };
       try {
-        const r = await handleChat(ctx, body.data, (d) => { start(); send({ delta: d }); });
+        let over = false;
+        const r = await handleChat(ctx, body.data, (d) => { start(); send({ delta: d }); }, (t) => { if (!over) { start(); send({ filler: t }); } }).finally(() => { over = true; });
         start(); send({ done: true, ...r }); res.end();
       } catch (e) {
         if (!started) throw e; // chưa gửi gì: để bộ xử lý lỗi chung trả JSON như cũ
