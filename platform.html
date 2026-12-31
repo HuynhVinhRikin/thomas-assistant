@@ -68,6 +68,15 @@
         <span id="bOllama" class="badge">Ollama …</span> <span id="bModel" class="badge">Model …</span></div>
       <button class="btn primary" id="pullBtn">⬇ Tải model về server</button>
     </div>
+    <div class="row" style="margin-top:12px;gap:10px;align-items:center">
+      <label for="backendSel"><b>Model đang trả lời khách:</b></label>
+      <select id="backendSel" style="background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit">
+        <option value="ollama">Local (Ollama trên server)</option>
+        <option value="anthropic">Anthropic API</option>
+      </select>
+      <span id="bBackend" class="badge"></span>
+    </div>
+    <p class="muted" id="backendMsg">Khách vẫn gọi đúng API của platform, không biết bên dưới dùng model nào. Đổi có hiệu lực ngay và xoá cache.</p>
     <div class="bar" id="barWrap" hidden><i id="bar"></i></div>
     <p class="muted" id="pullMsg"></p>
   </section>
@@ -170,6 +179,8 @@ async function refresh() {
         $('mName').textContent = s.model;
     badge($('bOllama'), s.ollama ? 'Ollama: chạy' : 'Ollama: không kết nối', s.ollama ? 'ok' : 'bad');
     badge($('bModel'), s.installed ? `Model: đã cài (${mb(s.size)})` : 'Model: chưa cài', s.installed ? 'ok' : 'warn');
+    $('backendSel').value = s.backend;
+    badge($('bBackend'), s.backend === 'anthropic' ? (s.anthropic.ready ? `Anthropic: ${s.anthropic.model}` : 'Anthropic: thiếu API key') : `Local: ${s.model}`, s.backend === 'anthropic' && !s.anthropic.ready ? 'bad' : 'ok');
     const p = s.pull, running = p.state === 'running';
     $('pullBtn').disabled = running || !s.ollama;
     $('pullBtn').textContent = running ? 'Đang tải…' : s.installed ? '⟳ Tải lại / cập nhật' : '⬇ Tải model về server';
@@ -250,6 +261,7 @@ async function loadDumps() {
   } catch {}
 }
 $('logout').onclick = async (e) => { e.preventDefault(); await fetch('/api/logout', { method: 'POST' }); location.reload(); };
+$('backendSel').onchange = async () => { try { await api('/api/admin/backend', 'PUT', { backend: $('backendSel').value }); $('backendMsg').textContent = '✓ Đã chuyển model.'; } catch (e) { $('backendMsg').textContent = '✗ ' + e.message; } refresh(); };
 $('pullBtn').onclick = async () => { $('pullBtn').disabled = true; try { await api('/api/admin/model/pull', 'POST'); } catch (e) { $('pullMsg').textContent = '✗ ' + e.message; } refresh(); };
 $('clearCache').onclick = async () => { await api('/api/admin/cache/clear', 'POST'); refresh(); };
 $('newKey').onclick = async () => {

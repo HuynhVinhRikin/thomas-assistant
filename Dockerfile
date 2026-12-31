@@ -1,7 +1,9 @@
-# Thomas Platform (landing cá nhân + API + trang /platform). Không có dependency npm nên không cần npm install.
+# Thomas Platform (landing cá nhân + API + trang /platform). Dependency duy nhất: @anthropic-ai/sdk (cho backend Anthropic).
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json server.js cli.js index.html login.html platform.html ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY server.js cli.js index.html login.html platform.html ./
 COPY lib ./lib
 COPY assets ./assets
 COPY img ./img

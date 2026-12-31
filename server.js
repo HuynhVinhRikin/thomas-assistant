@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { config, ROOT } from './lib/config.js';
 import * as keys from './lib/keys.js';
 import * as ollama from './lib/ollama.js';
+import * as llm from './lib/llm.js';
 import * as pipeline from './lib/pipeline.js';
 import * as auth from './lib/auth.js';
 import * as usage from './lib/usage.js';
@@ -156,6 +157,7 @@ async function admin(req, res, pathname) {
   if (pathname === '/api/admin/status' && m === 'GET') {
     return json(res, 200, {
       model: config.model, ...(await ollama.modelInfo()), pull: ollama.pull,
+      backend: llm.backend(), anthropic: llm.anthropicInfo(),
       queue: ollama.queueStats(), cache: pipeline.cacheSize(), stats: pipeline.stats,
     });
   }
@@ -165,6 +167,12 @@ async function admin(req, res, pathname) {
     return json(res, 200, metrics.snapshot(R[q.get('range')] || R['1h'], q.get('key') || undefined));
   }
   if (pathname === '/api/admin/monitor/reset' && m === 'POST') { metrics.reset(); return json(res, 200, { ok: true }); }
+  if (pathname === '/api/admin/backend' && m === 'PUT') {
+    const b = await readJson(req);
+    if (b.backend === 'anthropic' && !config.anthropicApiKey) return err(res, 400, 'anthropic_no_key', 'Chưa cài ANTHROPIC_API_KEY trong file .env nên chưa chuyển được.');
+    llm.setBackend(b.backend); pipeline.clearCache();
+    return json(res, 200, { backend: llm.backend() });
+  }
   if (pathname === '/api/admin/model/pull' && m === 'POST') return json(res, 202, await ollama.startPull());
   if (pathname === '/api/admin/cache/clear' && m === 'POST') { pipeline.clearCache(); return json(res, 200, { ok: true }); }
   if (pathname === '/api/admin/keys' && m === 'GET') return json(res, 200, { month: usage.month(), keys: keys.listKeys().map((k) => ({ ...k, usage: usage.get(k.id) })) });
@@ -211,7 +219,7 @@ const server = http.createServer(async (req, res) => {
       auth.logout(auth.sessionId(req));
       return json(res, 200, { ok: true }, { 'set-cookie': auth.cookie('', secure(req)) });
     }
-    if (pathname === '/api/health') { const i = await ollama.modelInfo(); return json(res, 200, { ok: true, model: config.model, ready: i.installed }, CORS); }
+    if (pathname === '/api/health') { const ready = llm.backend() === 'anthropic' ? llm.anthropicInfo().ready : (await ollama.modelInfo()).installed; return json(res, 200, { ok: true, model: config.model, ready }, CORS); }
     if (pathname === '/v1/models' && req.method === 'GET') {
       if (!isAdmin(req) && !keys.verifyKey(bearer(req))) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ', CORS);
       return json(res, 200, { object: 'list', data: [{ id: config.model, object: 'model', owned_by: 'thomas' }] }, CORS);
@@ -230,6 +238,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(config.port, process.env.HOST || '0.0.0.0', () => {
   console.log(`Thomas platform  → http://localhost:${config.port}/platform`);
-  console.log(`Model: ${config.model}  |  Ollama: ${config.ollamaUrl}`);
+  console.log(llm.backend() === "anthropic" ? `Model: Anthropic ${config.anthropicModel}` : `Model: ${config.model}  |  Ollama: ${config.ollamaUrl}`);
   console.log(auth.isConfigured() ? 'Đăng nhập /platform: đã cấu hình tài khoản.' : '⚠ Chưa có tài khoản — chạy: npm run admin:set (trang /platform sẽ không đăng nhập được)');
 });

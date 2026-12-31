@@ -28,6 +28,9 @@ services:
       ollama: { condition: service_healthy }
     environment:
       OLLAMA_URL: http://ollama:11434
+      LLM_BACKEND: ${LLM_BACKEND:-ollama}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
       EMBED_MODEL: ${EMBED_MODEL:-qwen3-embedding:0.6b}
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-thomas-demo-123}
