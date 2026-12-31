@@ -18,7 +18,7 @@ services:
       ollama: { condition: service_healthy }
     environment:
       OLLAMA_HOST: http://ollama:11434
-    entrypoint: ["ollama", "pull", "qwen3:0.6b"]
+    entrypoint: ["sh", "-c", "ollama pull qwen3:0.6b && ollama pull ${EMBED_MODEL:-qwen3-embedding:0.6b}"]
     restart: "no"
 
   platform:
@@ -28,6 +28,7 @@ services:
       ollama: { condition: service_healthy }
     environment:
       OLLAMA_URL: http://ollama:11434
+      EMBED_MODEL: ${EMBED_MODEL:-qwen3-embedding:0.6b}
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-thomas-demo-123}
     ports: ["3000:3000"]

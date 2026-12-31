@@ -8,6 +8,7 @@ export const ScriptsSchema = z.object({
     thanks: z.string().max(400).default('Dạ không có gì ạ! Anh/chị cần em hỗ trợ thêm gì cứ nhắn em nhé.'),
     bye: z.string().max(400).default('Dạ em chào anh/chị, hẹn gặp lại ạ!'),
     ack: z.string().max(400).default('Dạ vâng ạ. Anh/chị cần em hỗ trợ thêm gì không ạ?'),
+    offtopic: z.string().max(400).default('Dạ em chỉ hỗ trợ các câu hỏi về homestay như phòng, giá, đặt phòng, chính sách ạ. Anh/chị cần em giúp gì về homestay không ạ?'),
     spam: z.string().max(400).default('Dạ em chưa hiểu ý anh/chị ạ. Anh/chị nhắn rõ hơn giúp em, hoặc chọn một gợi ý bên dưới nhé.'),
     unknown: z.string().max(600).default(''), // trống = câu mặc định "chưa có thông tin xác nhận" kèm liên hệ
   }).prefault({}),

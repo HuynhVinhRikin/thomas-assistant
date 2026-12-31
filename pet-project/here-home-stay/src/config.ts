@@ -8,6 +8,7 @@ export interface Config {
   llmApiKey: string;
   llmBaseUrl: string;
   llmTimeoutMs: number;
+  llmTemperature: number;
   llmTurnDeadlineMs: number;
   llmFallbackProvider: string;
   llmFallbackModel: string;
@@ -53,6 +54,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     llmApiKey: env.LLM_API_KEY || '',
     llmBaseUrl: (env.LLM_BASE_URL || '').replace(/\/+$/, ''),
     llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 20000),
+    llmTemperature: env.LLM_TEMPERATURE !== undefined && env.LLM_TEMPERATURE !== '' && Number.isFinite(Number(env.LLM_TEMPERATURE)) ? Math.min(Math.max(Number(env.LLM_TEMPERATURE), 0), 1) : 0.2,
     llmTurnDeadlineMs: num(env.LLM_TURN_DEADLINE_MS, 30000),
     llmFallbackProvider: (env.LLM_FALLBACK_PROVIDER || '').toLowerCase(),
     llmFallbackModel: env.LLM_FALLBACK_MODEL || '',

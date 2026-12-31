@@ -43,6 +43,7 @@
     ['chats', 'Hội thoại', 'Khách hỏi gì, tầng nào trả lời (code hay AI) và mất bao lâu. Dùng để sửa kịch bản.'],
     ['scripts', 'Kịch bản', 'Câu trả lời có sẵn cho chào hỏi/cảm ơn/spam, dặn thêm cho AI, và bật tắt việc bỏ qua AI.'],
     ['crm', 'Kết nối CRM', 'Nối CRM của homestay để chat và admin xem phòng trống theo lịch thật.'],
+    ['kb', 'Knowledge base', 'Cập nhật tri thức cho trợ lý: mỗi lần cập nhật tốn 1 trong số lượt của năm.'],
     ['widget', 'Giao diện chat', 'Màu sắc, vị trí và lời chào của khung chat trên website.'],
     ['info', 'Thông tin', 'Thông tin cơ bản mà trợ lý dùng để trả lời khách.'],
     ['rooms', 'Phòng', 'Tối đa 4 phòng. Thiếu thông tin nào, trợ lý sẽ nói "chưa có thông tin xác nhận" thay vì đoán.'],
@@ -128,7 +129,7 @@
     async chats() {
       const st = await api('/admin/chat-stats?days=7');
       let list = await api('/admin/conversations?limit=200');
-      const SRC = { smalltalk: 'Chào hỏi (code)', spam: 'Spam (code)', label: 'Nút gợi ý (dữ liệu)', data: 'Câu ngắn (dữ liệu)', booking: 'Luồng đặt phòng (code)', handoff: 'Chuyển chủ nhà (code)', status: 'Hỏi tình trạng (code)', secret: 'Chặn hỏi bí mật (code)', mock: 'Demo (dữ liệu)', llm: 'AI', llm_error: 'AI bị lỗi', llm_guard: 'AI bị chặn', 'cũ': 'Tin cũ (chưa ghi tầng)' };
+      const SRC = { smalltalk: 'Chào hỏi (code)', spam: 'Spam (code)', offtopic: 'Ngoài phạm vi (code)', cancel: 'Hủy đơn (code)', lookup: 'Tra đơn (code)', lookup_crm: 'Tra đơn từ CRM', lookup_local: 'Tra đơn (dữ liệu chat)', crm: 'Phòng trống từ CRM', avail_local: 'Phòng trống (dữ liệu chat)', label: 'Nút gợi ý (dữ liệu)', data: 'Câu ngắn (dữ liệu)', booking: 'Luồng đặt phòng (code)', handoff: 'Chuyển chủ nhà (code)', status: 'Hỏi tình trạng (code)', secret: 'Chặn hỏi bí mật (code)', mock: 'Demo (dữ liệu)', llm: 'AI', llm_error: 'AI bị lỗi', llm_guard: 'AI bị chặn', 'cũ': 'Tin cũ (chưa ghi tầng)' };
       const isLlm = (k) => k === 'llm' || k === 'llm_error' || k === 'llm_guard';
       const kp = el('div', { class: 'kpis' }, ...[['Câu trả lời 7 ngày', st.total], ['Phải gọi AI', st.llm], ['Tiết kiệm được', st.savedPercent == null ? '—' : st.savedPercent + '%']].map(([l, v]) => el('div', { class: 'kpi' }, el('span', {}, l), el('b', {}, String(v)))));
       const byTbl = el('table', {}, el('tr', {}, ...['Tầng trả lời', 'Số câu', 'TB', 'Chậm nhất'].map((h) => el('th', {}, h))),
@@ -162,7 +163,7 @@
         tableHolder.replaceChildren(rows.length ? el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...['Cập nhật', 'Câu đầu tiên', 'Lượt', 'Qua AI', 'Kết cục cuối', 'Lỗi'].map((h) => el('th', {}, h))),
           ...rows.map((c) => el('tr', { class: 'click', onclick: () => openConv(c.id) },
             el('td', {}, new Date(c.updatedAt).toLocaleString('vi-VN')), el('td', {}, (c.firstUser || '').slice(0, 60)), el('td', {}, String(Math.floor(c.msgCount / 2))), el('td', {}, String(c.llmCount)),
-            el('td', {}, pillOf(c.outcome, L)), el('td', {}, c.issues.length ? String(c.issues.length) : '')))))) : el('p', { class: 'muted' }, 'Không có cuộc chat nào ở mục này.'));
+            el('td', {}, pillOf(c.outcome, L)), el('td', {}, c.issues.length ? String(c.issues.length) : ''))))) : el('p', { class: 'muted' }, 'Không có cuộc chat nào ở mục này.'));
       };
       drawList();
       const reBtn = el('button', { class: 'btn main', onclick: async () => {
@@ -222,6 +223,39 @@
           c.apiKeySet ? el('div', {}, clr) : '', el('div', {}, el('button', { class: 'btn', onclick: test }, 'Chỉ kiểm tra kết nối'))),
         card('Kết quả kiểm tra', null, out));
       if (c.url) test();
+    },
+
+    async kb() {
+      const k = await api('/admin/kb');
+      const when = (iso) => (iso ? new Date(iso).toLocaleString('vi-VN') : '');
+      const out = el('div', {});
+      const q = k.quota;
+      const quotaLine = !k.platform ? 'Chưa cấu hình kết nối tới platform (LLM_BASE_URL và LLM_API_KEY) nên chưa cập nhật được.'
+        : !q ? 'Không đọc được số lượt còn lại từ platform.'
+        : q.remaining > 0 ? `Còn ${q.remaining}/${q.limit} lượt cập nhật trong 12 tháng gần nhất.`
+        : `Đã dùng hết ${q.used}/${q.limit} lượt${q.nextFreeAt ? ` (có lượt mới từ ${when(q.nextFreeAt)})` : ''}. Liên hệ admin platform để tăng hạn mức.`;
+      const btn = el('button', { class: 'btn main', onclick: async () => {
+        if (!confirm(`Cập nhật knowledge base từ thông tin, phòng, chính sách và câu hỏi thường gặp hiện tại?\n\nViệc này tốn 1 lượt trong số lượt của năm${q ? ` (còn ${q.remaining}/${q.limit})` : ''}. Hãy lưu hết các thay đổi trước khi cập nhật.`)) return;
+        btn.disabled = true; out.replaceChildren(el('div', { class: 'muted' }, 'Đang gửi lên platform để xử lý, có thể mất vài chục giây...'));
+        try {
+          const r = await api('/admin/kb/dump', 'POST');
+          flash('Đã cập nhật knowledge base.');
+          out.replaceChildren(el('div', { class: 'okbox' }, `Xong: ${r.chunks} đoạn. ` + (r.quota ? `Còn ${r.quota.remaining}/${r.quota.limit} lượt.` : '')));
+          pages.kb();
+        } catch (e) { btn.disabled = false; out.replaceChildren(el('div', { class: 'warnbox' }, e.message)); }
+      } }, 'Cập nhật knowledge base');
+      if (!k.platform || (q && q.remaining <= 0)) btn.disabled = true;
+      setActs(btn);
+      tab.replaceChildren(
+        card('Trạng thái', k.ready ? 'Đã có' : 'Chưa có',
+          el('p', { class: 'hint' }, k.ready ? `Cập nhật lúc ${when(k.createdAt)} · ${k.chunks} đoạn.` : 'Chưa cập nhật lần nào, trợ lý đang dùng toàn bộ thông tin mỗi lần trả lời (chậm hơn và dễ nhầm hơn).'),
+          el('p', { class: 'hint' }, quotaLine),
+          el('p', { class: 'hint' }, 'Khi đã có knowledge base, mỗi câu hỏi chỉ đưa cho AI vài đoạn liên quan nhất. Nếu platform bận hoặc lỗi, trợ lý tự quay về dùng toàn bộ thông tin như trước.')),
+        card('Sẽ được gửi đi khi cập nhật', null,
+          el('p', { class: 'hint' }, 'Lấy từ các tab Thông tin, Phòng, Chính sách và Câu hỏi thường gặp (bản đã lưu). Platform xử lý rồi trả về, không giữ lại nội dung.'),
+          el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...['Mục', 'Độ dài'].map((h) => el('th', {}, h))),
+            ...k.docs.map((d) => el('tr', {}, el('td', {}, d.title || d.id), el('td', {}, d.chars + ' ký tự')))))),
+        card('Kết quả', null, out));
     },
 
     widget() {

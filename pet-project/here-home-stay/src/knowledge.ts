@@ -86,7 +86,7 @@ export const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ';
 
 /** Ngữ cảnh đưa cho LLM. Giá trị thiếu ghi rõ "chưa có thông tin" để model không bịa. */
 export function buildContext(h: Homestay): string {
-  const v = (x: string | null | undefined) => (x && x.trim() ? x : 'chưa có thông tin xác nhận');
+  const v = (x: string | null | undefined) => (x && x.trim() ? x : '(trống)');
   const lines = [
     `Tên: ${h.name}`,
     `Địa chỉ: ${v(h.address)}`,
@@ -95,7 +95,7 @@ export function buildContext(h: Homestay): string {
     `Hotline: ${v(h.contact.phone)}; Zalo: ${v(h.contact.zaloUrl)}`,
     'Phòng:',
     ...h.rooms.map((r) =>
-      `- ${r.name} (id ${r.id}): tối đa ${r.maxGuests ?? 'chưa có thông tin'} khách; giá tham khảo từ ${r.priceFromVnd != null ? vnd(r.priceFromVnd) + '/đêm' : 'chưa có thông tin xác nhận'}; tiện nghi: ${r.amenities.join(', ') || 'chưa có thông tin'}; ${r.description || ''}`),
+      `- ${r.name} (id ${r.id}): tối đa ${r.maxGuests ?? '(trống)'} khách; giá tham khảo từ ${r.priceFromVnd != null ? vnd(r.priceFromVnd) + '/đêm' : '(trống)'}; tiện nghi: ${r.amenities.join(', ') || '(trống)'}; ${r.description || ''}`),
     'Chính sách:',
     `- Hủy phòng: ${v(h.policies.cancellation)}`,
     `- Khách phụ thu: ${v(h.policies.extraGuests)}`,
@@ -105,6 +105,13 @@ export function buildContext(h: Homestay): string {
   ];
   if (h.faq.length) lines.push('FAQ:', ...h.faq.map((f) => `- H: ${f.question} | Đ: ${f.answer}`));
   return lines.join('\n');
+}
+
+/** Phần luôn đưa cho AI khi dùng knowledge base: tên, địa chỉ, giờ, liên hệ. Phần còn lại lấy theo câu hỏi. */
+export function coreContext(h: Homestay): string {
+  const v = (x: string | null | undefined) => (x && x.trim() ? x : '(trống)');
+  return [`Tên: ${h.name}`, `Địa chỉ: ${v(h.address)}`, `Giờ nhận phòng: ${v(h.checkInTime)}; giờ trả phòng: ${v(h.checkOutTime)}`,
+    `Hotline: ${v(h.contact.phone)}; Zalo: ${v(h.contact.zaloUrl)}`].join('\n');
 }
 
 export function findRoom(h: Homestay, text: string): Room | null {

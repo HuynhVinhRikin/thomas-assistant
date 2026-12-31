@@ -93,6 +93,14 @@
     <table style="margin-top:12px"><thead><tr><th>Tên</th><th>Key</th><th>Tạo lúc</th><th id="usageHead">Tháng này</th><th></th></tr></thead><tbody id="keyRows"></tbody></table>
   </section>
 
+  <section class="card" id="kbSec">
+    <h2>Knowledge base (dump)</h2>
+    <p class="muted">Mỗi lần chủ doanh nghiệp cập nhật knowledge base là một lần gọi <code>POST /v1/knowledge/dump</code> bằng đúng API key của họ. Hạn mức tính trong 12 tháng gần nhất cho từng key. Hết lượt, API trả lỗi 429 và họ liên hệ admin; admin nâng hạn mức ở đây. Platform không lưu nội dung, lịch sử chỉ có thời điểm và số đoạn.</p>
+    <p class="muted" id="kbEmbed" style="margin-top:8px"></p>
+    <table style="margin-top:12px"><thead><tr><th>Key</th><th>Đã dùng / Hạn mức</th><th>Lần dump gần nhất</th><th>Có lượt mới</th><th></th></tr></thead><tbody id="kbRows"></tbody></table>
+    <div id="kbHist" hidden style="margin-top:12px"></div>
+  </section>
+
   <section class="card" id="monSec">
     <div class="mon-head">
       <h2 style="margin:0">Monitor tốc độ API</h2>
@@ -190,12 +198,52 @@ async function loadKeys() {
     }));
   } catch {}
 }
+const cell = (tr, t) => { const td = document.createElement('td'); td.textContent = t; tr.append(td); return td; };
+const when = (iso) => (iso ? new Date(iso).toLocaleString('vi-VN') : '—');
+async function loadDumps() {
+  try {
+    const d = await api('/api/admin/dumps');
+    $('kbEmbed').textContent = d.embed.installed ? `Model vector hóa: ${d.embed.model} ✓ đã cài` : `Model vector hóa: ${d.embed.model} ✗ chưa cài` + (d.embed.pull.state === 'running' ? ' (đang tải…)' : d.embed.pull.error ? ' · lỗi: ' + d.embed.pull.error : '');
+    if (!d.embed.installed && d.embed.pull.state !== 'running') {
+      const b = document.createElement('button'); b.className = 'btn'; b.style.marginLeft = '10px'; b.textContent = 'Tải model';
+      b.onclick = async () => { b.disabled = true; await api('/api/admin/embed/pull', 'POST'); setTimeout(loadDumps, 2000); };
+      $('kbEmbed').append(b);
+    }
+    $('kbRows').replaceChildren(...(d.keys.length ? d.keys : []).map((k) => {
+      const tr = document.createElement('tr');
+      cell(tr, `${k.name} (${k.prefix}…)`);
+      const q = cell(tr, `${k.used} / ${k.limit}${k.custom ? ' (đã chỉnh)' : ''}`);
+      if (k.remaining === 0) q.className = 'bad';
+      cell(tr, k.history.length ? when(k.history[0].at) : 'Chưa dump lần nào');
+      cell(tr, k.remaining > 0 ? `Còn ${k.remaining} lượt` : k.nextFreeAt ? 'Từ ' + when(k.nextFreeAt) : '—');
+      const td = document.createElement('td');
+      const edit = document.createElement('button'); edit.className = 'btn'; edit.textContent = 'Sửa hạn mức';
+      edit.onclick = async () => {
+        const v = prompt(`Hạn mức dump trong 12 tháng cho "${k.name}" (0–1000). Mặc định ${d.default_quota}:`, k.limit);
+        if (v === null) return;
+        try { await api(`/api/admin/keys/${k.id}/dump-quota`, 'PUT', { quota: Number(v) }); loadDumps(); } catch (e) { alert(e.message); }
+      };
+      const hist = document.createElement('button'); hist.className = 'btn'; hist.style.marginLeft = '6px'; hist.textContent = 'Lịch sử';
+      hist.onclick = () => {
+        const box = $('kbHist'); box.hidden = false;
+        const h = document.createElement('div'); h.className = 'muted'; h.textContent = `Lịch sử dump của "${k.name}" (tối đa 20 lần gần nhất, không có nội dung):`;
+        const t = document.createElement('table'); t.innerHTML = '<thead><tr><th>Lúc</th><th>Mã gói</th><th>Tài liệu</th><th>Đoạn</th><th>Dung lượng</th><th>Thời gian</th></tr></thead>';
+        const tb = document.createElement('tbody');
+        for (const x of k.history) { const r = document.createElement('tr'); [when(x.at), x.indexId, x.docs, x.chunks, (x.bytes / 1024).toFixed(0) + ' KB', (x.ms / 1000).toFixed(1) + 's'].forEach((v) => cell(r, v)); tb.append(r); }
+        if (!k.history.length) { const r = document.createElement('tr'); cell(r, 'Chưa có lần dump nào.'); tb.append(r); }
+        t.append(tb); box.replaceChildren(h, t);
+      };
+      td.append(edit, hist); tr.append(td); return tr;
+    }));
+    if (!d.keys.length) { const tr = document.createElement('tr'); cell(tr, 'Chưa có API key nào.'); $('kbRows').replaceChildren(tr); }
+  } catch {}
+}
 $('logout').onclick = async (e) => { e.preventDefault(); await fetch('/api/logout', { method: 'POST' }); location.reload(); };
 $('pullBtn').onclick = async () => { $('pullBtn').disabled = true; try { await api('/api/admin/model/pull', 'POST'); } catch (e) { $('pullMsg').textContent = '✗ ' + e.message; } refresh(); };
 $('clearCache').onclick = async () => { await api('/api/admin/cache/clear', 'POST'); refresh(); };
 $('newKey').onclick = async () => {
   const r = await api('/api/admin/keys', 'POST', { name: $('keyName').value || 'unnamed' });
-  $('newKeyOut').hidden = false; $('newKeyOut').textContent = r.key + '\n(Chỉ hiển thị một lần — hãy lưu lại)'; $('keyName').value = ''; loadKeys();
+  $('newKeyOut').hidden = false; $('newKeyOut').textContent = r.key + '\n(Chỉ hiển thị một lần — hãy lưu lại)'; $('keyName').value = ''; loadKeys(); loadDumps();
 };
 $('send').onclick = async () => {
   const key = $('apiKey').value.trim();
@@ -220,7 +268,7 @@ $('send').onclick = async () => {
   } catch (e) { $('answer').textContent = '✗ ' + e.message; }
   $('send').disabled = false; refresh();
 };
-refresh(); loadKeys();
+refresh(); loadKeys(); loadDumps();
 
 // ---------- Monitor ----------
 const monEl = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };

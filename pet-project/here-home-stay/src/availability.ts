@@ -107,7 +107,7 @@ export async function checkAvailability(db: Db, checkIn: string, checkOut: strin
   }
 }
 
-export interface FoundBooking { id: string; room: string | null; checkIn: string; checkOut: string; guests: number | null; status: string; total?: number | null }
+export interface FoundBooking { code?: string; id: string; room: string | null; checkIn: string; checkOut: string; guests: number | null; status: string; total?: number | null }
 export interface LookupResult { source: 'crm' | 'local'; phone: string; found: FoundBooking[]; note?: string; error?: 'crm_auth' | 'crm_down' }
 
 /** Tra đơn theo số điện thoại. Có CRM + API key thì hỏi CRM (tra_cuu_don); không thì tra các yêu cầu nhận qua chat. */
@@ -120,11 +120,35 @@ export async function lookupBookings(db: Db, phone: string, fetchImpl: typeof fe
       if (r.status === 401) return { source: 'crm', phone: digits, found: [], error: 'crm_auth' };
       if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
       const list: any[] = Array.isArray(r.body?.bookings) ? r.body.bookings : r.body?.booking_id ? [r.body] : [];
-      return { source: 'crm', phone: digits, found: list.map((b) => ({ id: String(b.booking_id), room: b.room_name ?? null, checkIn: b.check_in, checkOut: b.check_out, guests: b.guests ?? null, status: String(b.status), total: b.total ?? null })) };
+      return { source: 'crm', phone: digits, found: list.map((b) => ({ code: String(b.status_code ?? ''), id: String(b.booking_id), room: b.room_name ?? null, checkIn: b.check_in, checkOut: b.check_out, guests: b.guests ?? null, status: String(b.status), total: b.total ?? null })) };
     } catch { return { source: 'crm', phone: digits, found: [], error: 'crm_down' }; }
   }
   const rows = db.prepare('SELECT id, room_id, check_in, check_out, guest_count, status FROM bookings WHERE contact = ? ORDER BY created_at DESC LIMIT 10').all(digits) as any[];
   const names = new Map(getHomestay(db).rooms.map((x) => [x.id, x.name]));
   const label: Record<string, string> = { pending: 'Chờ chủ homestay xác nhận', contacted: 'Chủ homestay đã liên hệ', closed: 'Đã đóng' };
-  return { source: 'local', phone: digits, found: rows.map((b) => ({ id: b.id, room: b.room_id ? names.get(b.room_id) ?? null : null, checkIn: b.check_in, checkOut: b.check_out, guests: b.guest_count, status: label[b.status] ?? b.status })) };
+  return { source: 'local', phone: digits, found: rows.map((b) => ({ code: b.status, id: b.id, room: b.room_id ? names.get(b.room_id) ?? null : null, checkIn: b.check_in, checkOut: b.check_out, guests: b.guest_count, status: label[b.status] ?? b.status })) };
+}
+
+/** Đơn còn hủy được qua chat: chờ xác nhận hoặc đã xác nhận (đơn đang ở/đã trả/đã hủy thì mời liên hệ chủ). */
+export const isCancellable = (b: FoundBooking) => ['pending', 'confirmed'].includes(b.code ?? '');
+
+export interface CancelResult { ok: boolean; source: 'crm' | 'local'; note?: string; handoff?: boolean }
+
+/** Hủy đơn thật: CRM thì gọi cancel_booking (phải đúng SĐT chủ đơn), chưa nối CRM thì đóng yêu cầu local. */
+export async function cancelBooking(db: Db, id: string, phone: string, fetchImpl: typeof fetch = fetch): Promise<CancelResult> {
+  if (crmConfigured(db) && getCrm(db).apiKey) {
+    try {
+      const c = getCrm(db); const base = assertSafeCrmUrl(c.url);
+      const res = await fetchImpl(new URL(`api/bookings/${encodeURIComponent(id)}/cancel`, base.origin + (base.pathname.replace(/\/$/, '') + '/')).toString(), {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
+        headers: { 'content-type': 'application/json', accept: 'application/json', 'x-api-key': c.apiKey },
+        body: JSON.stringify({ customer_phone: phone, reason: 'Khách hủy qua chat' }),
+      });
+      const j: any = await res.json().catch(() => ({}));
+      if (res.ok) return { ok: true, source: 'crm', note: j.refund_note };
+      return { ok: false, source: 'crm', handoff: true, note: j?.error?.message };
+    } catch { return { ok: false, source: 'crm', handoff: true }; }
+  }
+  const r = db.prepare("UPDATE bookings SET status = 'closed', updated_at = ? WHERE id = ? AND contact = ? AND status != 'closed'").run(new Date().toISOString(), id, phone);
+  return { ok: Number(r.changes) > 0, source: 'local', handoff: Number(r.changes) === 0 };
 }

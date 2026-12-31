@@ -9,6 +9,7 @@ import * as pipeline from './lib/pipeline.js';
 import * as auth from './lib/auth.js';
 import * as usage from './lib/usage.js';
 import * as metrics from './lib/metrics.js';
+import * as kb from './lib/knowledge.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 
@@ -19,9 +20,9 @@ const json = (res, status, body, headers = {}) => {
 };
 const err = (res, status, code, message, h) => json(res, status, { error: { code, message } }, h);
 
-async function readJson(req) {
+async function readJson(req, max = 64 * 1024) {
   let size = 0; const parts = [];
-  for await (const c of req) { size += c.length; if (size > 64 * 1024) throw Object.assign(new Error('Body quá lớn'), { status: 413 }); parts.push(c); }
+  for await (const c of req) { size += c.length; if (size > max) throw Object.assign(new Error('Body quá lớn'), { status: 413 }); parts.push(c); }
   if (!parts.length) return {};
   try { return JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { throw Object.assign(new Error('JSON không hợp lệ'), { status: 400 }); }
 }
@@ -116,6 +117,34 @@ async function completeChat(req, res, k, t0, mk) {
   }, { ...CORS, 'x-pipeline-stage': r.stage });
 }
 
+// ---------- /v1/knowledge/* (dump knowledge base, đổi câu hỏi thành vector) ----------
+async function knowledge(req, res, pathname) {
+  const t0 = Date.now();
+  const k = isAdmin(req) ? { id: 'admin', name: 'admin' } : keys.verifyKey(bearer(req));
+  if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
+  const wait = rateLimit('kb:' + k.id);
+  if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
+  try {
+    if (pathname === '/v1/knowledge/quota' && req.method === 'GET') return json(res, 200, { quota: kb.quotaOf(k.id), history: kb.historyOf(k.id, 10) }, CORS);
+    if (pathname === '/v1/knowledge/dump' && req.method === 'POST') {
+      const b = await readJson(req, kb.kbConfig.maxBodyBytes);
+      const out = await kb.dump(k, b.documents);
+      metrics.record({ keyId: k.id, keyName: k.name, stage: 'embed', ms: Date.now() - t0, tokens: 0 });
+      return json(res, 200, out, { ...CORS, 'x-dumps-remaining': String(out.quota.remaining) });
+    }
+    if (pathname === '/v1/knowledge/query-vector' && req.method === 'POST') {
+      const out = await kb.queryVector(k, await readJson(req));
+      metrics.record({ keyId: k.id, keyName: k.name, stage: 'embed', ms: Date.now() - t0, tokens: 0 });
+      return json(res, 200, out, CORS);
+    }
+  } catch (e) {
+    if (!(e instanceof kb.KbError)) throw e;
+    metrics.record({ keyId: k.id, keyName: k.name, stage: 'error', ms: Date.now() - t0, status: e.status });
+    return json(res, e.status, { error: { code: e.code, message: e.message, ...e.extra } }, CORS);
+  }
+  return err(res, 404, 'not_found', 'Không tìm thấy', CORS);
+}
+
 // ---------- admin ----------
 async function admin(req, res, pathname) {
   if (!isAdmin(req)) return err(res, 401, 'unauthorized', 'Sai admin token');
@@ -138,6 +167,18 @@ async function admin(req, res, pathname) {
   if (pathname === '/api/admin/keys' && m === 'POST') {
     const b = await readJson(req);
     return json(res, 201, { key: keys.createKey(b.name), note: 'Chỉ hiển thị một lần, hãy lưu lại.' });
+  }
+  if (pathname === '/api/admin/dumps' && m === 'GET') {
+    return json(res, 200, { window_days: kb.kbConfig.windowDays, default_quota: kb.kbConfig.dumpsPerYear, embed: { ...(await kb.embedInfo()), pull: kb.embedPull },
+      keys: keys.listKeys().map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, ...kb.quotaOf(k.id), history: kb.historyOf(k.id, 20) })) });
+  }
+  if (pathname === '/api/admin/embed/pull' && m === 'POST') return json(res, 202, kb.startEmbedPull());
+  const dq = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})\/dump-quota$/);
+  if (dq && m === 'PUT') {
+    const key = keys.listKeys().find((k) => k.id === dq[1]);
+    if (!key) return err(res, 404, 'not_found', 'Không có key này');
+    try { return json(res, 200, kb.setQuota(key.id, (await readJson(req)).quota)); }
+    catch (e) { if (e instanceof kb.KbError) return err(res, e.status, e.code, e.message); throw e; }
   }
   const del = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})$/);
   if (del && m === 'DELETE') return keys.revokeKey(del[1]) ? json(res, 200, { ok: true }) : err(res, 404, 'not_found', 'Không có key này');
@@ -167,6 +208,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { object: 'list', data: [{ id: config.model, object: 'model', owned_by: 'thomas' }] }, CORS);
     }
     if (pathname === '/v1/chat/completions' && req.method === 'POST') return await chatCompletions(req, res);
+    if (pathname.startsWith('/v1/knowledge/')) return await knowledge(req, res, pathname);
     if (pathname.startsWith('/api/admin/')) return await admin(req, res, pathname);
     err(res, 404, 'not_found', 'Không tìm thấy');
   } catch (e) {

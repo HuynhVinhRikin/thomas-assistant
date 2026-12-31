@@ -12,6 +12,7 @@ import { HttpError } from './util.js';
 import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
 import { CrmSchema, ScriptsSchema, getCrm, getScripts, saveCrm, saveScripts } from './settings.js';
 import { assertSafeCrmUrl, checkAvailability, testCrm } from './availability.js';
+import { dumpKnowledge, homestayDocs, kbQuota, kbStatus, platformBase } from './kb.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
 const PUBLIC_DIR_DEV = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -135,6 +136,14 @@ export function createApp(ctx: ChatCtx) {
     }
     else saveHomestay(db, p.data);
     res.json(p.data);
+  }));
+  // ---- Knowledge base qua platform: cập nhật = một lần dump (tốn 1 lượt hạn mức năm của API key) ----
+  app.get('/api/admin/kb', requireAdmin, wrap(async (_req, res) => {
+    const docs = homestayDocs(getHomestay(db)).map((d) => ({ id: d.id, title: d.title, chars: d.text.length }));
+    res.json({ ...kbStatus(db), platform: !!(platformBase(cfg) && cfg.llmApiKey), quota: await kbQuota(cfg, ctx.fetchImpl ?? fetch), docs });
+  }));
+  app.post('/api/admin/kb/dump', requireAdmin, wrap(async (_req, res) => {
+    res.json(await dumpKnowledge(cfg, db, homestayDocs(getHomestay(db)), ctx.fetchImpl ?? fetch));
   }));
   // ---- Kịch bản trả lời & định tuyến (chủ nhà chỉnh để bớt gọi AI và sửa câu chữ) ----
   app.get('/api/admin/scripts', requireAdmin, wrap((_req, res) => res.json(getScripts(db))));
