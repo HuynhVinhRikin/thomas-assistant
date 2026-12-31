@@ -10,6 +10,7 @@ import * as pipeline from './lib/pipeline.js';
 import * as auth from './lib/auth.js';
 import * as usage from './lib/usage.js';
 import * as metrics from './lib/metrics.js';
+import * as analytics from './lib/analytics.js';
 import { resolveMode } from './lib/mode.js';
 import * as bench from './lib/bench.js';
 import * as kb from './lib/knowledge.js';
@@ -75,7 +76,7 @@ async function chatCompletions(req, res) {
   try {
     return await completeChat(req, res, k, t0, mk);
   } catch (e) {
-    if (!res.headersSent) mk({ stage: 'error', ms: Date.now() - t0, status: e.status || 500 });
+    if (!res.headersSent) mk({ stage: 'error', ms: Date.now() - t0, status: e.status || 500, ...((e.status || 500) >= 500 ? { model: llm.modelName() } : {}) });
     throw e;
   }
 }
@@ -86,6 +87,7 @@ async function completeChat(req, res, k, t0, mk) {
   body.messages = md.messages;
   const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024), think: md.think };
   const mode = md.think ? 'thinking' : 'fast';
+  const fields = (r) => (r.stage === 'llm' || r.stage === 'coalesce' ? { model: r.model, promptTokens: r.usage?.prompt_tokens, completionTokens: r.usage?.completion_tokens, timing: r.timing, truncated: r.truncated } : {});
   const bk = (stage) => (stage === 'llm' || stage === 'coalesce' ? llm.backend() : undefined); // chỉ ghi vào monitor, không lộ cho khách
   const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
   const created = Math.floor(Date.now() / 1000);
@@ -101,13 +103,13 @@ async function completeChat(req, res, k, t0, mk) {
     try {
       const r = await pipeline.run(body.messages, opts, (d) => { start(); res.write(chunk({ content: d })); });
       usage.record(k.id, r);
-      mk({ stage: r.stage, backend: bk(r.stage), mode, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
+      mk({ stage: r.stage, ...fields(r), backend: bk(r.stage), mode, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
       if (!started) { start(); res.write(chunk({ content: r.text })); }
       res.write(chunk({}, 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, mode, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
       res.end();
     } catch (e) {
       if (!started) throw e;
-      mk({ stage: 'error', mode, ms: Date.now() - t0, status: 500, ttfb });
+      mk({ stage: 'error', mode, ms: Date.now() - t0, status: 500, ttfb, model: llm.modelName() });
       res.write(`data: ${JSON.stringify({ error: { code: e.code || 'internal', message: e.message } })}\n\n`); res.end();
     }
     return;
@@ -115,7 +117,7 @@ async function completeChat(req, res, k, t0, mk) {
 
   const r = await pipeline.run(body.messages, opts);
   usage.record(k.id, r);
-  mk({ stage: r.stage, backend: bk(r.stage), mode, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
+  mk({ stage: r.stage, ...fields(r), backend: bk(r.stage), mode, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
   json(res, 200, {
     id, object: 'chat.completion', created, model,
     choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: 'stop' }],
@@ -165,8 +167,17 @@ async function admin(req, res, pathname) {
   }
   if (pathname === '/api/admin/monitor' && m === 'GET') {
     const q = new URL(req.url, 'http://x').searchParams;
-    const R = { '15m': 15 * 60_000, '1h': 3600_000, '6h': 6 * 3600_000, '24h': 86400_000, '7d': 7 * 86400_000 };
+    const R = analytics.RANGES;
     return json(res, 200, metrics.snapshot(R[q.get('range')] || R['1h'], q.get('key') || undefined));
+  }
+  if (pathname === '/api/admin/analytics' && m === 'GET') {
+    const q = new URL(req.url, 'http://x').searchParams;
+    return json(res, 200, analytics.analyze(analytics.RANGES[q.get('range')] || analytics.RANGES['24h'], { key: q.get('key') || undefined, model: q.get('model') || undefined, mode: q.get('mode') || undefined }));
+  }
+  if (pathname === '/api/admin/analytics.csv' && m === 'GET') {
+    const q = new URL(req.url, 'http://x').searchParams;
+    res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="thomas-metrics.csv"', 'cache-control': 'no-store' });
+    return res.end(analytics.toCsv(analytics.RANGES[q.get('range')] || analytics.RANGES['24h']));
   }
   if (pathname === '/api/admin/monitor/reset' && m === 'POST') { metrics.reset(); return json(res, 200, { ok: true }); }
   if (pathname === '/api/admin/backend' && m === 'PUT') {
