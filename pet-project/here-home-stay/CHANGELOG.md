@@ -1,5 +1,8 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.5
+- "Chủ home là ai / chủ nhà tên gì / ai quản lý": trả bằng dữ liệu (chủ homestay trực tiếp quản lý, kèm số liên hệ), không để AI bịa; đang đặt phòng thì trả lời rồi hỏi tiếp bước đặt. Câu trả lời này đi trước cache nên câu AI bịa đã cache ("là người dùng của homestay") không còn hiện.
+
 ## 0.2.4
 - Phòng trống theo lịch CRM hiện thành thẻ phòng (trượt ngang, nút Xem chi tiết / Đặt ngay), giá trên thẻ là tổng theo đúng số đêm; phòng kín hoặc không đủ chỗ vẫn báo bằng chữ. Áp dụng cả khi khách hỏi thẳng "còn phòng…" lẫn lúc đang đặt phòng.
 - Sửa theo báo cáo UAT HERE-01…10: "hỏi phòng trống" chỉ xin ngày/số khách để tra, không mở luồng đặt; không hỏi lại thông tin đã có và nói đúng phòng khách hỏi; "trước khi đồng ý, …?" không bị tính là đồng ý (báo tổng tiền rồi hỏi lại); xem chi tiết phòng đủ tiện nghi; câu gộp nhiều ý trả đủ; gợi ý phòng theo tiện nghi (máy chiếu, bàn làm việc) kèm WC và giá; "chưa đặt, chỉ hỏi" không mở luồng đặt; đoàn vượt sức chứa nguyên căn thì báo tối đa và chuyển chủ nhà; số điện thoại giả bị từ chối.

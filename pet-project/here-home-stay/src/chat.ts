@@ -222,6 +222,10 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   const rec = recommendRooms(h, n, original);
   if (rec) return ans('recommend', rec);
   const owner = contactLine(h);
+  // "Chủ home là ai / tên gì / ai quản lý": dữ liệu không có tên chủ thì nói thật và đưa kênh liên hệ, không để AI đoán
+  if (has(/\b(chu (nha|home|homestay|here)|owner)\b.{0,12}\b(la ai|ten gi|ten la gi|la nguoi nao)|\bai (la chu|quan ly|dieu hanh|lam chu)\b/)) {
+    return ans('owner', `Dạ ${h.name} do chủ homestay trực tiếp quản lý ạ. Em chưa có thông tin tên chủ nhà để chia sẻ${owner ? `, anh/chị cần trao đổi trực tiếp thì liên hệ qua ${owner} nhé` : ', anh/chị cần trao đổi trực tiếp thì để lại số điện thoại, chủ homestay sẽ liên hệ lại nhé'}.`);
+  }
   // Mặc cả / xin ưu đãi: bot không có quyền giảm giá, chuyển chủ nhà
   if (has(/(\bbot (cho |chut|di|gia|duoc)|giam gia|giam (chut|di|bot)|khuyen mai|uu dai|ma giam)/)) {
     return ans('bargain', `Dạ giá em báo là giá tham khảo, em không có quyền giảm giá hay áp dụng ưu đãi ạ.${owner ? ` Anh/chị trao đổi trực tiếp với chủ homestay qua ${owner} nhé.` : ' Anh/chị trao đổi trực tiếp với chủ homestay nhé.'}`);

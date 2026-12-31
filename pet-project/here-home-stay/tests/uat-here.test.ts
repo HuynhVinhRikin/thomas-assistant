@@ -80,3 +80,15 @@ test('Không lộ "(bản DEMO)" / "[SỐ MẪU, chưa xác nhận]" cho khách,
   const r: any = await say(ctx, null, 'cho mình xem các phòng');
   assert.doesNotMatch(r.reply, /DEMO|SỐ MẪU|số mẫu/i);
 });
+
+test('"chủ home là ai" giữa lúc đặt phòng: trả bằng dữ liệu (không bịa tên), rồi hỏi tiếp bước đặt', async () => {
+  const ctx = ctxHere();
+  for (const q of ['chủ home là ai', 'chủ nhà tên gì vậy', 'ai quản lý homestay']) {
+    const r: any = await say(ctx, null, q);
+    assert.equal(r.source, 'data', q); assert.match(r.reply, /chủ homestay trực tiếp quản lý/, q);
+  }
+  let r: any = await say(ctx, null, 'đặt phòng');
+  for (const m of ['18/1', '19/1', '2 khách']) r = await say(ctx, r.conversationId, m);
+  r = await say(ctx, r.conversationId, 'chủ home là ai');
+  assert.match(r.reply, /chủ homestay trực tiếp quản lý/); assert.match(r.reply, /đồng ý/);
+});
