@@ -264,3 +264,13 @@ test('Live 0.3.8: câu kể số người không rơi xuống AI; "thứ 7 này 
   assert.match(r.reply, /→/); assert.match(r.reply, /3 khách/); assert.doesNotMatch(r.reply, /số khách/);
   assert.equal(writer.length, 0);
 });
+
+test('Live 0.3.9: "thứ 7 tuần sau tới chủ nhật" là 9–10/1 (không phải tuần này); 3 người thì gợi ý đặt 2 phòng còn trống', async () => {
+  const { extractDates } = await import('../src/chat.js');
+  assert.deepEqual(extractDates('thứ 7 tuần sau tới chủ nhật bên e còn phòng k', '2027-01-01', true), ['2027-01-09', '2027-01-10']);
+  assert.deepEqual(extractDates('thứ 7 này tới chủ nhật', '2027-01-01', true), ['2027-01-02', '2027-01-03']);
+  const { ctx } = ctxWith({});
+  let r: any = await say(ctx, null, 'nhà c 2 vợ chồng với 1 bé 4 tuổi, tính đi VT');
+  r = await say(ctx, r.conversationId, 'thứ 7 tuần sau tới chủ nhật bên e còn phòng k');
+  assert.match(r.reply, /3 người có thể đặt 2 phòng/);
+});

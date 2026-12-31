@@ -83,12 +83,15 @@ function relativeDates(t: string, today: string): string[] {
   // "mai", "hôm nay", "ngày mốt", "thứ 2 tuần sau", "chủ nhật": gom theo thứ tự trong câu
   const WD: Record<string, number> = { '2': 1, hai: 1, '3': 2, ba: 2, '4': 3, tu: 3, '5': 4, nam: 4, '6': 5, sau: 5, '7': 6, bay: 6 };
   const hits: { i: number; d: string }[] = [];
-  for (const m of t.matchAll(/\b(?:thu (2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)|(chu nhat|cn))\b(\s+(?:tuan|tuan sau|tuan toi|tuan nay))?/g)) {
+  let prev: string | null = null; // "thứ 7 tuần sau tới chủ nhật": chủ nhật là ngày SAU thứ 7 đó
+  for (const m of t.matchAll(/\b(?:thu (2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)|(chu nhat|cn))\b(\s+(?:tuan sau|tuan toi|tuan nay|tuan))?/g)) {
     const wd = m[2] ? 0 : WD[m[1]];
     const next = /sau|toi/.test(m[3] ?? '');
     let d: string;
     if (next) { const mon = addDay(today, ((8 - dow) % 7) || 7); d = addDay(mon, wd === 0 ? 6 : wd - 1); }
+    else if (prev) { const pd = new Date(prev + 'T00:00:00Z').getUTCDay(); d = addDay(prev, ((wd - pd + 7) % 7) || 7); }
     else d = addDay(today, ((wd - dow + 7) % 7) || 7);
+    prev = d;
     hits.push({ i: m.index!, d });
   }
   for (const m of t.matchAll(/\bhom nay\b/g)) hits.push({ i: m.index!, d: today });
@@ -886,6 +889,14 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     if (want) draft.roomId = want.id;
     const lines = mine.length ? [...mine.map(line1), ...(others.length ? [`Các phòng khác còn trống: ${others.join(', ')}.`] : [])] : av.rooms.map(line1);
     const head = `Dạ theo ${av.source === 'crm' ? 'lịch hiện tại' : 'những yêu cầu em ghi nhận qua chat (chưa nối lịch thật)'}, ${fmtDate(ds[0])} → ${fmtDate(ds[1])} (${av.nights} đêm${g ? `, ${g} khách` : ''}):`;
+    const capMax = Math.max(0, ...av.rooms.map((r) => r.maxGuests ?? 0));
+    const freeAll = av.rooms.filter((r) => r.available);
+    if (g && capMax && g > capMax && freeAll.length) {
+      const need = Math.ceil(g / capMax);
+      lines.push(freeAll.length >= need
+        ? `Nhà mình ${g} người có thể đặt ${need} phòng (mỗi phòng tối đa ${capMax} khách), các phòng còn trống: ${freeAll.map((r) => r.name).join(', ')}.`
+        : `Nhà mình ${g} người cần ${need} phòng nhưng chỉ còn ${freeAll.length} phòng trống: ${freeAll.map((r) => r.name).join(', ')}.`);
+    }
     const tail = want ? `Đây chưa phải giữ chỗ, chủ homestay sẽ xác nhận lại. Anh/chị muốn đặt ${want.name} thì nhắn em nhé.` : 'Đây chưa phải giữ chỗ, chủ homestay sẽ xác nhận lại. Anh/chị muốn đặt phòng nào ạ?';
     const full = `${head}\n${lines.join('\n')}\n${tail}`;
     // Thẻ phòng: chỉ phòng còn trống; phòng kín/không đủ chỗ vẫn nói bằng chữ ở phần mở đầu

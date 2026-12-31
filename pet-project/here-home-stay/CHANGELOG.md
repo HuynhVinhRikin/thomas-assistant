@@ -1,5 +1,10 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.10
+Từ test CONV-02b trên server (0.3.9):
+- "thứ 7 tuần sau tới chủ nhật" hiểu đúng là thứ 7, chủ nhật của tuần sau (trước đây ra tuần này); thứ nói sau tính tiếp từ ngày nói trước.
+- Tra lịch cho nhóm đông hơn sức chứa 1 phòng: gợi ý đặt mấy phòng và các phòng còn trống, không chỉ báo "chỉ nhận tối đa 2 khách".
+
 ## 0.3.9
 Từ test trên server sau khi deploy 0.3.8:
 - Khách chỉ kể số người ("nhà a 2 vợ chồng với 1 bé, tính đi Vũng Tàu"): code ghi nhận, báo cần mấy phòng nếu vượt sức chứa, hỏi ngày. Trước đây rơi xuống AI (30 giây, câu vô nghĩa).
