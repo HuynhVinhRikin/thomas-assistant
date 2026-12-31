@@ -45,3 +45,13 @@ test('PUB-03 hồ sơ doanh nghiệp: lưu, hiện trên config công khai, ra g
     assert.ok(sol.checks.some((c: any) => c.label.includes('hồ sơ chuyển dữ liệu') && !c.ok), 'cloud chưa làm hồ sơ phải bị báo thiếu');
   } finally { s.close(); }
 });
+
+test('chat-admin.html chỉ nhúng được trong cùng domain (khung Trợ lý AI của admin), các trang admin khác vẫn cấm nhúng', async () => {
+  const { startServer, makeCtx } = await import('./helpers.js');
+  const srv = await startServer(makeCtx());
+  try {
+    const csp = async (path: string) => (await fetch(srv.base + path)).headers.get('content-security-policy') || '';
+    assert.match(await csp('/chat-admin.html'), /frame-ancestors 'self'(;|$)/);
+    assert.match(await csp('/admin.html'), /frame-ancestors 'none'/);
+  } finally { srv.close(); }
+});

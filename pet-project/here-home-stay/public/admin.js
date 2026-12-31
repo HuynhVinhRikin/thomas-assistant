@@ -54,6 +54,7 @@
     ['embed', 'Nhúng & tích hợp', 'Mã nhúng website, API, webhook và mức dùng hôm nay.'],
   ];
   const pageOf = (id) => PAGES.find((p) => p[0] === id);
+  const EMB = new URLSearchParams(location.search).has('embed'); // nhúng trong khung CRM (/admin.html): bỏ thanh bên và tiêu đề, CRM lo phần đó
 
   const pages = {
     async home() {
@@ -556,7 +557,7 @@
     $('modeNote').textContent = (me.mode === 'mock' ? 'Chế độ DEMO (trợ lý trả lời theo dữ liệu mẫu, chưa dùng AI thật). ' : '') +
       (me.sheets.enabled ? 'Dữ liệu lưu trên Google Sheet' + (me.sheets.lastError ? ' (LỖI đồng bộ)' : me.sheets.lastSyncAt ? ', đồng bộ lần cuối ' + new Date(me.sheets.lastSyncAt).toLocaleTimeString('vi-VN') : '') + '.' : '');
     $('syncBtn').hidden = !me.sheets.enabled;
-    show(current);
+    if (EMB) { document.body.classList.add('embed'); const t = location.hash.slice(1); show(PAGES.some((p) => p[0] === t) ? t : 'chats'); } else show(current);
   }
   start();
 })();

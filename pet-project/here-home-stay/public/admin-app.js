@@ -21,11 +21,11 @@ const toast=(t,bad)=>{const d=h("div",{class:bad?"bad":""},t);$("toast").append(
 async function act(fn,ok){try{await fn();ok&&toast(ok);await load()}catch(e){toast(e.message,1)}}
 const room=id=>D.rooms.find(r=>r.id===id)?.name||id;
 
-const PAGES=[["Vận hành"],["home","Tổng quan","i-home"],["desk","Đến & đi","i-desk"],["cal","Lịch phòng","i-cal"],["Đặt chỗ"],["bk","Đơn đặt phòng","i-bk"],["guests","Khách hàng","i-guest"],["req","Yêu cầu của khách","i-fb"],["Quản lý"],["rooms","Phòng & giá","i-hk"],["rep","Báo cáo","i-rep"],["set","Chính sách & cài đặt","i-set"],["log","Nhật ký hoạt động","i-log"],["Trợ lý chat"],["chat","Hội thoại & cài đặt AI","i-fb"]];
+const PAGES=[["Vận hành"],["home","Tổng quan","i-home"],["desk","Đến & đi","i-desk"],["cal","Lịch phòng","i-cal"],["Đặt chỗ"],["bk","Đơn đặt phòng","i-bk"],["guests","Khách hàng","i-guest"],["req","Yêu cầu của khách","i-fb"],["Quản lý"],["rooms","Phòng & giá","i-hk"],["rep","Báo cáo","i-rep"],["set","Chính sách & cài đặt","i-set"],["log","Nhật ký hoạt động","i-log"],["Trợ lý AI"],["ai:chats","Hội thoại","i-chat"],["ai:scripts","Kịch bản","i-script"],["ai:llm","Chế độ AI","i-spark"],["ai:kb","Knowledge base","i-book"],["ai:widget","Giao diện chat","i-theme"],["ai:faq","Câu hỏi thường gặp","i-q"],["ai:embed","Nhúng & tích hợp","i-code"]];
 function navDraw(){
   const t=D.today,arr=D.bookings.filter(b=>["pending","confirmed"].includes(b.status_code)&&b.check_in==t).length,dep=D.bookings.filter(b=>b.status_code=="checked_in"&&b.check_out<=t).length;
   const cnt={desk:arr+dep,bk:D.bookings.filter(b=>b.status_code=="pending").length,req:D.requests.filter(r=>r.status_code=="new").length};
-  $("nav").replaceChildren(...PAGES.map(([id,name,ic])=>!name?h("div",{class:"grp"},id):h("button",{title:name,"aria-current":page==id?"page":null,onclick:()=>id=="chat"?location.assign("/chat-admin.html"):go(id)},svgi(ic),name,cnt[id]?h("span",{class:"cnt"},cnt[id]):null)));
+  $("nav").replaceChildren(...PAGES.map(([id,name,ic])=>!name?h("div",{class:"grp"},id):h("button",{title:name,"aria-current":page==id?"page":null,onclick:()=>go(id)},svgi(ic),name,cnt[id]?h("span",{class:"cnt"},cnt[id]):null)));
 }
 async function load(){
   try{
@@ -44,14 +44,21 @@ async function load(){
   }catch(e){$("live").textContent="Mất kết nối";$("agent").classList.add("off");console.error(e)}
 }
 function go(p){page=p;history.replaceState(null,"",location.pathname+"#"+p);lastSig="";render(true);scrollTo(0,0)}
+const AI={chats:"Khách hỏi gì, tầng nào trả lời (code hay AI) và mất bao lâu. Dùng để sửa kịch bản.",scripts:"Câu trả lời có sẵn, dặn thêm cho AI, bật tắt việc bỏ qua AI.",llm:"Chọn trả lời nhanh hay suy nghĩ kỹ, đổi model và thử tốc độ ngay.",kb:"Cập nhật tri thức cho trợ lý.",widget:"Màu sắc, vị trí và lời chào của khung chat trên website.",faq:"Trợ lý ưu tiên trả lời từ các câu này.",embed:"Mã nhúng website, API, webhook và mức dùng hôm nay."};
+let aiShown=null;
+function aiPage(tab){aiShown=page;return h("iframe",{class:"aiframe",src:"/chat-admin.html?embed=1#"+tab,title:"Trợ lý AI"})}
 function render(force){
-  if(!D)return;for(const[k,t]of fresh)if(t<Date.now())fresh.delete(k);
+  if(!D)return;
+  if(!force&&page.startsWith("ai:")&&aiShown==page)return; // đang xem trang AI: không dựng lại, tránh khung bị tải lại mỗi lần dữ liệu đổi
+for(const[k,t]of fresh)if(t<Date.now())fresh.delete(k);
   const sig=JSON.stringify([page,S,D.bookings,D.requests,D.blocks,D.settings,D.rooms,D.activity[0],[...fresh.keys()]]);if(!force&&sig==lastSig)return;lastSig=sig;
   navDraw();
-  const P={home:["Tổng quan",`${wd(D.today)}, ${dmy(D.today)}`,home],desk:["Đến & đi","Nhận phòng, trả phòng và khách đang lưu trú",desk],cal:["Lịch phòng","Từng phòng theo từng đêm. Bấm ô trống để tạo đơn, bấm thanh để xem đơn.",cal],
+  let P={home:["Tổng quan",`${wd(D.today)}, ${dmy(D.today)}`,home],desk:["Đến & đi","Nhận phòng, trả phòng và khách đang lưu trú",desk],cal:["Lịch phòng","Từng phòng theo từng đêm. Bấm ô trống để tạo đơn, bấm thanh để xem đơn.",cal],
     bk:["Đơn đặt phòng","Mọi đơn từ trợ lý Here và chủ nhà",bookings],guests:["Khách hàng","Hồ sơ khách gộp theo số điện thoại",guests],req:["Yêu cầu của khách","Câu hỏi trợ lý chưa trả lời được, cần chủ nhà gọi lại",reqs],
     rooms:["Phòng & giá","Thông tin trợ lý dùng để tư vấn. Mục để trống thì trợ lý nói là chưa xác nhận.",pageRooms],rep:["Báo cáo","Công suất và doanh thu phòng theo bảng giá",report],
     set:["Chính sách & cài đặt","Mục để trống thì trợ lý không tự trả lời mà mời khách liên hệ Here.",pageSet],log:["Nhật ký hoạt động","Ai đã làm gì, lúc nào",logPage]}[page];
+  if(page.startsWith("ai:")&&AI[page.slice(3)]){const t=page.slice(3);P=[PAGES.find(x=>x[0]==page)[1],AI[t],()=>aiPage(t)]}
+  else aiShown=null;
   if(!P){page="home";return render(true)}
   $("title").textContent=P[0];$("sub").textContent=P[1];$("pacts").replaceChildren();
   const f=document.activeElement?.id,pos=document.activeElement?.selectionStart;

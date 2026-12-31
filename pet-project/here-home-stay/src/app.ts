@@ -42,7 +42,8 @@ export function createApp(ctx: ChatCtx) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     const embeddable = req.path === '/chat.html' || req.path === '/chat';
-    const ancestors = embeddable ? ["'self'", ...allowed].join(' ') : "'none'";
+    // /chat-admin.html chỉ được nhúng trong chính trang quản trị (/admin.html) cùng domain, không cho domain khác
+    const ancestors = embeddable ? ["'self'", ...allowed].join(' ') : req.path === '/chat-admin.html' ? "'self'" : "'none'";
     res.setHeader('Content-Security-Policy',
       `default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors ${ancestors}`);
     next();

@@ -1,6 +1,7 @@
 # Homestay chat agent: lịch sử phiên bản
 
 ## Chưa phát hành
+- Admin: nhóm "Trợ lý AI" nằm ngay trong giao diện CRM Here (Hội thoại, Kịch bản, Chế độ AI, Knowledge base, Giao diện chat, Câu hỏi thường gặp, Nhúng & tích hợp), không còn nhảy sang trang khác. /chat-admin.html chỉ nhúng được trong cùng domain.
 - Admin gộp CRM Here VT: /admin.html là lịch phòng, đơn, khách, yêu cầu, phòng & giá, báo cáo, nhật ký (giao diện CRM); Hội thoại và cài đặt AI chuyển sang /chat-admin.html. Một domain, một mật khẩu.
 - Yêu cầu đặt phòng từ chat tự vào CRM (đơn "Chờ xác nhận" trên lịch; nếu phòng đã kín, thiếu phòng hoặc không tạo được thì thành "Yêu cầu của khách"). Liên hệ là email thì chỉ nằm ở danh sách chat.
 - /mcp/<MCP_TOKEN> của CRM cũng chạy trên domain chat. Dữ liệu CRM nằm ở crm-db.json cạnh file SQLite.
