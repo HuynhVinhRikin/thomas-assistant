@@ -160,3 +160,25 @@ test('CONV-01e (live 0.3.3): "ở 2 đêm", "tới 17", "2 đứa", chỗ làm v
   assert.match(q.reply, /15\/01\/2099 → 17\/01\/2099/);
   assert.equal((ctx.db.prepare('SELECT COUNT(*) c FROM bookings').get() as any).c, 0);
 });
+
+test('Nhớ thông tin khách trong cuộc chat: SĐT đưa từ trước, đặt đơn thứ 2, tra đơn không hỏi lại', async () => {
+  const { ctx } = ctxWith({});
+  const show = (r: any, m: string) => { if (process.env.SHOW) console.log(`> ${m}\n${r.source} ${r.state}: ${r.reply}\n`); return r; };
+  let id: string | null = null;
+  const go = async (m: string) => { const r: any = show(await say(ctx, id, m), m); id = r.conversationId; return r; };
+  await go('a đi 2 người, sđt a 0912345678 nha, có gì e gọi');
+  let r = await go('đặt phòng Bãi Dứa 12/01/2099 đến 14/01/2099');
+  assert.doesNotMatch(r.reply, /mấy khách/); assert.match(r.reply, /số 0912345678/);
+  r = await go('đồng ý');
+  assert.match(r.reply, /xin tên/); assert.doesNotMatch(r.reply, /số điện thoại/);
+  r = await go('Minh Anh');
+  assert.equal(r.state, 'booking_requested');
+  // đơn thứ 2 cùng cuộc chat: không hỏi lại tên, SĐT, số khách
+  r = await go('đặt thêm phòng Bãi Sau 20/01/2099 đến 21/01/2099');
+  assert.doesNotMatch(r.reply, /mấy khách/); assert.match(r.reply, /tên Minh Anh và số 0912345678/);
+  r = await go('đồng ý');
+  assert.equal(r.state, 'booking_requested');
+  // tra đơn: dùng luôn số đã biết
+  r = await go('kiểm tra đơn của a');
+  assert.doesNotMatch(r.reply, /cho em xin số/); assert.match(r.reply, /0912345678/);
+});

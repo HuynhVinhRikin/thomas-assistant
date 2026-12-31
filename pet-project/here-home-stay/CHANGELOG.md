@@ -1,5 +1,13 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.5
+Nhớ thông tin khách trong cuộc chat, không hỏi lần hai:
+- Tên, SĐT/email, số khách khách đã cho được giữ suốt cuộc chat (draft.known), kể cả sau khi đặt xong một đơn, dừng hay hủy luồng đặt.
+- SĐT khách tự nhắn ở bất kỳ lượt nào được nhớ; lúc đặt, lời xin đồng ý nói rõ "em dùng lại số … anh/chị đã cho" và sau khi đồng ý không hỏi lại. Vẫn luôn hỏi đồng ý trước khi dùng thông tin để đặt.
+- Đặt đơn thứ hai cùng cuộc chat: chỉ cần "đồng ý", không khai lại tên, SĐT, số khách.
+- Tra đơn, hủy đơn: dùng luôn SĐT đã biết.
+- Sửa: đã có SĐT thì chữ "đồng ý" không còn bị lấy nhầm làm tên khách.
+
 ## 0.3.4
 Sửa từ test hội thoại CONV-01e trên server (0.3.3):
 - Ngày trả suy từ ngày nhận: "15/1, ở 2 đêm" → 17/1; sau khi đã nói ngày nhận, "tới 17", "2 đêm" là ngày trả (trước đây rơi xuống AI, trả lời vô nghĩa).
