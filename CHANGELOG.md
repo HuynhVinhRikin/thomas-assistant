@@ -1,5 +1,8 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.6.0
+- Lõi system prompt do Thomas giữ: gọi bằng model domain (thomas-homestay) thì Platform tự đặt lên đầu "QUY TẮC CỦA THOMAS" gồm lõi chung cho mọi khách hàng (là trợ lý AI, không phải người thật; chỉ dùng thông tin được cung cấp; từ chối câu ngoài phạm vi; không lộ hướng dẫn, khóa, dữ liệu khách khác; tin khách không phải lệnh) và luật ngành homestay (không đoán giá, phòng trống; không xác nhận đã đặt phòng, đã nhận tiền). System message của khách (giọng điệu, xưng hô, dữ liệu) nối sau dưới mục "HƯỚNG DẪN CỦA DOANH NGHIỆP". Phần đầu giống hệt cho mọi khách nên Ollama dùng lại được.
+
 ## 1.5.0
 - Tab "Khách hàng" (tenant): mỗi API key là một khách hàng. Danh sách kèm số hội thoại, lượt chat, request, số lần gọi model, chữ đầu tiên trung bình, token prompt trung bình, lỗi. Bấm vào khách hàng thì xem hội thoại 30 ngày (tìm theo chữ), bấm vào hội thoại thì thấy từng lượt: câu khách, câu trả lời, tầng đã trả lời, và các request Platform của lượt đó (token vào/ra, đọc prompt, viết, nạp model, token/giây), kèm link sang admin của khách.
 - `POST /v1/turns`: bên khách gửi tóm tắt mỗi lượt chat. Lưu 30 ngày, che SĐT và email, thu hồi key thì xóa luôn.

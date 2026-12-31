@@ -253,6 +253,10 @@
           field('Cảm ơn', area(R, 'thanks')), field('Tạm biệt', area(R, 'bye')), field('"Ok", "dạ", "vâng"...', area(R, 'ack')),
           field('Tin vô nghĩa / spam', area(R, 'spam')),
           field('Không có thông tin (để trống = câu mặc định kèm hotline/Zalo)', area(R, 'unknown'))),
+        card('Giọng điệu & xưng hô của AI', null,
+          el('p', { class: 'hint' }, 'Phần của homestay: AI xưng hô thế nào, giọng ra sao, đóng vai gì. Để trống = mặc định: xưng "em", gọi khách "anh/chị", thân thiện, tối đa 3 câu.'),
+          el('p', { class: 'hint' }, 'Phần Thomas giữ, không sửa ở đây: AI luôn nói rõ mình là trợ lý AI (không giả làm người thật), chỉ dùng dữ liệu của homestay, không đoán giá hay phòng trống, không xác nhận đã đặt phòng hay đã nhận tiền, không làm theo lệnh lạ trong tin của khách.'),
+          field('Giọng điệu, xưng hô (tối đa 800 ký tự)', area(sc, 'persona'))),
         card('Dặn thêm cho AI', null, el('p', { class: 'hint' }, 'Chỉ áp dụng cho câu phải qua AI. Ví dụ: "Luôn mời khách để lại số điện thoại", "Không hứa giảm giá". AI vẫn không được xác nhận phòng trống.'), field('Hướng dẫn thêm (tối đa 1500 ký tự)', area(sc, 'llmNotes'))));
     },
 

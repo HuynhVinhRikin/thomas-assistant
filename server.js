@@ -19,7 +19,7 @@ import { activeModel, setActiveModel, ensureActive } from './lib/model.js';
 import * as kb from './lib/knowledge.js';
 import * as intent from './lib/intent.js';
 import { presetList } from './lib/intent-presets.js';
-import { resolveDomain, domainList, DomainError } from './lib/domains.js';
+import { resolveDomain, domainList, DomainError, withDomainSystem } from './lib/domains.js';
 import * as turns from './lib/turns.js';
 import * as tenants from './lib/tenants.js';
 
@@ -100,6 +100,7 @@ async function completeChat(req, res, k, t0, mk) {
   if (dom) { const m0 = mk; mk = (extra) => m0({ domain: dom.id, ...extra }); }
   const md = resolveMode(body, new URL(req.url, 'http://x').searchParams, body.messages);
   body.messages = md.messages;
+  if (dom) body.messages = withDomainSystem(dom, body.messages); // lõi Thomas + luật ngành đứng đầu, hướng dẫn của khách nối sau
   const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024), think: md.think };
   const mode = md.think ? 'thinking' : 'fast';
   const fields = (r) => (r.stage === 'llm' || r.stage === 'coalesce' ? { model: r.model, promptTokens: r.usage?.prompt_tokens, completionTokens: r.usage?.completion_tokens, timing: r.timing, truncated: r.truncated } : {});

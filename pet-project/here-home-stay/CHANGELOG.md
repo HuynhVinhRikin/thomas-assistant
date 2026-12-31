@@ -1,5 +1,8 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.8
+- Tách system prompt: chủ nhà nhập "Giọng điệu & xưng hô của AI" ở admin (tab Kịch bản; trống = xưng "em", gọi "anh/chị", tối đa 3 câu). Lõi quy tắc (là AI, không bịa, không xác nhận phòng/tiền...) do Thomas giữ: gọi Platform bằng thomas-homestay thì Platform ghép, gọi thẳng model khác thì chat tự ghép. Luật được gộp gọn: prompt ngắn hơn khoảng 17%.
+
 ## 0.2.7
 - Mọi request gửi Thomas Platform (ý định, vector, model) gắn mã hội thoại và mã lượt; xong mỗi lượt gửi tóm tắt (câu khách, câu trả lời, tầng, thời gian) qua `POST /v1/turns` để xem ở tab "Khách hàng" của Platform. Không chờ, lỗi thì bỏ qua. Tắt bằng PLATFORM_TURN_LOG=off.
 

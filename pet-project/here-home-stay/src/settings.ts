@@ -12,6 +12,8 @@ export const ScriptsSchema = z.object({
     spam: z.string().max(400).default('Dạ em chưa hiểu ý anh/chị ạ. Anh/chị nhắn rõ hơn giúp em, hoặc chọn một gợi ý bên dưới nhé.'),
     unknown: z.string().max(600).default(''), // trống = câu mặc định "chưa có thông tin xác nhận" kèm liên hệ
   }).prefault({}),
+  /** Giọng điệu, xưng hô, vai trò của AI. Trống = mặc định (DEFAULT_PERSONA). Lõi quy tắc do Thomas giữ, không sửa ở đây. */
+  persona: z.string().max(800).default(''),
   /** Dặn thêm cho AI (chỉ dùng khi câu hỏi phải qua AI). */
   llmNotes: z.string().max(1500).default(''),
   routing: z.object({

@@ -635,8 +635,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       const note = fact ? draftNote + '\nTrả lời tự nhiên, tối đa 2 câu, dựa trên dữ kiện đã tra.' : draftNote;
       const related = [...(factNote ? [factNote] : []), ...hits.map((x) => x.text)];
       const system = hits.length || fact
-        ? composeSystem({ notes: scripts.llmNotes, core: coreContext(h), related, draftNote: note, dateNote })
-        : composeSystem({ notes: scripts.llmNotes, core: buildContext(h), draftNote: note, dateNote });
+        ? composeSystem({ persona: scripts.persona, notes: scripts.llmNotes, core: coreContext(h), related, draftNote: note, dateNote })
+        : composeSystem({ persona: scripts.persona, notes: scripts.llmNotes, core: buildContext(h), draftNote: note, dateNote });
       const ck = hist.length === 1 && !draft.active ? `${n}\u0000${createHash('sha1').update(JSON.stringify(h)).digest('hex')}\u0000${system}` : null;
       const cached = ck ? cacheGetA(db, ck) : null;
       if (cached) { source = 'cache'; onDelta?.(cached); return cached; }
