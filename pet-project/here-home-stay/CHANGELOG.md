@@ -1,5 +1,8 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.7
+- Mọi request gửi Thomas Platform (ý định, vector, model) gắn mã hội thoại và mã lượt; xong mỗi lượt gửi tóm tắt (câu khách, câu trả lời, tầng, thời gian) qua `POST /v1/turns` để xem ở tab "Khách hàng" của Platform. Không chờ, lỗi thì bỏ qua. Tắt bằng PLATFORM_TURN_LOG=off.
+
 ## 0.2.6
 - Trần câu trả lời của AI mặc định 160 token (trước 400): đủ 2–3 câu, viết nhanh hơn vài giây trên CPU. Câu bị cắt vì chạm trần thì lùi về câu trọn gần nhất, khách không thấy câu cụt. Chỉnh bằng MAX_OUTPUT_TOKENS hoặc chế độ trả lời trong admin.
 

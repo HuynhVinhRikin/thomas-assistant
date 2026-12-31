@@ -154,3 +154,31 @@ test('INT-09 gọi model vector kèm keep_alive (mặc định 24h) để Ollama
   await call('POST', '/v1/intent', { key, body: { text: 'giá phòng bao nhiêu' } });
   assert.equal(lastEmbed.keep_alive, '24h');
 });
+
+test('TEN-01 /v1/turns lưu lượt chat (che SĐT), trang tenant nối lượt với request qua mã hội thoại', async () => {
+  const key = await newKey('tenant-here');
+  const id = await keyId('tenant-here');
+  await call('PUT', '/v1/intent/set', { key, body: SET });
+  const r = await fetch(base + '/v1/intent', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key, 'x-thomas-conversation': 'conv-1', 'x-thomas-turn': '7' }, body: JSON.stringify({ text: 'hủy booking' }) });
+  assert.equal(r.status, 200);
+  const bad = await call('POST', '/v1/turns', { key, body: { conversation_id: 'x y', turn_id: '1', question: 'a' } });
+  assert.equal(bad.status, 400);
+  const ok = await call('POST', '/v1/turns', { key, body: { conversation_id: 'conv-1', turn_id: '7', question: 'hủy đơn giúp mình, sđt 0912 345 678', reply: 'Dạ em tìm đơn ạ.', source: 'cancel', ms: 820, admin_url: 'https://chat.example/admin.html#ai:chats' } });
+  assert.equal(ok.status, 200);
+  assert.equal((await call('POST', '/v1/turns', { body: { conversation_id: 'c', turn_id: '1', question: 'a' } })).status, 401);
+
+  const list = (await call('GET', '/api/admin/tenants?range=24h', { admin: true })).json;
+  const t = list.tenants.find((x) => x.id === id);
+  assert.equal(t.conversations, 1); assert.equal(t.turns, 1); assert.ok(t.requests >= 1);
+  const convs = (await call('GET', `/api/admin/tenants/${id}/conversations`, { admin: true })).json;
+  assert.equal(convs.conversations[0].id, 'conv-1'); assert.equal(convs.conversations[0].requests, 1);
+  assert.equal((await call('GET', `/api/admin/tenants/${id}/conversations?q=không-có`, { admin: true })).json.conversations.length, 0);
+  const c = (await call('GET', `/api/admin/tenants/${id}/conversations/conv-1`, { admin: true })).json;
+  assert.equal(c.link, 'https://chat.example/admin.html#ai:chats');
+  assert.match(c.turns[0].question, /\[sđt\]/); assert.doesNotMatch(c.turns[0].question, /0912/);
+  assert.equal(c.turns[0].requests.length, 1); assert.equal(c.turns[0].requests[0].stage, 'intent');
+  assert.equal((await call('GET', '/api/admin/tenants/' + id + '/conversations/conv-1')).status, 401, 'cần quyền admin');
+
+  assert.equal((await call('DELETE', '/api/admin/keys/' + id, { admin: true })).status, 200);
+  assert.equal((await call('GET', `/api/admin/tenants/${id}/conversations/conv-1`, { admin: true })).status, 404, 'thu hồi key thì xóa luôn nội dung chat');
+});

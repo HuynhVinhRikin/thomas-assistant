@@ -38,6 +38,8 @@ export interface Config {
   intentMode: 'shadow' | 'off';
   /** Tên model theo domain khi gọi Thomas Platform (LLM_BASE_URL). Gói sẵn bộ ý định + câu đệm homestay. Để trống thì gửi LLM_MODEL như cũ. */
   thomasModel: string;
+  /** Gửi tóm tắt từng lượt chat sang Platform (trang Khách hàng): on (mặc định) | off */
+  turnLog: 'on' | 'off';
 }
 
 const num = (v: string | undefined, d: number) => {
@@ -89,6 +91,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sheetSyncSeconds: num(env.SHEET_SYNC_SECONDS, 60),
     intentMode: (env.INTENT_MODE || 'shadow').toLowerCase() === 'off' ? 'off' : 'shadow',
     thomasModel: (env.THOMAS_MODEL ?? 'thomas-homestay').trim(),
+    turnLog: (env.PLATFORM_TURN_LOG || 'on').toLowerCase() === 'off' ? 'off' : 'on',
   };
   if (cfg.llmMode === 'live') {
     const missing = [!cfg.llmProvider && 'LLM_PROVIDER', !cfg.llmModel && 'LLM_MODEL', !cfg.llmApiKey && 'LLM_API_KEY'].filter(Boolean);

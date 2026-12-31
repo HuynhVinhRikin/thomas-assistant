@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { traceHeaders } from './trace.js';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 import type { Homestay } from './knowledge.js';
@@ -89,7 +90,7 @@ export function kbStale(db: Db, docs: { id: string; title: string; text: string 
   try { return JSON.parse(row.value).hash !== docsHash(docs); } catch { return null; }
 }
 
-const authHeaders = (cfg: Config) => ({ 'content-type': 'application/json', authorization: `Bearer ${cfg.llmApiKey}` });
+const authHeaders = (cfg: Config) => ({ 'content-type': 'application/json', authorization: `Bearer ${cfg.llmApiKey}`, ...traceHeaders() });
 
 /** Gửi tài liệu lên platform, lưu gói nhận về. Mỗi lần thành công tốn 1 lượt trong hạn mức năm của key. */
 export async function dumpKnowledge(cfg: Config, db: Db, docs: { id: string; title: string; text: string }[], fetchImpl: typeof fetch = fetch) {

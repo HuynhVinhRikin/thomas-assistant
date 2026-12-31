@@ -1,5 +1,10 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.5.0
+- Tab "Khách hàng" (tenant): mỗi API key là một khách hàng. Danh sách kèm số hội thoại, lượt chat, request, số lần gọi model, chữ đầu tiên trung bình, token prompt trung bình, lỗi. Bấm vào khách hàng thì xem hội thoại 30 ngày (tìm theo chữ), bấm vào hội thoại thì thấy từng lượt: câu khách, câu trả lời, tầng đã trả lời, và các request Platform của lượt đó (token vào/ra, đọc prompt, viết, nạp model, token/giây), kèm link sang admin của khách.
+- `POST /v1/turns`: bên khách gửi tóm tắt mỗi lượt chat. Lưu 30 ngày, che SĐT và email, thu hồi key thì xóa luôn.
+- Header `x-thomas-conversation` / `x-thomas-turn` trên mọi request (`/v1/chat/completions`, `/v1/intent`, `/v1/knowledge/query-vector`): Monitor ghi lại để nối request với lượt chat.
+
 ## 1.4.1
 - Model vector (tìm đoạn liên quan, chấm ý định) được giữ trong RAM theo cùng thông số "Giữ model trong RAM" (mặc định 24h). Trước đây Ollama tắt nó sau 5 phút, khách nhắn sau khi nghỉ phải chờ nạp lại 6–13 giây.
 - `/v1/chat/completions` báo `finish_reason: "length"` khi câu bị cắt vì chạm max_tokens (trước luôn là `stop`), để bên gọi biết mà xử lý.

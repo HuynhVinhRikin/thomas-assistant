@@ -1,5 +1,6 @@
 import type { Config } from './config.js';
 import { platformBase } from './kb.js';
+import { traceHeaders } from './trace.js';
 
 /** Kết quả phân loại ý định từ Platform (POST /v1/intent). Đang chạy song song: chỉ ghi lại, chưa đổi câu trả lời. */
 export interface IntentShadow { intent: string | null; score: number; level: 'high' | 'mid' | 'low'; top?: { intent: string; score: number }[]; ms: number; filler?: string | null; fillerAfterMs?: number | null }
@@ -13,7 +14,7 @@ export async function classifyRemote(cfg: Config, text: string, fetchImpl: typeo
   try {
     const res = await fetchImpl(`${platformBase(cfg)}/intent`, {
       method: 'POST', signal: AbortSignal.timeout(timeoutMs),
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.llmApiKey}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.llmApiKey}`, ...traceHeaders() },
       body: JSON.stringify({ text: text.slice(0, 300), ...(cfg.thomasModel ? { model: cfg.thomasModel } : {}) }),
     });
     if (!res.ok) return null;

@@ -11,6 +11,7 @@ import { effectiveDailyLimit, getScripts } from './settings.js';
 import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, type AvailResult } from './availability.js';
 import { canon, fixTypos, isOffTopic } from './text.js';
 import { classifyRemote } from './intent-remote.js';
+import { traceStore, reportTurn } from './trace.js';
 import { hybridRetrieve } from './kb.js';
 import { composeSystem } from './prompt.js';
 
@@ -533,7 +534,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   let lastBooking = conv.last_booking_id;
   let bookingRequestId: string | null = null;
 
-  db.prepare('INSERT INTO messages(conversation_id, role, content, created_at) VALUES(?,?,?,?)').run(convId, 'user', message, ts);
+  const userMsgId = Number(db.prepare('INSERT INTO messages(conversation_id, role, content, created_at) VALUES(?,?,?,?)').run(convId, 'user', message, ts).lastInsertRowid);
+  traceStore.enterWith({ conv: convId, turn: String(userMsgId) }); // từ đây mọi request gửi Platform mang mã hội thoại + lượt
   bumpUsage(db, cfg, clock, 0, 0, 1);
 
   const t0 = Date.now();
@@ -864,6 +866,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   const ins = db.prepare('INSERT INTO messages(conversation_id, role, content, created_at, source, ms, timings) VALUES(?,?,?,?,?,?,?)').run(convId, 'assistant', reply, ts2, source, ms, JSON.stringify({ ...tm, code: Math.max(0, ms - Object.values(tm).reduce((a, b) => a + b, 0)) }));
   const asstId = Number(ins.lastInsertRowid);
   void intentP.then((it) => { if (it) try { db.prepare('UPDATE messages SET intent = ? WHERE id = ?').run(JSON.stringify(it), asstId); } catch { /* phiên đã bị xóa */ } });
+  void reportTurn(cfg, { conversation_id: convId, turn_id: String(userMsgId), question: message, reply, source, ms, admin_url: `${cfg.appOrigin}/admin.html#ai:chats` }, ctx.fetchImpl ?? fetch);
   db.prepare('UPDATE conversations SET state = ?, draft = ?, last_booking_id = ?, msg_count = msg_count + 2, updated_at = ? WHERE id = ?')
     .run(state, JSON.stringify(draft), lastBooking, ts2, convId);
   if (humanRequested) db.prepare('UPDATE conversations SET human_requested_at = ? WHERE id = ?').run(ts2, convId);

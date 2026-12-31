@@ -20,6 +20,8 @@ import * as kb from './lib/knowledge.js';
 import * as intent from './lib/intent.js';
 import { presetList } from './lib/intent-presets.js';
 import { resolveDomain, domainList, DomainError } from './lib/domains.js';
+import * as turns from './lib/turns.js';
+import * as tenants from './lib/tenants.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 
@@ -43,7 +45,7 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const ip = (req) => (TRUST_PROXY && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())) || req.socket.remoteAddress || '?';
 const secure = (req) => TRUST_PROXY && req.headers['x-forwarded-proto'] === 'https';
 
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-thomas-conversation, x-thomas-turn', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 
 // rate limit cửa sổ trượt 60s theo key
 const hits = new Map();
@@ -69,13 +71,17 @@ function serveStatic(req, res, pathname) {
   return true;
 }
 
+// Mã hội thoại / lượt chat bên gọi gắn vào header: Monitor ghi lại để trang tenant nối request với lượt chat
+const tr = (req) => { const conv = turns.cleanId(req.headers['x-thomas-conversation']), turn = turns.cleanId(req.headers['x-thomas-turn']); return conv ? { conv, ...(turn ? { turn } : {}) } : {}; };
+
 // ---------- /v1/chat/completions (tương thích OpenAI) ----------
 async function chatCompletions(req, res) {
   const t0 = Date.now();
   const token = bearer(req);
   const k = isAdmin(req) ? { id: 'admin', name: 'admin' } : keys.verifyKey(token);
   if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
-  const mk = (extra) => metrics.record({ keyId: k.id, keyName: k.name, ...extra });
+  const trace = tr(req);
+  const mk = (extra) => metrics.record({ keyId: k.id, keyName: k.name, ...trace, ...extra });
   const wait = rateLimit(k.id);
   if (wait) { mk({ stage: 'error', ms: Date.now() - t0, status: 429 }); return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) }); }
 
@@ -147,17 +153,17 @@ async function knowledge(req, res, pathname) {
     if (pathname === '/v1/knowledge/dump' && req.method === 'POST') {
       const b = await readJson(req, kb.kbConfig.maxBodyBytes);
       const out = await kb.dump(k, b.documents);
-      metrics.record({ keyId: k.id, keyName: k.name, stage: 'embed', ms: Date.now() - t0, tokens: 0 });
+      metrics.record({ keyId: k.id, keyName: k.name, ...tr(req), stage: 'embed', ms: Date.now() - t0, tokens: 0 });
       return json(res, 200, out, { ...CORS, 'x-dumps-remaining': String(out.quota.remaining) });
     }
     if (pathname === '/v1/knowledge/query-vector' && req.method === 'POST') {
       const out = await kb.queryVector(k, await readJson(req));
-      metrics.record({ keyId: k.id, keyName: k.name, stage: 'embed', ms: Date.now() - t0, tokens: 0 });
+      metrics.record({ keyId: k.id, keyName: k.name, ...tr(req), stage: 'embed', ms: Date.now() - t0, tokens: 0 });
       return json(res, 200, out, CORS);
     }
   } catch (e) {
     if (!(e instanceof kb.KbError)) throw e;
-    metrics.record({ keyId: k.id, keyName: k.name, stage: 'error', ms: Date.now() - t0, status: e.status });
+    metrics.record({ keyId: k.id, keyName: k.name, ...tr(req), stage: 'error', ms: Date.now() - t0, status: e.status });
     return json(res, e.status, { error: { code: e.code, message: e.message, ...e.extra } }, CORS);
   }
   return err(res, 404, 'not_found', 'Không tìm thấy', CORS);
@@ -177,7 +183,7 @@ async function intentApi(req, res, pathname) {
       // Gọi theo domain mà key chưa có bộ ý định: tự gắn bộ mẫu của domain, bên khách không phải cài gì
       if (dom && !intent.getSet(k.id)) await intent.applyPreset(k.id, dom.preset);
       const out = await intent.classify(k, body);
-      metrics.record({ keyId: k.id, keyName: k.name, stage: 'intent', ms: Date.now() - t0, tokens: 0 });
+      metrics.record({ keyId: k.id, keyName: k.name, ...tr(req), stage: 'intent', ms: Date.now() - t0, tokens: 0 });
       return json(res, 200, out, CORS);
     }
     if (pathname === '/v1/intent/set' && req.method === 'GET') {
@@ -187,7 +193,7 @@ async function intentApi(req, res, pathname) {
     if (pathname === '/v1/intent/set' && req.method === 'PUT') return json(res, 200, await intent.putSet(k.id, await readJson(req, 256 * 1024)), CORS);
   } catch (e) {
     if (!(e instanceof intent.IntentError) && !(e instanceof kb.KbError) && !(e instanceof DomainError)) throw e;
-    metrics.record({ keyId: k.id, keyName: k.name, stage: 'error', ms: Date.now() - t0, status: e.status });
+    metrics.record({ keyId: k.id, keyName: k.name, ...tr(req), stage: 'error', ms: Date.now() - t0, status: e.status });
     return err(res, e.status, e.code, e.message, CORS);
   }
   return err(res, 404, 'not_found', 'Không tìm thấy', CORS);
@@ -307,6 +313,14 @@ async function admin(req, res, pathname) {
     catch (e) { if (e instanceof kb.KbError) return err(res, e.status, e.code, e.message); throw e; }
   }
   // Ý định: admin sửa bộ câu mẫu cho từng key, gõ thử, xem log
+  if (pathname === '/api/admin/tenants' && m === 'GET') return json(res, 200, tenants.list(keys.listKeys(), new URL(req.url, 'http://x').searchParams.get('range')));
+  const tm = pathname.match(/^\/api\/admin\/tenants\/([a-f0-9]{6,12})(?:\/conversations(?:\/([\w.:-]{1,80}))?)?$/);
+  if (tm && m === 'GET') {
+    const key = keys.listKeys().find((k) => k.id === tm[1]);
+    if (!key) return err(res, 404, 'not_found', 'Không có key này');
+    if (tm[2]) { const c = tenants.conversation(key, tm[2]); return c ? json(res, 200, c) : err(res, 404, 'not_found', 'Không có hội thoại này (có thể đã quá 30 ngày)'); }
+    return json(res, 200, tenants.conversations(key, new URL(req.url, 'http://x').searchParams.get('q') || ''));
+  }
   if (pathname === '/api/admin/intents' && m === 'GET') {
     return json(res, 200, { presets: presetList(), keys: keys.listKeys().map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, set: intent.getSet(k.id), stats: intent.statsOf(k.id) })) });
   }
@@ -327,7 +341,7 @@ async function admin(req, res, pathname) {
     }
   }
   const del = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})$/);
-  if (del && m === 'DELETE') return keys.revokeKey(del[1]) ? json(res, 200, { ok: true }) : err(res, 404, 'not_found', 'Không có key này');
+  if (del && m === 'DELETE') { if (!keys.revokeKey(del[1])) return err(res, 404, 'not_found', 'Không có key này'); turns.deleteKey(del[1]); return json(res, 200, { ok: true }); } // thu hồi key thì xóa luôn nội dung chat đã lưu
   return err(res, 404, 'not_found', 'Không tìm thấy');
 }
 
@@ -356,6 +370,14 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/v1/chat/completions' && req.method === 'POST') return await chatCompletions(req, res);
     if (pathname.startsWith('/v1/knowledge/')) return await knowledge(req, res, pathname);
     if (pathname === '/v1/intent' || pathname === '/v1/intent/set') return await intentApi(req, res, pathname);
+    if (pathname === '/v1/turns' && req.method === 'POST') {
+      const k = keys.verifyKey(bearer(req));
+      if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
+      const wait = rateLimit('turns:' + k.id);
+      if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
+      try { return json(res, 200, turns.record(k, await readJson(req, 64 * 1024)), CORS); }
+      catch (e) { if (e instanceof turns.TurnError) return err(res, e.status, e.code, e.message, CORS); throw e; }
+    }
     if (pathname.startsWith('/api/admin/')) return await admin(req, res, pathname);
     err(res, 404, 'not_found', 'Không tìm thấy');
   } catch (e) {

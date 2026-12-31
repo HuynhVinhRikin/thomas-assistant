@@ -84,7 +84,7 @@
   <p class="sub">Chạy Qwen3 0.6B trên server riêng, mở API tương thích OpenAI cho người khác dùng. Câu hỏi đi qua lớp lọc và cache trước, chỉ câu thật sự cần mới vào LLM.</p>
 
   <div class="tabs" role="tablist" id="tabs">
-    <button data-go="home">Tổng quan</button><button data-go="chat">Chat thử</button><button data-go="lab">Phòng lab<span class="dot" id="labDot" hidden></span></button><button data-go="mon">Monitor</button><button data-go="ana">Phân tích</button><button data-go="keys">API keys</button><button data-go="kb">Knowledge base</button><button data-go="intent">Ý định</button><button data-go="api">Thử nhanh &amp; API</button>
+    <button data-go="home">Tổng quan</button><button data-go="chat">Chat thử</button><button data-go="lab">Phòng lab<span class="dot" id="labDot" hidden></span></button><button data-go="tenant">Khách hàng</button><button data-go="mon">Monitor</button><button data-go="ana">Phân tích</button><button data-go="keys">API keys</button><button data-go="kb">Knowledge base</button><button data-go="intent">Ý định</button><button data-go="api">Thử nhanh &amp; API</button>
   </div>
 
   <section class="card" id="modelCard" data-tab="home">
@@ -210,6 +210,20 @@
       <div class="row"><select id="inLevel"><option value="mid">Lưng chừng (mid): nên thêm câu mẫu</option><option value="low">Không khớp (low)</option><option value="high">Chắc chắn (high)</option><option value="">Tất cả</option></select></div>
       <div class="tw" style="margin-top:8px"><table><thead><tr><th>Lúc</th><th>Câu (đã che SĐT)</th><th>Ý định gần nhất</th><th class="num">Điểm</th><th>Mức</th></tr></thead><tbody id="inLog"></tbody></table></div>
     </div>
+  </section>
+
+  <section class="card" id="tnSec" data-tab="tenant">
+    <div class="mon-head"><h2 style="margin:0" id="tnTitle">Khách hàng (tenant)</h2><div class="row"><button class="btn" id="tnBack" hidden>← Quay lại</button><div class="seg" id="tnRange"></div></div></div>
+    <p class="muted" id="tnSub">Mỗi API key là một khách hàng. Bấm vào một dòng để xem hội thoại và tốc độ riêng của khách đó.</p>
+    <div id="tnList"><div class="tw"><table><thead><tr><th>Khách hàng</th><th class="num">Hội thoại</th><th class="num">Lượt chat</th><th class="num">Request</th><th class="num">Gọi model</th><th class="num">Chữ đầu TB</th><th class="num">Token prompt TB</th><th class="num">Lỗi</th><th>Gần nhất</th></tr></thead><tbody id="tnRows"></tbody></table></div></div>
+    <div id="tnOne" hidden>
+      <div class="grid" id="tnKpi" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:14px"><input id="tnQ" placeholder="Tìm trong câu khách / câu trả lời" style="flex:1;min-width:220px"><button class="btn" id="tnMon">Xem Monitor của khách này</button></div>
+      <div class="tw" style="margin-top:10px"><table><thead><tr><th>Lúc</th><th>Câu đầu tiên</th><th class="num">Lượt</th><th class="num">Gọi model</th><th class="num">Token</th><th class="num">Lượt chậm nhất</th><th class="num">Lỗi</th></tr></thead><tbody id="tnConvs"></tbody></table></div>
+      <p class="muted" id="tnConvNote" style="margin-top:8px"></p>
+    </div>
+    <div id="tnConv" hidden></div>
+    <p class="muted" style="margin-top:14px">Nội dung chat do bên khách gửi qua <code>POST /v1/turns</code>, đã che số điện thoại và email, giữ 30 ngày; thu hồi key thì xóa luôn. Số đo request lấy từ Monitor (giữ 50.000 request gần nhất, nên lượt rất cũ có thể không còn số đo).</p>
   </section>
 
   <section class="card" id="tuneSec" data-tab="mon">
@@ -804,8 +818,80 @@ $('inTestBtn').onclick = async () => {
 };
 $('inTest').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('inTestBtn').click(); });
 
+// ---------- Khách hàng (tenant) ----------
+let tnRange = '24h', tnKey = null, tnKeyName = '', tnQTimer;
+const tnAgo = (t) => (t ? new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—');
+const tnMs = (n) => (n == null ? '—' : fmtMs(n));
+const SRC_VN = { llm: 'AI trả lời', cache: 'cache', data: 'dữ liệu', data_multi: 'dữ liệu (nhiều ý)', smalltalk: 'câu chào', offtopic: 'ngoài chủ đề', spam: 'tin rác', booking: 'đặt phòng', avail: 'phòng trống', lookup: 'tra đơn', cancel: 'hủy đơn', handoff: 'chuyển chủ nhà', llm_error: 'AI lỗi', llm_guard: 'bộ lọc chặn' };
+function tnView(v) { $('tnList').hidden = v !== 'list'; $('tnOne').hidden = v !== 'one'; $('tnConv').hidden = v !== 'conv'; $('tnBack').hidden = v === 'list'; $('tnRange').hidden = v !== 'list'; }
+function tnSeg() {
+  const box = $('tnRange'); box.replaceChildren();
+  for (const [v, l] of [['1h', '1 giờ'], ['24h', '24 giờ'], ['7d', '7 ngày'], ['30d', '30 ngày']]) {
+    const b = monEl('button', l); b.setAttribute('aria-pressed', String(v === tnRange)); b.onclick = () => { tnRange = v; tnLoad(); }; box.append(b);
+  }
+}
+async function tnLoad() {
+  tnSeg(); tnView('list'); tnKey = null; $('tnTitle').textContent = 'Khách hàng (tenant)';
+  $('tnSub').textContent = 'Mỗi API key là một khách hàng. Bấm vào một dòng để xem hội thoại và tốc độ riêng của khách đó.';
+  const j = await api('/api/admin/tenants?range=' + tnRange);
+  const tb = $('tnRows'); tb.replaceChildren();
+  for (const t of j.tenants) {
+    const tr = monRow(tb, [t.name, { text: t.conversations, num: 1 }, { text: t.turns, num: 1 }, { text: t.requests, num: 1 }, { text: t.llmRequests, num: 1 }, { text: tnMs(t.llmTtfb), num: 1, cls: t.llmTtfb ? msCls(t.llmTtfb) : '' }, { text: t.promptTokensAvg ?? '—', num: 1 }, { text: t.errors, num: 1, cls: t.errors ? 'slow' : '' }, tnAgo(t.lastAt)]);
+    tr.style.cursor = 'pointer'; tr.onclick = () => tnOpen(t.id, t.name, t);
+  }
+  if (!j.tenants.length) monRow(tb, [{ text: 'Chưa có API key nào.', cls: 'muted' }]);
+}
+async function tnOpen(id, name, t) {
+  tnKey = id; tnKeyName = name; tnView('one');
+  $('tnTitle').textContent = name; $('tnSub').textContent = `Hội thoại 30 ngày gần nhất. Số đo bên dưới tính trong ${tnRange}.`;
+  if (t) $('tnKpi').replaceChildren(...[['Hội thoại', t.conversations], ['Lượt chat', t.turns], ['Request', t.requests], ['Gọi model', t.llmRequests], ['Chữ đầu tiên TB', tnMs(t.llmTtfb)], ['Model TB (cả câu)', t.llmRequests ? fmtMs(t.llmAvg) : '—'], ['Token prompt TB', t.promptTokensAvg ?? '—'], ['Tỉ lệ lỗi', (t.errorRate * 100).toFixed(1) + '%']]
+    .map(([k, v]) => { const d = monEl('div', null, 'stat'); d.append(monEl('b', String(v)), monEl('span', k)); return d; }));
+  await tnConvs();
+}
+async function tnConvs() {
+  const j = await api(`/api/admin/tenants/${tnKey}/conversations?q=${encodeURIComponent($('tnQ').value)}`);
+  const tb = $('tnConvs'); tb.replaceChildren();
+  for (const c of j.conversations) {
+    const tr = monRow(tb, [tnAgo(c.lastAt), c.first, { text: c.turns, num: 1 }, { text: c.llmCalls, num: 1 }, { text: c.tokens || '—', num: 1 }, { text: tnMs(c.slowestMs), num: 1, cls: msCls(c.slowestMs) }, { text: c.errors, num: 1, cls: c.errors ? 'slow' : '' }]);
+    tr.style.cursor = 'pointer'; tr.onclick = () => tnConvOpen(c.id);
+  }
+  if (!j.conversations.length) monRow(tb, [{ text: $('tnQ').value ? 'Không có hội thoại khớp.' : 'Chưa có hội thoại. Bên khách cần gửi POST /v1/turns sau mỗi lượt (chat Here VT từ bản 0.2.7 tự gửi).', cls: 'muted' }]);
+  $('tnConvNote').textContent = j.total > j.conversations.length ? `Hiện 300 / ${j.total} hội thoại mới nhất.` : '';
+}
+async function tnConvOpen(cid) {
+  const j = await api(`/api/admin/tenants/${tnKey}/conversations/${encodeURIComponent(cid)}`);
+  tnView('conv'); $('tnTitle').textContent = tnKeyName + ' · hội thoại';
+  $('tnSub').textContent = 'Mỗi lượt: câu khách, câu trả lời, tầng đã trả lời, và các request Platform của lượt đó.';
+  const box = $('tnConv'); box.replaceChildren();
+  const head = monEl('div', null, 'row'); head.append(monEl('span', 'Mã hội thoại: ' + j.id, 'muted'));
+  if (j.link) { const a = monEl('a', 'Mở ở trang admin của khách ↗', 'btn'); a.href = j.link; a.target = '_blank'; a.rel = 'noopener'; head.append(a); }
+  box.append(head);
+  const reqTable = (rs) => {
+    const w = monEl('div', null, 'tw'); const t = document.createElement('table'); t.style.marginTop = '6px';
+    t.innerHTML = '<thead><tr><th>Tầng</th><th class="num">Thời gian</th><th class="num">Chữ đầu tiên</th><th class="num">Token vào / ra</th><th class="num">Đọc prompt</th><th class="num">Viết</th><th class="num">Nạp model</th><th class="num">Tốc độ viết</th></tr></thead>';
+    const tb = document.createElement('tbody'); t.append(tb); w.append(t);
+    for (const r of rs) monRow(tb, [r.stage + (r.truncated ? ' (bị cắt)' : '') + (r.status >= 400 ? ' · ' + r.status : ''), { text: fmtMs(r.ms), num: 1, cls: r.status >= 400 ? 'slow' : msCls(r.ms, r.stage) }, { text: tnMs(r.ttfb), num: 1 }, { text: r.promptTokens != null ? `${r.promptTokens} / ${r.completionTokens ?? 0}` : (r.tokens ?? '—'), num: 1 }, { text: tnMs(r.prefillMs), num: 1 }, { text: tnMs(r.decodeMs), num: 1 }, { text: r.loadMs ? fmtMs(r.loadMs) : '—', num: 1, cls: r.loadMs > 1000 ? 'slow' : '' }, { text: r.tps ? r.tps + ' token/s' : '—', num: 1 }]);
+    return w;
+  };
+  for (const t of j.turns) {
+    const d = document.createElement('details'); d.className = 'turn'; d.open = true;
+    const sm = document.createElement('summary');
+    sm.append(monEl('b', hhmm(t.at) + ' '), document.createTextNode(t.question.length > 90 ? t.question.slice(0, 90) + '…' : t.question), monEl('span', ` · ${SRC_VN[t.source] || t.source || '?'} · ${tnMs(t.ms)}`, 'muted'));
+    d.append(sm);
+    const q = monEl('p', null); q.append(monEl('b', 'Khách: '), document.createTextNode(t.question)); q.style.margin = '8px 0 4px';
+    const a = monEl('p', null); a.append(monEl('b', 'Trả lời: '), document.createTextNode(t.reply || '—')); a.style.margin = '0 0 6px'; a.style.whiteSpace = 'pre-wrap';
+    d.append(q, a);
+    if (t.requests.length) d.append(reqTable(t.requests)); else d.append(monEl('p', 'Lượt này không gọi Platform (code tự trả lời) hoặc số đo đã hết hạn.', 'muted'));
+    box.append(d);
+  }
+  if (j.other.length) { box.append(monEl('h3', 'Request khác của hội thoại (không khớp lượt nào)')); box.append(reqTable(j.other)); }
+}
+$('tnBack').onclick = () => { if (!$('tnConv').hidden) { tnView('one'); $('tnTitle').textContent = tnKeyName; } else tnLoad(); };
+$('tnQ').addEventListener('input', () => { clearTimeout(tnQTimer); tnQTimer = setTimeout(() => tnConvs().catch(() => {}), 300); });
+$('tnMon').onclick = () => { showTab('mon'); const sel = $('monKey'); if ([...sel.options].some((o) => o.value === tnKey)) { sel.value = tnKey; sel.dispatchEvent(new Event('change')); } };
+
 // ---------- Tab ----------
-const TABS = ['home','chat','lab','mon','ana','keys','kb','intent','api'];
+const TABS = ['home','chat','lab','tenant','mon','ana','keys','kb','intent','api'];
 function showTab(t) {
   if (!TABS.includes(t)) t = 'home';
   document.querySelectorAll('[data-tab]').forEach((el) => { el.hidden = el.dataset.tab !== t; });
@@ -813,6 +899,7 @@ function showTab(t) {
   if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
   if (t === 'lab') labInit();
   if (t === 'intent') inLoad();
+  if (t === 'tenant') tnLoad();
   if (t === 'mon') { tuneLoad().catch(() => {}); tuneLive(); }
 }
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { showTab(b.dataset.go); window.scrollTo({ top: 0 }); }));
