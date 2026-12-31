@@ -1,0 +1,79 @@
+# Chạy toàn bộ:  docker compose up -d --build     Tắt:  docker compose down
+# Lần đầu mất vài phút (tải model ~523 MB). Xem tiến độ: docker compose logs -f model-pull
+# Mật khẩu đăng nhập (đổi bằng file .env cạnh file này: ADMIN_USER, ADMIN_PASSWORD)
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes: [ollama:/root/.ollama]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  model-pull:            # tải model một lần rồi thoát; lần sau thấy có sẵn nên xong ngay
+    image: ollama/ollama:latest
+    depends_on:
+      ollama: { condition: service_healthy }
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "qwen3:0.6b"]
+    restart: "no"
+
+  platform:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      ollama: { condition: service_healthy }
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-thomas-demo-123}
+    ports: ["3000:3000"]
+    volumes:
+      - platform-data:/app/data
+      - shared:/shared
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  homestay:
+    build: ./pet-project/here-home-stay
+    restart: unless-stopped
+    depends_on:
+      platform: { condition: service_healthy }
+    environment:
+      APP_ORIGIN: http://localhost:3200
+      WIDGET_ALLOWED_ORIGINS: http://localhost:3314,http://127.0.0.1:3314
+      LLM_MODE: live
+      LLM_PROVIDER: openai
+      LLM_MODEL: qwen3:0.6b
+      LLM_BASE_URL: http://platform:3000/v1
+      LLM_TIMEOUT_MS: "45000"
+      LLM_TURN_DEADLINE_MS: "60000"
+      MAX_OUTPUT_TOKENS: "300"
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-thomas-demo-123}
+    ports: ["3200:3200"]
+    volumes:
+      - homestay-data:/data
+      - shared:/shared:ro
+
+  landing-herevt:
+    build: ./pet-project/here-home-stay/here-vt-crm
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: http://localhost:3314
+      API_KEY: ${CRM_API_KEY:-herevt-demo-key}
+      MCP_TOKEN: ${CRM_MCP_TOKEN:-herevt-demo-token}
+    ports: ["3314:3314"]
+    volumes: [crm-data:/data]
+
+volumes:
+  ollama:
+  platform-data:
+  homestay-data:
+  crm-data:
+  shared:
