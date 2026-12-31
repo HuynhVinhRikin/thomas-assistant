@@ -1,5 +1,9 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.2
+- Gọi Platform `POST /v1/intent` cho mỗi tin của khách, chạy song song (INTENT_MODE=shadow, mặc định): không chờ, không đổi câu trả lời, chỉ ghi ý định vào tin trả lời. Platform lỗi hoặc chậm (trần 1,5 giây) thì bỏ qua. INTENT_MODE=off để tắt.
+- Admin > Hội thoại: mỗi câu trả lời hiện ý định Platform chấm; bảng "Ý định từ Platform so với bộ định tuyến" để thấy chỗ bộ định tuyến sót hoặc nhầm trước khi bật thật.
+
 ## 0.2.1
 - Chat đọc lịch, đơn và phòng thẳng từ CRM nhúng (công cụ nội bộ, không cần điền địa chỉ CRM trong admin): chủ khoá phòng hoặc tạo đơn tay ở CRM thì chat báo phòng kín; trước đây chat chỉ tính theo đơn nhận qua chat và nói "chưa nối lịch thật".
 - Tra đơn và hủy đơn qua chat cũng đi qua CRM nhúng.

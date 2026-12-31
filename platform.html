@@ -84,7 +84,7 @@
   <p class="sub">Chạy Qwen3 0.6B trên server riêng, mở API tương thích OpenAI cho người khác dùng. Câu hỏi đi qua lớp lọc và cache trước, chỉ câu thật sự cần mới vào LLM.</p>
 
   <div class="tabs" role="tablist" id="tabs">
-    <button data-go="home">Tổng quan</button><button data-go="chat">Chat thử</button><button data-go="lab">Phòng lab<span class="dot" id="labDot" hidden></span></button><button data-go="mon">Monitor</button><button data-go="ana">Phân tích</button><button data-go="keys">API keys</button><button data-go="kb">Knowledge base</button><button data-go="api">Thử nhanh &amp; API</button>
+    <button data-go="home">Tổng quan</button><button data-go="chat">Chat thử</button><button data-go="lab">Phòng lab<span class="dot" id="labDot" hidden></span></button><button data-go="mon">Monitor</button><button data-go="ana">Phân tích</button><button data-go="keys">API keys</button><button data-go="kb">Knowledge base</button><button data-go="intent">Ý định</button><button data-go="api">Thử nhanh &amp; API</button>
   </div>
 
   <section class="card" id="modelCard" data-tab="home">
@@ -189,6 +189,25 @@
     <p class="muted" id="kbEmbed" style="margin-top:8px"></p>
     <table style="margin-top:12px"><thead><tr><th>Key</th><th>Đã dùng / Hạn mức</th><th>Lần dump gần nhất</th><th>Có lượt mới</th><th></th></tr></thead><tbody id="kbRows"></tbody></table>
     <div id="kbHist" hidden style="margin-top:12px"></div>
+  </section>
+
+  <section class="card" id="inSec" data-tab="intent">
+    <h2>Phân loại ý định</h2>
+    <p class="muted">Mỗi API key một bộ ý định. Bên gọi gửi <code>POST /v1/intent {"text": "..."}</code> và nhận ý định, điểm, mức <b>high</b> (làm luôn), <b>mid</b> (nên hỏi lại khách), <b>low</b> (không khớp). Điểm là độ giống với câu mẫu gần nhất, tính bằng model vector hóa.</p>
+    <div class="row" style="margin-top:12px"><select id="inKey" style="flex:1;min-width:220px"></select><select id="inPreset"></select><button class="btn" id="inApply">Dùng bộ mẫu</button></div>
+    <p class="muted" id="inInfo" style="margin-top:8px"></p>
+    <div id="inBody" hidden>
+      <div class="row" style="margin-top:12px"><label class="muted">Ngưỡng high <input id="inHigh" type="number" step="0.01" min="0.1" max="1" style="width:90px"></label><label class="muted">Ngưỡng mid <input id="inMid" type="number" step="0.01" min="0.1" max="1" style="width:90px"></label></div>
+      <h3 style="margin-top:16px">Thử một câu</h3>
+      <div class="row"><input id="inTest" placeholder="vd: coi giùm cái phòng hôm bữa đặt" style="flex:1"><button class="btn primary" id="inTestBtn">Chấm điểm</button></div>
+      <div id="inTestOut" class="muted" style="margin-top:8px"></div>
+      <h3 style="margin-top:16px">Ý định và câu mẫu <span class="muted">(mỗi dòng một câu)</span></h3>
+      <div id="inList"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="inAdd">Thêm ý định</button><button class="btn primary" id="inSave">Lưu và tính lại vector</button><span class="muted" id="inMsg"></span></div>
+      <h3 style="margin-top:18px">Câu khách gần đây</h3>
+      <div class="row"><select id="inLevel"><option value="mid">Lưng chừng (mid): nên thêm câu mẫu</option><option value="low">Không khớp (low)</option><option value="high">Chắc chắn (high)</option><option value="">Tất cả</option></select></div>
+      <div class="tw" style="margin-top:8px"><table><thead><tr><th>Lúc</th><th>Câu (đã che SĐT)</th><th>Ý định gần nhất</th><th class="num">Điểm</th><th>Mức</th></tr></thead><tbody id="inLog"></tbody></table></div>
+    </div>
   </section>
 
   <section class="card" id="tuneSec" data-tab="mon">
@@ -708,14 +727,87 @@ async function benchLoad() {
 $('benchRun').onclick = async () => { try { $('benchMsg').textContent = 'Đang bắt đầu…'; await api('/api/admin/benchmark', 'POST', { backend: $('benchBackend').value }); benchLoad(); } catch (e) { $('benchMsg').textContent = '✗ ' + e.message; } };
 benchLoad();
 
+// ---------- Ý định ----------
+let inData = null, inCur = null;
+const inKeyId = () => $('inKey').value;
+function inRender(set) {
+  $('inBody').hidden = !set;
+  if (!set) { $('inInfo').textContent = 'Key này chưa có bộ ý định: chọn một bộ mẫu rồi bấm "Dùng bộ mẫu".'; return; }
+  $('inInfo').textContent = `${set.intents.length} ý định, ${set.intents.reduce((a, i) => a + i.examples.length, 0)} câu mẫu · cập nhật ${when(set.updatedAt)}${set.ready ? '' : ' · vector cần tính lại'}`;
+  $('inHigh').value = set.thresholds.high; $('inMid').value = set.thresholds.mid;
+  $('inList').replaceChildren(...set.intents.map(inCard));
+}
+function inCard(it) {
+  const d = document.createElement('div'); d.className = 'card'; d.style.cssText = 'padding:12px;margin-top:8px';
+  const r = document.createElement('div'); r.className = 'row';
+  const id = document.createElement('input'); id.value = it.id; id.placeholder = 'id (vd: tra_don)'; id.style.cssText = 'width:160px;flex:none'; id.dataset.f = 'id';
+  const lb = document.createElement('input'); lb.value = it.label; lb.placeholder = 'Tên hiển thị'; lb.style.flex = '1'; lb.dataset.f = 'label';
+  const x = document.createElement('button'); x.className = 'btn'; x.textContent = 'Xóa'; x.onclick = () => d.remove();
+  r.append(id, lb, x);
+  const ta = document.createElement('textarea'); ta.rows = Math.min(8, Math.max(3, it.examples.length)); ta.value = it.examples.join('\n'); ta.style.marginTop = '8px'; ta.dataset.f = 'ex';
+  d.append(r, ta); return d;
+}
+function inCollect() {
+  return { thresholds: { high: Number($('inHigh').value), mid: Number($('inMid').value) },
+    intents: [...$('inList').children].map((d) => ({ id: d.querySelector('[data-f=id]').value.trim(), label: d.querySelector('[data-f=label]').value.trim(), examples: d.querySelector('[data-f=ex]').value.split('\n').map((t) => t.trim()).filter(Boolean) })) };
+}
+async function inLog() {
+  if (!inKeyId()) return;
+  try {
+    const { log } = await api(`/api/admin/keys/${inKeyId()}/intents/log?level=${$('inLevel').value}`);
+    $('inLog').replaceChildren(...(log.length ? log : [null]).map((x) => {
+      const tr = document.createElement('tr');
+      if (!x) { cell(tr, 'Chưa có câu nào.').colSpan = 5; return tr; }
+      cell(tr, when(x.at)); cell(tr, x.text); cell(tr, x.intent); cell(tr, x.score.toFixed(2)).className = 'num'; cell(tr, x.level); return tr;
+    }));
+  } catch {}
+}
+async function inSelect() {
+  const k = inData?.keys.find((x) => x.id === inKeyId());
+  inCur = k?.set ?? null; inRender(inCur); if (inCur) inLog();
+}
+async function inLoad() {
+  try {
+    inData = await api('/api/admin/intents');
+    const keep = inKeyId();
+    $('inKey').replaceChildren(...inData.keys.map((k) => { const o = document.createElement('option'); o.value = k.id; o.textContent = `${k.name} (${k.prefix}…)${k.set ? ` · ${k.stats.total} câu đã chấm` : ' · chưa có bộ ý định'}`; return o; }));
+    if (keep) $('inKey').value = keep;
+    $('inPreset').replaceChildren(...inData.presets.map((p) => { const o = document.createElement('option'); o.value = p.id; o.textContent = `${p.label} (${p.intents} ý định)`; return o; }));
+    if (!inData.keys.length) { $('inInfo').textContent = 'Chưa có API key nào. Tạo key ở tab API keys trước.'; $('inBody').hidden = true; return; }
+    inSelect();
+  } catch (e) { $('inInfo').textContent = 'Lỗi: ' + e.message; }
+}
+$('inKey').onchange = inSelect;
+$('inLevel').onchange = inLog;
+$('inApply').onclick = async () => {
+  if (inCur && !confirm('Thay toàn bộ ý định hiện tại của key này bằng bộ mẫu?')) return;
+  $('inInfo').textContent = 'Đang vector hóa câu mẫu…';
+  try { await api(`/api/admin/keys/${inKeyId()}/intents/preset`, 'POST', { preset: $('inPreset').value }); await inLoad(); } catch (e) { $('inInfo').textContent = 'Lỗi: ' + e.message; }
+};
+$('inAdd').onclick = () => $('inList').append(inCard({ id: '', label: '', examples: [] }));
+$('inSave').onclick = async () => {
+  $('inMsg').textContent = 'Đang lưu và vector hóa…';
+  try { await api(`/api/admin/keys/${inKeyId()}/intents`, 'PUT', inCollect()); $('inMsg').textContent = 'Đã lưu ✓'; await inLoad(); } catch (e) { $('inMsg').textContent = 'Lỗi: ' + e.message; }
+};
+$('inTestBtn').onclick = async () => {
+  const text = $('inTest').value.trim(); if (!text) return;
+  $('inTestOut').textContent = 'Đang chấm…';
+  try {
+    const r = await api(`/api/admin/keys/${inKeyId()}/intents/test`, 'POST', { text });
+    $('inTestOut').textContent = `→ ${r.level.toUpperCase()}${r.intent ? ': ' + r.label : ': không khớp ý nào'} · ${r.top.map((t) => `${t.label} ${t.score.toFixed(2)}`).join(' · ')} · ${r.ms} ms`;
+  } catch (e) { $('inTestOut').textContent = 'Lỗi: ' + e.message; }
+};
+$('inTest').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('inTestBtn').click(); });
+
 // ---------- Tab ----------
-const TABS = ['home','chat','lab','mon','ana','keys','kb','api'];
+const TABS = ['home','chat','lab','mon','ana','keys','kb','intent','api'];
 function showTab(t) {
   if (!TABS.includes(t)) t = 'home';
   document.querySelectorAll('[data-tab]').forEach((el) => { el.hidden = el.dataset.tab !== t; });
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.go === t ? 'true' : 'false'));
   if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
   if (t === 'lab') labInit();
+  if (t === 'intent') inLoad();
   if (t === 'mon') { tuneLoad().catch(() => {}); tuneLive(); }
 }
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { showTab(b.dataset.go); window.scrollTo({ top: 0 }); }));

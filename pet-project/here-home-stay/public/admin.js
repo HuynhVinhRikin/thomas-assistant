@@ -146,6 +146,11 @@
           el('p', { class: 'hint' }, `Trung bình ${avgMs} ms/câu. Chặng chiếm nhiều nhất: `, el('b', {}, worst[1]), '.'));
       };
       const stagePanel = (title, g) => g && g.n ? el('div', { class: 'stg' }, el('h4', {}, `${title} (${g.n} câu)`), stageBar(g.stages, g.avgMs)) : el('p', { class: 'muted' }, `${title}: chưa có số liệu (chỉ đo các câu trả lời từ bản này trở đi).`);
+      const iv = st.intents;
+      const intentBox = iv && iv.n ? el('div', {}, el('p', { class: 'hint' }, `Platform chấm ý định cho ${iv.n} câu, chạy song song nên chưa đổi câu trả lời. Dòng nào ý định một đằng, tầng trả lời một nẻo là chỗ bộ định tuyến có thể đang sót hoặc nhầm.`),
+        el('table', {}, el('tr', {}, ...['Ý định (Platform)', 'Mức', 'Tầng đã trả lời', 'Số câu'].map((h) => el('th', {}, h))),
+          ...iv.groups.map((g) => el('tr', {}, el('td', {}, g.intent || 'không khớp'), el('td', {}, g.level), el('td', {}, SRC[g.source] || g.source), el('td', {}, String(g.n))))))
+        : el('p', { class: 'muted' }, 'Chưa có số liệu ý định. Cần: chat chạy chế độ live qua Platform, và API key của chat đã có bộ ý định ở /platform → tab Ý định.');
       const slowBox = el('div', {}, stagePanel('Câu phải gọi AI', st.stages?.llm), stagePanel('Câu code tự trả lời', st.stages?.code));
       const byTbl = el('table', {}, el('tr', {}, ...['Tầng trả lời', 'Số câu', 'TB', 'Chậm nhất'].map((h) => el('th', {}, h))),
         ...st.bySource.map((r) => el('tr', {}, el('td', {}, SRC[r.source] || r.source), el('td', {}, String(r.n)), el('td', {}, r.avgMs == null ? '—' : r.avgMs + ' ms'), el('td', {}, r.maxMs == null ? '—' : r.maxMs + ' ms'))));
@@ -184,6 +189,7 @@
           const meta = [clock(m.createdAt)];
           if (mine && m.ms != null) meta.push(m.ms + ' ms');
           const sb = mine && m.timings ? stageBar(m.timings, m.ms, true) : null;
+          if (mine && m.intent) meta.push(`ý định: ${m.intent.intent || 'không khớp'} ${m.intent.score.toFixed(2)} (${m.intent.level})`);
           body.append(el('div', { class: 'brow ' + (mine ? 'bot' : 'cus') },
             mine ? '' : avatar(id, 'K', 'sm'),
             el('div', { class: 'bcol' },
@@ -225,7 +231,7 @@
         catch (e) { flash(e.message, false); }
         reBtn.disabled = false; reBtn.textContent = 'Phân tích lại';
       } }, 'Phân tích lại');
-      tab.replaceChildren(kp, card('Hệ thống đang chậm ở đâu? (trung bình 7 ngày)', null, slowBox),
+      tab.replaceChildren(kp, card('Hệ thống đang chậm ở đâu? (trung bình 7 ngày)', null, slowBox), card('Ý định từ Platform so với bộ định tuyến (7 ngày)', null, intentBox),
         card('Lịch sử chat', reBtn, chips, inbox, el('p', { class: 'hint' }, 'Mọi cuộc chat được lưu lại. "Phân tích lại" đọc lại toàn bộ chat để đánh dấu khách đi đến đâu (đặt phòng, bỏ dở, im lặng…) và tìm lỗi. Bấm một cuộc chat bên trái để xem toàn bộ tin nhắn.')),
         card('Tầng nào đang trả lời khách (7 ngày)', null, byTbl, el('p', { class: 'hint' }, 'Tầng "code/dữ liệu" trả lời trong vài mili giây và không tốn AI. Càng nhiều càng nhanh, càng rẻ.')),
         card('Câu hỏi hay phải gọi AI nhất', null, top, el('p', { class: 'hint' }, 'Nếu thấy một câu lặp lại nhiều, hãy thêm vào "Câu hỏi thường gặp" để lần sau trả lời ngay.')));

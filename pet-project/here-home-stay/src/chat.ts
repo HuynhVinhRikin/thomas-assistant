@@ -10,6 +10,7 @@ import { classifySmallTalk, spamReason, wordCount } from './intent.js';
 import { effectiveDailyLimit, getScripts } from './settings.js';
 import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, type AvailResult } from './availability.js';
 import { canon, fixTypos, isOffTopic } from './text.js';
+import { classifyRemote } from './intent-remote.js';
 import { hybridRetrieve } from './kb.js';
 import { composeSystem } from './prompt.js';
 
@@ -490,6 +491,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   // Đo từng chặng để admin thấy chậm ở đâu: crm (lịch/đơn), retrieve (tìm đoạn liên quan, gồm embedding), llm (model), còn lại là code
   const tm: Record<string, number> = {};
   const T = async <X>(k: string, fn: () => Promise<X>): Promise<X> => { const a = Date.now(); try { return await fn(); } finally { tm[k] = (tm[k] ?? 0) + (Date.now() - a); } };
+  // Ý định từ Platform, chạy song song: không chờ, không đổi câu trả lời; có kết quả thì ghi vào tin trả lời để so với bộ định tuyến
+  const intentP = classifyRemote(cfg, message, ctx.fetchImpl ?? fetch);
   const scripts = getScripts(db);
   let cards: RoomCards | undefined;
   let source = 'llm'; // tầng đã trả lời câu này
@@ -762,7 +765,9 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   if (!draft.active && state === 'collecting_booking') state = lastBooking ? 'booking_requested' : 'chatting';
   const ts2 = nowISO(clock);
   const ms = Date.now() - t0;
-  db.prepare('INSERT INTO messages(conversation_id, role, content, created_at, source, ms, timings) VALUES(?,?,?,?,?,?,?)').run(convId, 'assistant', reply, ts2, source, ms, JSON.stringify({ ...tm, code: Math.max(0, ms - Object.values(tm).reduce((a, b) => a + b, 0)) }));
+  const ins = db.prepare('INSERT INTO messages(conversation_id, role, content, created_at, source, ms, timings) VALUES(?,?,?,?,?,?,?)').run(convId, 'assistant', reply, ts2, source, ms, JSON.stringify({ ...tm, code: Math.max(0, ms - Object.values(tm).reduce((a, b) => a + b, 0)) }));
+  const asstId = Number(ins.lastInsertRowid);
+  void intentP.then((it) => { if (it) try { db.prepare('UPDATE messages SET intent = ? WHERE id = ?').run(JSON.stringify(it), asstId); } catch { /* phiên đã bị xóa */ } });
   db.prepare('UPDATE conversations SET state = ?, draft = ?, last_booking_id = ?, msg_count = msg_count + 2, updated_at = ? WHERE id = ?')
     .run(state, JSON.stringify(draft), lastBooking, ts2, convId);
   if (humanRequested) db.prepare('UPDATE conversations SET human_requested_at = ? WHERE id = ?').run(ts2, convId);

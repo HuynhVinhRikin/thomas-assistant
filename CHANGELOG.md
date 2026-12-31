@@ -1,5 +1,11 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.3.0
+- Phân loại ý định theo API key: `POST /v1/intent {text}` trả ý định, điểm, mức high (làm luôn) / mid (nên hỏi lại khách) / low (không khớp) và 3 ý gần nhất. Platform giữ bộ câu mẫu, ngưỡng, vector câu mẫu và log của từng key; bên gọi chỉ gửi câu khách.
+- `GET/PUT /v1/intent/set`: khách tự xem, cập nhật bộ ý định bằng key của mình (lưu là vector hóa câu mẫu ngay).
+- /platform → tab "Ý định": chọn key, dùng bộ mẫu (homestay: 11 ý định), sửa câu mẫu và ngưỡng, gõ thử chấm điểm, xem câu khách gần đây theo mức (log đã che SĐT, email). Monitor ghi tầng `intent`.
+- Ngưỡng mặc định của bộ homestay (0,72 / 0,6) chưa đo với dữ liệu thật: chỉnh theo log sau vài ngày.
+
 ## 1.2.1 (2027-01-01)
 - Giữ model trong RAM mặc định 24h (trước 30 phút): khách nhắn thưa không còn gặp lượt nạp lại model chậm. Chỉnh ở /platform → thông số tốc độ.
 - Model local chọn từ danh sách trên /platform là nguồn quyết định: luôn được lưu vào data/model.json, kể cả khi trùng MODEL trong .env (trước đây chọn đúng model của .env thì lựa chọn bị xóa và .env quyết định). MODEL trong .env chỉ còn là phương án dự phòng lần đầu.

@@ -251,7 +251,7 @@ export function createApp(ctx: ChatCtx) {
     const id = String(req.params.id);
     const c = db.prepare('SELECT id, created_at createdAt, state, outcome, outcome_note outcomeNote, issues FROM conversations WHERE id = ?').get(id) as any;
     if (!c) throw new HttpError(404, 'conversation_not_found', 'Không có cuộc trò chuyện này');
-    const messages = db.prepare('SELECT role, content, created_at createdAt, source, ms, timings FROM messages WHERE conversation_id = ? ORDER BY id').all(id).map((m: any) => ({ ...m, timings: m.timings ? JSON.parse(m.timings) : null }));
+    const messages = db.prepare('SELECT role, content, created_at createdAt, source, ms, timings, intent FROM messages WHERE conversation_id = ? ORDER BY id').all(id).map((m: any) => ({ ...m, timings: m.timings ? JSON.parse(m.timings) : null, intent: m.intent ? JSON.parse(m.intent) : null }));
     c.issues = JSON.parse(c.issues || '[]');
     res.json({ conversation: c, messages, labels: OUTCOME_LABEL });
   }));
@@ -275,7 +275,12 @@ export function createApp(ctx: ChatCtx) {
     };
     const tRows = db.prepare(`SELECT timings, ms, source FROM messages WHERE role = 'assistant' AND timings IS NOT NULL AND created_at >= ? ORDER BY id DESC LIMIT 3000`).all(since) as any[];
     const stages = { all: stageAvg(tRows), llm: stageAvg(tRows.filter((r) => ['llm', 'llm_error', 'llm_guard'].includes(r.source))), code: stageAvg(tRows.filter((r) => !['llm', 'llm_error', 'llm_guard'].includes(r.source))) };
-    res.json({ days, total, llm, stages, savedPercent: total ? Math.round(((total - llm) / total) * 100) : null, bySource, topLlm });
+    // Ý định từ Platform (chạy song song) so với tầng đã trả lời thật: xem router và ý định khớp nhau tới đâu
+    const iRows = db.prepare(`SELECT intent, source FROM messages WHERE role = 'assistant' AND intent IS NOT NULL AND created_at >= ? ORDER BY id DESC LIMIT 3000`).all(since) as { intent: string; source: string | null }[];
+    const ig = new Map<string, { intent: string | null; level: string; source: string; n: number }>();
+    for (const r of iRows) { const it = JSON.parse(r.intent); const k = `${it.intent}|${it.level}|${r.source}`; const g = ig.get(k) ?? { intent: it.intent, level: it.level, source: r.source ?? 'cũ', n: 0 }; g.n++; ig.set(k, g); }
+    const intents = { n: iRows.length, groups: [...ig.values()].sort((a, b) => b.n - a.n).slice(0, 30) };
+    res.json({ days, total, llm, stages, intents, savedPercent: total ? Math.round(((total - llm) / total) * 100) : null, bySource, topLlm });
   }));
 
   // ---- Kết nối CRM + kiểm tra phòng trống ----

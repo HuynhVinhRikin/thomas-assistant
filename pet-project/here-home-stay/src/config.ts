@@ -34,6 +34,8 @@ export interface Config {
   googleServiceAccountFile: string;
   googleServiceAccountJson: string;
   sheetSyncSeconds: number;
+  /** Phân loại ý định qua Platform: shadow = chỉ ghi log để so với bộ định tuyến, off = tắt */
+  intentMode: 'shadow' | 'off';
 }
 
 const num = (v: string | undefined, d: number) => {
@@ -83,6 +85,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     googleServiceAccountFile: env.GOOGLE_SERVICE_ACCOUNT_FILE || '',
     googleServiceAccountJson: env.GOOGLE_SERVICE_ACCOUNT_JSON || '',
     sheetSyncSeconds: num(env.SHEET_SYNC_SECONDS, 60),
+    intentMode: (env.INTENT_MODE || 'shadow').toLowerCase() === 'off' ? 'off' : 'shadow',
   };
   if (cfg.llmMode === 'live') {
     const missing = [!cfg.llmProvider && 'LLM_PROVIDER', !cfg.llmModel && 'LLM_MODEL', !cfg.llmApiKey && 'LLM_API_KEY'].filter(Boolean);
