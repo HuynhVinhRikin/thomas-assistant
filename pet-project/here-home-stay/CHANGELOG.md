@@ -1,5 +1,10 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.4.1
+Từ test CONV-03c trên server (0.4.0):
+- "nhóm 9 người thuê nguyên căn 16/1 tới 17/1 nha" chỉ tư vấn + tra lịch cả nhà, chưa mở luồng đặt; "chốt/đặt/lấy/giữ nguyên căn" mới mở luồng đặt (dùng lại ngày, số khách).
+- Đang đặt nguyên căn: báo lịch theo cả nhà (cả 4 phòng trống / còn mấy phòng), không còn báo nhầm "chưa thấy phòng nào trống phù hợp 9 khách".
+
 ## 0.4.0
 - Nói thay vì gõ: nút micro trong khung chat, nhận giọng nói tiếng Việt của trình duyệt (Chrome, Edge, Safari kể cả iPhone; Firefox không hỗ trợ thì nút ẩn). Chữ hiện dần vào ô nhập, khách xem lại rồi tự bấm gửi; bấm lần nữa để dừng. Widget nhúng cấp quyền micro cho khung chat (`allow="microphone"`). Chính sách bảo mật ghi rõ giọng nói do dịch vụ của trình duyệt chuyển thành chữ, không lưu bản ghi âm.
 - Từ test CONV-03b trên server (0.3.11): "chốt nguyên căn luôn" mở luồng đặt nguyên căn (dùng lại ngày, số khách đã nói; sức chứa theo cả nhà, tối đa 10), yêu cầu gửi chủ nhà ghi "Thuê nguyên căn, cần báo giá và giữ chỗ". "a hỏi bạn a đã rồi báo e sau" là hoãn: dừng luồng đặt, giữ thông tin chuyến đi (trước đây đưa bảng giá).

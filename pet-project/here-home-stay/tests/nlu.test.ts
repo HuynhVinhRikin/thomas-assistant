@@ -297,3 +297,12 @@ test('CONV-03b: "chốt nguyên căn luôn" mở luồng đặt nguyên căn (9 
   const r2: any = await say(ctx, null, 'đậu được mấy xe máy e');
   assert.doesNotMatch(r2.reply, /Dạ Có/);
 });
+
+test('CONV-03c: "thuê nguyên căn + ngày" chỉ tư vấn + lịch cả nhà; "chốt nguyên căn" mới đặt; không báo "không phòng nào trống phù hợp 9 khách"', async () => {
+  const { ctx } = ctxWith({});
+  let r: any = await say(ctx, null, 'nhóm a 9 người thuê nguyên căn 16/1/2099 tới 17/1/2099 nha');
+  assert.notEqual(r.state, 'collecting_booking'); assert.match(r.reply, /cả 4 phòng đang trống/);
+  r = await say(ctx, r.conversationId, 'ok vậy a chốt nguyên căn luôn nha e');
+  assert.equal(r.state, 'collecting_booking'); assert.match(r.reply, /9 khách, thuê nguyên căn/);
+  assert.doesNotMatch(r.reply, /phù hợp 9 khách/);
+});
