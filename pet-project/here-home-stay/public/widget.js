@@ -35,7 +35,7 @@
   btn.className = 'hsc-btn'; btn.setAttribute('aria-label', 'Mở chat');
   btn.style.visibility = 'hidden'; // tránh nháy màu/vị trí: hiện sau khi có cấu hình (tối đa 1,5 giây)
   const frame = document.createElement('iframe');
-  frame.className = 'hsc-frame'; frame.title = 'Chat'; frame.allow = '';
+  frame.className = 'hsc-frame'; frame.title = 'Chat'; frame.allow = 'microphone'; // nút nói thay vì gõ trong khung chat
   let teaser = null, loaded = false;
 
   function render(label, side, color) {

@@ -59,6 +59,7 @@ export const BookingInput = z.object({
   contact: z.string().trim().min(1).max(200),
   consent: z.literal(true, { message: 'Cần sự đồng ý của khách để lưu thông tin liên hệ' }),
   idempotencyKey: z.string().min(8).max(120).nullish(),
+  note: z.string().max(200).nullish(), // vd "Thuê nguyên căn": chuyển cho chủ nhà cùng yêu cầu
 });
 export type BookingInputT = z.infer<typeof BookingInput>;
 
@@ -125,19 +126,19 @@ export function createBooking(ctx: BookingCtx, raw: unknown): { booking: Booking
   const booking = rowToBooking(ctx.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id));
   void sendWebhook(ctx, 'booking.created', booking);
   ctx.sheets?.kick();
-  pushToCrm(ctx, booking);
+  pushToCrm(ctx, booking, input.note ?? undefined);
   return { booking, created: true };
 }
 
 /** Đưa yêu cầu từ chat sang CRM để chủ nhà thấy trên lịch và danh sách đơn. Lỗi ở đây không được làm hỏng việc ghi nhận của chat. */
-function pushToCrm(ctx: BookingCtx, b: Booking): void {
+function pushToCrm(ctx: BookingCtx, b: Booking, note?: string): void {
   const crm = ctx.crm;
   if (!crm || !/^\+?\d+$/.test(b.contact)) return; // CRM định danh khách bằng số điện thoại; liên hệ là email thì chỉ nằm ở bản chat
   const base = { customer_name: b.customerName, customer_phone: b.contact };
   const asRequest = (why: string) => crm.call('gui_yeu_cau_cho_here', { ...base, topic: 'Đặt phòng / giá',
-    question: `Khách đặt qua chat (${b.id}): ${b.checkIn} → ${b.checkOut}, ${b.guestCount} khách${b.roomId ? `, phòng ${b.roomId}` : ', chưa chọn phòng'}. ${why}` });
+    question: `Khách đặt qua chat (${b.id}): ${b.checkIn} → ${b.checkOut}, ${b.guestCount} khách${b.roomId ? `, phòng ${b.roomId}` : note ? '' : ', chưa chọn phòng'}${note ? `. ${note}` : ''}. ${why}` });
   try {
-    if (!b.roomId) return void asRequest('Cần chủ nhà chọn phòng và báo giá.');
+    if (!b.roomId) return void asRequest(note ? 'Cần chủ nhà báo giá và giữ chỗ.' : 'Cần chủ nhà chọn phòng và báo giá.');
     try { crm.call('create_booking', { ...base, room: b.roomId, check_in: b.checkIn, check_out: b.checkOut, guests: b.guestCount, note: `Từ chat, mã ${b.id}` }); }
     catch (e) { asRequest(`Không tự tạo được đơn trên lịch: ${(e as Error).message}`); }
   } catch (e) { console.warn(`[crm] không đưa được ${b.id} sang CRM: ${(e as Error).message}`); }

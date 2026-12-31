@@ -284,3 +284,16 @@ test('CONV-03 nhóm bạn thuê nguyên căn: "bao nguyên cái nhà cuối tu�
   assert.match(r.reply, /Có bếp/); assert.match(r.reply, /Còn "chỗ hát karaoke" thì em chưa có thông tin/);
   assert.equal(writer.length, 0);
 });
+
+test('CONV-03b: "chốt nguyên căn luôn" mở luồng đặt nguyên căn (9 khách, cả nhà tối đa 10), dùng lại ngày đã nói; "a hỏi bạn a đã rồi báo e sau" là hoãn', async () => {
+  const { ctx } = ctxWith({});
+  let r: any = await say(ctx, null, 'hi e, tụi a nhóm 9 người muốn thuê nguyên căn 9/1/2099 tới 10/1/2099');
+  assert.match(r.reply, /tối đa 10 người/);
+  r = await say(ctx, r.conversationId, 'ok vậy a chốt nguyên căn luôn nha e');
+  assert.equal(r.state, 'collecting_booking');
+  assert.match(r.reply, /09\/01\/2099 → 10\/01\/2099, 9 khách, thuê nguyên căn/); assert.doesNotMatch(r.reply, /tối đa 2 khách/);
+  r = await say(ctx, r.conversationId, 'khoan, a hỏi bạn a đã rồi báo e sau');
+  assert.notEqual(r.state, 'collecting_booking'); assert.doesNotMatch(r.reply, /giá tham khảo/);
+  const r2: any = await say(ctx, null, 'đậu được mấy xe máy e');
+  assert.doesNotMatch(r2.reply, /Dạ Có/);
+});

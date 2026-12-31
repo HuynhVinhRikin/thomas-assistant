@@ -197,7 +197,36 @@
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
   });
-  form.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value; if (!t.trim() || busy) return; input.value = ''; autosize(); submit(t); });
+  form.addEventListener('submit', (e) => { e.preventDefault(); stopMic(); const t = input.value; if (!t.trim() || busy) return; input.value = ''; autosize(); submit(t); });
+
+  // ---- Nói thay vì gõ: nhận giọng nói của trình duyệt (tiếng Việt), chữ hiện vào ô nhập, khách xem lại rồi tự bấm gửi ----
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mic = $('mic');
+  let rec = null, micBase = '';
+  function stopMic() { if (rec) { try { rec.stop(); } catch { /* đã dừng */ } } }
+  if (SR && mic) {
+    mic.hidden = false;
+    mic.onclick = () => {
+      if (rec) return stopMic();
+      if (input.disabled) return;
+      rec = new SR();
+      rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+      micBase = input.value.trim() ? input.value.trim() + ' ' : '';
+      const ph = input.placeholder;
+      rec.onstart = () => { mic.classList.add('rec'); mic.setAttribute('aria-label', 'Đang nghe, bấm để dừng'); input.placeholder = 'Em đang nghe…'; };
+      rec.onresult = (ev) => {
+        let t = '';
+        for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+        input.value = (micBase + t).slice(0, 1200); autosize();
+      };
+      rec.onerror = (ev) => {
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') add('Trình duyệt chưa cho dùng micro. Anh/chị bật quyền micro cho trang này, hoặc gõ tin nhắn nhé.', 'bot');
+        else if (ev.error === 'network') add('Chưa kết nối được dịch vụ nhận giọng nói, anh/chị gõ tin nhắn giúp em nhé.', 'bot');
+      };
+      rec.onend = () => { rec = null; mic.classList.remove('rec'); mic.setAttribute('aria-label', 'Nói thay vì gõ'); input.placeholder = ph; input.focus(); };
+      try { rec.start(); } catch { rec = null; }
+    };
+  }
 
   $('reset').onclick = () => {
     if (busy) return;

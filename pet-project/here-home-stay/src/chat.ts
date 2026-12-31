@@ -30,6 +30,7 @@ export interface Draft {
   availNoted?: boolean;
   availAsk?: boolean; // khách HỎI phòng trống (chưa muốn đặt): chờ ngày + số khách để tra lịch, không mở luồng đặt
   availIn?: string;   // ngày nhận phòng khách đã nói khi hỏi phòng trống (để không hỏi lại)
+  whole?: boolean;    // đặt thuê nguyên căn (không chọn phòng lẻ)
   // Khách đã cho trong cuộc chat, giữ qua mọi lần đặt/hủy để khỏi hỏi lại. Chuyến đi (số khách, ngày, phòng) luôn giữ;
   // tên/SĐT chỉ có khi KHÁCH TỰ ĐƯA, và bị xóa ngay khi khách từ chối để lại liên hệ hoặc bảo xóa.
   known?: { name?: string; contact?: string; guests?: number; checkIn?: string; checkOut?: string; roomId?: string };
@@ -327,7 +328,7 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
     const cap = Number(f && normalize(f.answer).match(/toi da (\d{1,3}) nguoi/)?.[1]);
     const g = Number(n.match(/\b(\d{1,3}) (nguoi|khach)\b/)?.[1]);
     if (f && cap && g > cap) return ans('capacity', `Dạ nhà ở tối đa ${cap} người nên chưa đủ chỗ cho ${g} người ạ. Anh/chị liên hệ chủ homestay${owner ? ` qua ${owner}` : ''} để được tư vấn phương án phù hợp nhé.`);
-    if (f) return ans('faq', 'Dạ ' + f.answer);
+    if (f) return ans('faq', 'Dạ ' + lowerHead(h, f.answer));
   }
   // Đoàn đông hơn sức chứa 1 phòng ("6 người đủ phòng k"): nói cần mấy phòng, không trả danh sách rỗng
   const gAll = extractGuests(original, false);
@@ -376,14 +377,14 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   // Ô tô / đậu xe / đường vào: lấy mục FAQ nói về ô tô hoặc đậu xe
   if (has(/\boto\b|dau xe/)) {
     const f = h.faq.find((x) => /(o to|oto|dau xe|xe may)/.test(normalize(x.question + ' ' + x.answer)));
-    if (f) return ans('faq', 'Dạ ' + f.answer);
+    if (f) return ans('faq', 'Dạ ' + lowerHead(h, f.answer));
   }
   const kw = n.match(/\b(wifi|dieu hoa|bep|may giat|bon tam)\b/)?.[1];
   if (kw && !has(/\b(tien nghi|tien ich)\b/)) {
     const f = h.faq.find((x) => normalize(x.question + ' ' + x.answer).includes(kw));
-    if (f) return ans('faq', 'Dạ ' + f.answer);
+    if (f) return ans('faq', 'Dạ ' + lowerHead(h, f.answer));
     const sent = h.description.split(/(?<=\.)\s+/).find((x) => normalize(x).includes(kw));
-    if (sent) return ans('amenities', 'Dạ ' + sent);
+    if (sent) return ans('amenities', 'Dạ ' + lowerHead(h, sent));
   }
   if (has(/\b(tien nghi|tien ich|wifi|dieu hoa|bep|may giat|bon tam)\b/)) {
     return ans('amenities', 'Dạ tiện nghi:\n' + rs.map((r) => `• ${r.name}: ${r.amenities.length ? r.amenities.join(', ') : 'chưa có thông tin xác nhận'}`).join('\n'));
@@ -417,7 +418,7 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
     const score = fw.filter((w) => words.has(w)).length / Math.max(fw.length, 1);
     if (score >= 0.5 && fw.some((w) => words.has(w)) && (!best || score > best.score)) best = { score, a: f.answer };
   }
-  if (best) return ans('faq', 'Dạ ' + best.a);
+  if (best) return ans('faq', 'Dạ ' + lowerHead(h, best.a));
   // Xem danh sách phòng: ở chế độ strict chỉ nhận đúng ý "xem phòng", không đoán khi câu hỏi có thêm điều kiện
   const nn = n.replace(/^(cho )?(minh|toi|em|anh|chi|mk|tui) (xin |muon )?/, '');
   if (strict ? /^(xem|cho xem|danh sach|cac|nhung)? ?(cac |nhung )?(loai )?phong( nao| gi| the nao)?( co)?( o day| cua homestay)?$|^xem (cac )?phong|\bco (nhung|may|bao nhieu) phong\b|\bco phong nao\b/.test(nn) : has(/(phong|loai phong)/)) {
@@ -491,7 +492,7 @@ export function customerInfo(d: Draft, h: Homestay): CustomerInfo {
   const roomId = d.roomId ?? k.roomId;
   return {
     guests: d.guests ?? k.guests ?? null, checkIn: d.checkIn ?? k.checkIn ?? d.availIn ?? null, checkOut: d.checkOut ?? k.checkOut ?? null,
-    room: roomId ? h.rooms.find((r) => r.id === roomId)?.name ?? null : null,
+    room: d.whole ? 'Nguyên căn' : roomId ? h.rooms.find((r) => r.id === roomId)?.name ?? null : null,
     name: d.name ?? k.name ?? null, contact: d.contact ?? k.contact ?? null, consent: !!d.consent, booking: !!d.active,
     asking: d.active && d.awaiting ? ASKING[d.awaiting] ?? d.awaiting : null,
   };
@@ -518,8 +519,15 @@ function resetDraft(d: Draft, forgetContact = false) {
   if (Object.keys(k).length) d.known = k;
 }
 
+/** Sức chứa cả nhà khi thuê nguyên căn: lấy từ mục FAQ nguyên căn ("tối đa 10 người"), không có thì cộng các phòng. */
+export function wholeCap(h: Homestay): number {
+  const f = h.faq.find((x) => normalize(x.question + ' ' + x.answer).includes('nguyen can'));
+  const c = Number(f && normalize(f.answer).match(/toi da (\d{1,3}) (nguoi|khach)/)?.[1]);
+  return c || h.rooms.reduce((a, r) => a + (r.maxGuests ?? 0), 0);
+}
+
 function summary(d: Draft, h: Homestay): string {
-  const room = d.roomId ? h.rooms.find((r) => r.id === d.roomId)?.name : null;
+  const room = d.whole ? 'thuê nguyên căn' : d.roomId ? h.rooms.find((r) => r.id === d.roomId)?.name : null;
   return `${fmtDate(d.checkIn!)} → ${fmtDate(d.checkOut!)}, ${d.guests} khách${room ? `, ${room}` : ''}`;
 }
 
@@ -555,6 +563,7 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   const negs = (n.match(/\b(khong|ko|chua|chang|dung|dau co)\b/g) ?? []).length;
   const clearStop = wordCount(text) <= 6 && negs <= 1 && !/\?/.test(text) && !/\b(hoi|gia|bao nhieu|nhung|the nao)\b/.test(n);
   if (d.awaiting === 'consent') {
+    if (negs < 2 && /de minh suy nghi/.test(n) && !(CANCEL.test(n) && !POLICY_Q.test(n))) return { consumed: true, errors, prompt: '', ready: false, paused: PAUSE_REPLY };
     const stopWord = NO.test(n) || ABORT.test(n) || (CANCEL.test(n) && !POLICY_Q.test(n));
     if (negs >= 2 || (stopWord && !clearStop)) {
       return { consumed: true, errors, prompt: 'Dạ em chưa chắc ý anh/chị ạ: anh/chị đồng ý để lại tên và số điện thoại/Zalo để chủ homestay liên hệ không? (trả lời "đồng ý" hoặc "không")', ready: false };
@@ -566,7 +575,7 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
     // "Trước khi đồng ý, cho hỏi…", "nếu đồng ý thì…", "chưa đồng ý" hay một câu hỏi: KHÔNG phải sự đồng ý
     const notConsent = /\b(chua|khong|ko|chang|truoc khi|neu|sau khi|de|cho) (dong y|muon)\b/.test(n) || /\?/.test(text) || INFO_MID.test(n) || wordCount(text) > 6;
     if (YES.test(n) && !notConsent) { d.consent = clock.now().toISOString(); consumed = true; }
-  } else if (negs < 2 && PAUSE.test(n) && !(CANCEL.test(n) && !POLICY_Q.test(n)) && !d.name && !d.contact) {
+  } else if (negs < 2 && (PAUSE.test(n) || /de minh suy nghi/.test(n)) && !(CANCEL.test(n) && !POLICY_Q.test(n)) && !d.name && !d.contact) {
     return { consumed: true, errors, prompt: '', ready: false, paused: PAUSE_REPLY };
   } else if ((CANCEL.test(n) && !POLICY_Q.test(n)) || (ABORT.test(n) && clearStop)) {
     return { consumed: true, errors, prompt: '', ready: false, cancelled: 'Dạ vâng, em đã dừng việc đặt phòng. Khi cần anh/chị cứ nhắn em nhé.' };
@@ -594,18 +603,18 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
     else d.guests = g;
   }
   const room = findRoom(h, text);
-  if (room) d.roomId = room.id;
+  if (room && !d.whole) d.roomId = room.id;
   // Sức chứa: không nhận số khách vượt quá phòng đã chọn (hoặc vượt quá mọi phòng)
   if (d.guests) {
-    const chosen = d.roomId ? h.rooms.find((r) => r.id === d.roomId) : null;
-    const maxAll = Math.max(0, ...h.rooms.map((r) => r.maxGuests ?? 0));
+    const chosen = d.roomId && !d.whole ? h.rooms.find((r) => r.id === d.roomId) : null;
+    const maxAll = d.whole ? wholeCap(h) : Math.max(0, ...h.rooms.map((r) => r.maxGuests ?? 0));
     const c = contactLine(h);
     const more = c ? ` Đoàn đông hơn thì anh/chị liên hệ chủ homestay qua ${c} để sắp xếp nhiều phòng ạ.` : ' Đoàn đông hơn thì anh/chị liên hệ chủ homestay để sắp xếp nhiều phòng ạ.';
     if (chosen?.maxGuests != null && d.guests > chosen.maxGuests) {
       errors.push(`${chosen.name} nhận tối đa ${chosen.maxGuests} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}`);
       d.guests = undefined;
     } else if (!chosen && maxAll > 0 && d.guests > maxAll) {
-      errors.push(`Mỗi phòng bên em nhận tối đa ${maxAll} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}`);
+      errors.push(d.whole ? `Cả nhà nhận tối đa ${maxAll} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}` : `Mỗi phòng bên em nhận tối đa ${maxAll} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}`);
       d.guests = undefined;
     }
   }
@@ -1087,7 +1096,9 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     let midAnswer: ReturnType<typeof dataAnswer> = null;
     // "đặt Bãi Dứa giúp mình": chữ "đặt" + tên phòng cũng là ý đặt phòng
     const pickAfterAvail = !!draft.checkIn && !!draft.checkOut && !/\?/.test(message) && !BOOK_NEG.test(n) && !INFO_MID.test(n) && !/\b(sao|the nao|khong|ko|k|gi|nao|hong|chua|a)$/.test(n) && wordCount(message) <= 12 && (/\bdat\b|\blay\b|\bchot\b/.test(n) || !!findRoom(h, message));
-    if (!wasActive && (isBookIntent(n) || (/\b(dat|chot|lay)\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || pickAfterAvail || extractDates(message, today).length)) {
+    const wholeBook = !wasActive && !BOOK_NEG.test(n) && !/\?/.test(message) && /\b(chot|dat|lay|book|giu|thue)\b.{0,12}nguyen can|nguyen can (luon|nha|nhe|di|nhe em|nha em)\b/.test(n);
+    if (wholeBook) { draft.whole = true; delete draft.roomId; }
+    if (!wasActive && (wholeBook || isBookIntent(n) || (/\b(dat|chot|lay)\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || pickAfterAvail || extractDates(message, today).length)) {
       draft.active = true; startedNow = true;
     }
     const dsNow = extractDates(message, today, AVAIL_ONLY.test(n));
@@ -1126,7 +1137,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         try {
           const { booking } = createBooking(ctx, {
             conversationId: convId, checkIn: draft.checkIn, checkOut: draft.checkOut, guestCount: draft.guests,
-            roomId: draft.roomId ?? null, customerName: draft.name, contact: draft.contact, consent: !!draft.consent,
+            roomId: draft.whole ? null : draft.roomId ?? null, customerName: draft.name, contact: draft.contact, consent: !!draft.consent, note: draft.whole ? 'Thuê nguyên căn' : null,
           });
           bookingRequestId = booking.id; lastBooking = booking.id; state = 'booking_requested';
           resetDraft(draft);
