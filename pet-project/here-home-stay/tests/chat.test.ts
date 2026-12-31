@@ -22,7 +22,7 @@ test('CHAT-02 thiếu dữ liệu thì không bịa', async () => {
 
 test('CHAT-03 hỏi phòng trống: thu ngày, không xác nhận còn phòng', async () => {
   const ctx = makeCtx();
-  const r = await say(ctx, null, 'Cuối tuần này còn phòng cho 2 người không?');
+  const r = await say(ctx, null, 'Còn phòng cho 2 người không?');
   assert.equal(r.state, 'collecting_booking');
   assert.match(r.reply, /xác nhận lại sau/); assert.doesNotMatch(r.reply, /còn phòng/); // không hứa còn phòng
   assert.match(r.reply, /ngày nhận phòng/);
@@ -202,4 +202,15 @@ test('BOOK-09 gõ số điện thoại thiếu chữ số: báo rõ, không rơi
   r = await say(ctx, id, '0912345678');
   assert.equal(r.state, 'booking_requested');
   assert.ok(r.bookingRequestId);
+});
+
+test('CHAT-03b "cuối tuần này", "ngày mai" hiểu thành ngày cụ thể và nói rõ để khách sửa', async () => {
+  const ctx = makeCtx(); // đồng hồ test: thứ Hai 01/06/2026
+  const a = await say(ctx, null, 'Đặt phòng Bãi Dứa');
+  const b = await say(ctx, a.conversationId, 'cuối tuần này nha e');
+  assert.match(b.reply, /thứ Bảy 06\/06\/2026, trả phòng Chủ nhật 07\/06\/2026 \(1 đêm\)/);
+  assert.doesNotMatch(b.reply, /xin ngày nhận phòng/);
+  const c = await say(ctx, null, 'Đặt phòng');
+  const d = await say(ctx, c.conversationId, 'ngày mai');
+  assert.match(d.reply, /02\/06/);
 });

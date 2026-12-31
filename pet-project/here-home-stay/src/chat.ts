@@ -46,7 +46,23 @@ const cardsOf = (rs: Homestay['rooms'], intro: string, outro?: string): RoomCard
 const PHONE_FIND = /(?:\+?84|0)(?:[\s.\-]?\d){9,10}/g;
 const EMAIL_FIND = /[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}/i;
 
-export function extractDates(text: string, today: string): string[] {
+const addDay = (iso: string, n: number) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+/** Cách nói không có số: "hôm nay", "ngày mai", "ngày mốt", "cuối tuần này/sau" (thứ Bảy → Chủ nhật, 1 đêm). Nhận vào chuỗi đã normalize. */
+function relativeDates(t: string, today: string): string[] {
+  const dow = new Date(today + 'T00:00:00Z').getUTCDay(); // 0 = Chủ nhật
+  const wk = t.match(/cuoi tuan(?:\s+(nay|sau|toi|sap toi))?/);
+  if (wk) {
+    const sat = addDay(today, dow === 0 ? 6 : 6 - dow);
+    const start = wk[1] && wk[1] !== 'nay' ? addDay(sat, 7) : sat;
+    return [start, addDay(start, 1)];
+  }
+  if (/\bhom nay\b/.test(t)) return [today];
+  if (/\bngay mai\b|\bmai\b/.test(t)) return [addDay(today, 1)];
+  if (/\bngay (?:mot|kia)\b/.test(t)) return [addDay(today, 2)];
+  return [];
+}
+
+export function extractDates(text: string, today: string, relative = false): string[] {
   const t = normalize(text.replace(PHONE_FIND, ' '));
   const found: { idx: number; d: number; m: number; y?: number }[] = [];
   for (const m of t.matchAll(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})(?:\s*[\/\-.]\s*(\d{2,4}))?/g)) {
@@ -56,6 +72,7 @@ export function extractDates(text: string, today: string): string[] {
     found.push({ idx: m.index!, d: +m[1], m: +m[2], y: m[3] ? +m[3] : undefined });
   }
   found.sort((a, b) => a.idx - b.idx);
+  if (!found.length) return relative ? relativeDates(t, today) : [];
   const out: string[] = [];
   const ty = +today.slice(0, 4);
   for (const f of found) {
@@ -296,7 +313,9 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   }
 
   const phones = [...text.matchAll(PHONE_FIND)].map((m) => m[0]);
-  const dates = extractDates(text, today);
+  const dates = extractDates(text, today, true); // trong lúc đặt phòng hiểu thêm "ngày mai", "cuối tuần này"
+  if (dates.length && !/\d/.test(n) && /cuoi tuan/.test(n)) errors.push(`Dạ cuối tuần em hiểu là nhận phòng thứ Bảy ${fmtDate(dates[0])}, trả phòng Chủ nhật ${fmtDate(dates[1])} (1 đêm), chưa đúng anh/chị báo em ngày khác nhé.`);
+  else if (dates.length === 1 && !/\d/.test(n)) errors.push(`Dạ em ghi nhận ngày ${fmtDate(dates[0])} ạ.`);
   if (dates.length >= 2) { d.checkIn = dates[0]; d.checkOut = dates[1]; }
   else if (dates.length === 1) {
     if (d.awaiting === 'checkOut' || (d.checkIn && !d.checkOut && d.awaiting !== 'checkIn')) d.checkOut = dates[0];
