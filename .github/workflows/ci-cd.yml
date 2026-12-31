@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      - run: npm ci --no-audit --no-fund
       - run: npm run check
       - run: npm test
 
@@ -52,7 +53,7 @@ jobs:
             --exclude '.git' --exclude '.github' --exclude 'test' --exclude 'pet-project' \
             --exclude 'data/*' --exclude '!data/faq.json' --exclude '.env' --exclude 'node_modules' \
             ./ "${{ secrets.DEPLOY_USER }}@$DEPLOY_HOST:${{ secrets.DEPLOY_PATH }}/"
-          $SSH "${{ secrets.DEPLOY_USER }}@$DEPLOY_HOST" "sudo systemctl restart thomas && sleep 2 && curl -fsS http://127.0.0.1:\${PORT:-3000}/api/health"
+          $SSH "${{ secrets.DEPLOY_USER }}@$DEPLOY_HOST" "cd ${{ secrets.DEPLOY_PATH }} && npm ci --omit=dev --no-audit --no-fund && sudo systemctl restart thomas && sleep 2 && curl -fsS http://127.0.0.1:\${PORT:-3000}/api/health"
 
   # ---- Homestay chat agent (pet-project/here-home-stay): cùng server, dùng chung secrets ----
   test-homestay:
