@@ -5,6 +5,9 @@ import { buildContext, findRoom, getHomestay, vnd, type Homestay } from './knowl
 import { SYSTEM_PROMPT, type LlmClient } from './llm.js';
 import type { SheetSync } from './sheets.js';
 import { HttpError, newId, normalize, nowISO, todayISO, type Clock } from './util.js';
+import { classifySmallTalk, spamReason, wordCount } from './intent.js';
+import { getScripts } from './settings.js';
+import { checkAvailability, crmConfigured } from './availability.js';
 
 export interface ChatCtx extends BookingCtx { llm: LlmClient | null; sheets?: SheetSync | null }
 
@@ -14,6 +17,7 @@ export interface Draft {
   checkIn?: string; checkOut?: string; guests?: number; roomId?: string;
   consent?: string; name?: string; contact?: string;
   awaiting?: Awaiting;
+  availNoted?: boolean;
 }
 
 export interface ChatResult {
@@ -25,6 +29,8 @@ export interface ChatResult {
   quickReplies: string[];
   mode: 'mock' | 'live';
   degraded?: boolean;
+  /** Câu này do tầng nào trả lời: smalltalk | spam | label | data | booking | handoff | llm ... (để chủ nhà xem trong admin) */
+  source?: string;
 }
 
 // ---------- trích xuất thông tin từ tiếng Việt ----------
@@ -95,41 +101,45 @@ function contactLine(h: Homestay): string | null {
   const parts = [h.contact.phone && `hotline ${h.contact.phone}`, h.contact.zaloUrl && `Zalo ${h.contact.zaloUrl}`].filter(Boolean);
   return parts.length ? parts.join(' hoặc ') : null;
 }
-const unknownReply = (h: Homestay) => {
+const unknownReply = (h: Homestay, custom = '') => {
+  if (custom.trim()) return custom.trim();
   const c = contactLine(h);
   return `Dạ phần này em chưa có thông tin xác nhận ạ.${c ? ` Anh/chị vui lòng liên hệ chủ homestay qua ${c} để được hỗ trợ chính xác nhé.` : ''}`;
 };
 const roomLine = (r: Homestay['rooms'][number]) =>
   `• ${r.name}: ${r.maxGuests ? `tối đa ${r.maxGuests} khách` : 'sức chứa chưa có thông tin'}, ${r.priceFromVnd != null ? `giá tham khảo từ ${vnd(r.priceFromVnd)}/đêm` : 'giá chưa có thông tin xác nhận'}`;
 
-export function mockAnswer(h: Homestay, text: string): { text: string; handoff?: boolean } {
+/**
+ * Trả lời thẳng từ dữ liệu homestay (giá, tiện nghi, chính sách, FAQ...), không cần AI.
+ * Trả null nếu không nhận ra ý. strict=true (dùng ở tầng định tuyến) thì bỏ các suy đoán rộng để câu phức tạp đi tiếp sang AI.
+ */
+export function dataAnswer(h: Homestay, text: string, strict = false): { text: string; kind: string } | null {
   const n = normalize(text);
   const room = findRoom(h, text);
   const has = (re: RegExp) => re.test(n);
-  if (has(/^(xin chao|chao|hello|hi|alo)\b/)) return { text: h.greeting };
-  if (has(/(tien nghi|tien ich|wifi|dieu hoa|bep|may giat|bon tam)/)) {
-    const rs = room ? [room] : h.rooms;
-    return { text: 'Dạ tiện nghi:\n' + rs.map((r) => `• ${r.name}: ${r.amenities.length ? r.amenities.join(', ') : 'chưa có thông tin xác nhận'}`).join('\n') };
+  const ans = (kind: string, t: string) => ({ kind, text: t });
+  const rs = room ? [room] : h.rooms;
+  if (has(/\b(tien nghi|tien ich|wifi|dieu hoa|bep|may giat|bon tam)\b/)) {
+    return ans('amenities', 'Dạ tiện nghi:\n' + rs.map((r) => `• ${r.name}: ${r.amenities.length ? r.amenities.join(', ') : 'chưa có thông tin xác nhận'}`).join('\n'));
   }
-  if (has(/(gia|bao nhieu|chi phi|tien phong)/)) {
-    const rs = room ? [room] : h.rooms;
-    return { text: 'Dạ giá tham khảo (chưa phải giá cuối cùng, chủ homestay sẽ xác nhận khi đặt):\n' + rs.map(roomLine).join('\n') + (h.policies.extraGuests ? `\nPhụ thu khách: ${h.policies.extraGuests}` : '') };
+  if (has(/\b(gia(?! dinh)|bao nhieu|chi phi|tien phong)\b/)) {
+    return ans('price', 'Dạ giá tham khảo (chưa phải giá cuối cùng, chủ homestay sẽ xác nhận khi đặt):\n' + rs.map(roomLine).join('\n') + (h.policies.extraGuests ? `\nPhụ thu khách: ${h.policies.extraGuests}` : ''));
   }
-  if (has(/(dia chi|o dau|vi tri|duong nao)/)) return { text: h.address ? `Dạ homestay ở: ${h.address}` : unknownReply(h) };
+  if (has(/\b(dia chi|o dau|vi tri|duong nao)\b/)) return ans('address', h.address ? `Dạ homestay ở: ${h.address}` : unknownReply(h));
   if (has(/(check ?-?in|check ?-?out|nhan phong|tra phong|may gio|gio nhan|gio tra)/)) {
-    if (!h.checkInTime && !h.checkOutTime) return { text: unknownReply(h) };
-    return { text: `Dạ giờ nhận phòng: ${h.checkInTime ?? 'chưa có thông tin'}; giờ trả phòng: ${h.checkOutTime ?? 'chưa có thông tin'}.` };
+    if (!h.checkInTime && !h.checkOutTime) return ans('hours', unknownReply(h));
+    return ans('hours', `Dạ giờ nhận phòng: ${h.checkInTime ?? 'chưa có thông tin'}; giờ trả phòng: ${h.checkOutTime ?? 'chưa có thông tin'}.`);
   }
-  const pol = (label: string, v: string) => ({ text: v ? `Dạ ${label}: ${v}` : unknownReply(h) });
-  if (has(/(huy phong|hoan coc|huy dat)/)) return pol('chính sách hủy', h.policies.cancellation);
-  if (has(/(tre em|em be|con nho)/)) return pol('chính sách trẻ em', h.policies.children);
-  if (has(/(thu cung|cho meo|\bcho\b.*\bmang\b)/)) return pol('chính sách thú cưng', h.policies.pets);
-  if (has(/(dat coc|tien coc|\bcoc\b)/)) return pol('chính sách đặt cọc', h.policies.deposit);
-  if (has(/(phu thu|them khach|them nguoi|vuot)/)) return pol('phụ thu khách', h.policies.extraGuests);
+  const pol = (kind: string, label: string, v: string) => ans(kind, v ? `Dạ ${label}: ${v}` : unknownReply(h));
+  if (has(/(huy phong|hoan coc|huy dat)/)) return pol('policy', 'chính sách hủy', h.policies.cancellation);
+  if (has(/(tre em|em be|con nho)/)) return pol('policy', 'chính sách trẻ em', h.policies.children);
+  if (has(/(thu cung|cho meo|\bcho\b.*\bmang\b)/)) return pol('policy', 'chính sách thú cưng', h.policies.pets);
+  if (has(/(dat coc|tien coc|\bcoc\b)/)) return pol('policy', 'chính sách đặt cọc', h.policies.deposit);
+  if (has(/(phu thu|them khach|them nguoi|vuot)/)) return pol('policy', 'phụ thu khách', h.policies.extraGuests);
   if (has(/(chinh sach|quy dinh|nhan khach|suc chua)/)) {
     const p = h.policies;
     const items = [p.cancellation && `Hủy phòng: ${p.cancellation}`, p.extraGuests && `Khách phụ thu: ${p.extraGuests}`, p.children && `Trẻ em: ${p.children}`, p.pets && `Thú cưng: ${p.pets}`, p.deposit && `Đặt cọc: ${p.deposit}`].filter(Boolean);
-    return { text: items.length ? 'Dạ chính sách:\n' + items.join('\n') : unknownReply(h) };
+    return ans('policy', items.length ? 'Dạ chính sách:\n' + items.join('\n') : unknownReply(h));
   }
   // FAQ theo mức trùng từ khóa
   const words = new Set(n.split(/\W+/).filter((w) => w.length > 2 && !STOP.has(w)));
@@ -139,12 +149,18 @@ export function mockAnswer(h: Homestay, text: string): { text: string; handoff?:
     const score = fw.filter((w) => words.has(w)).length / Math.max(fw.length, 1);
     if (score >= 0.5 && fw.some((w) => words.has(w)) && (!best || score > best.score)) best = { score, a: f.answer };
   }
-  if (best) return { text: 'Dạ ' + best.a };
-  if (has(/(phong|loai phong)/)) {
-    const rs = room ? [room] : h.rooms;
-    return { text: `Dạ homestay có ${h.rooms.length} phòng:\n` + rs.map((r) => roomLine(r) + (r.description ? ` – ${r.description}` : '')).join('\n') };
+  if (best) return ans('faq', 'Dạ ' + best.a);
+  // Xem danh sách phòng: ở chế độ strict chỉ nhận đúng ý "xem phòng", không đoán khi câu hỏi có thêm điều kiện
+  if (strict ? has(/^(xem|cho xem|danh sach|cac|nhung)? ?(cac |nhung )?(loai )?phong( nao| gi| the nao)?( co)?( o day| cua homestay)?$|^xem (cac )?phong|\bco (nhung|may|bao nhieu) phong\b|\bco phong nao\b/) : has(/(phong|loai phong)/)) {
+    return ans('rooms', `Dạ homestay có ${h.rooms.length} phòng:\n` + rs.map((r) => roomLine(r) + (r.description ? ` – ${r.description}` : '')).join('\n'));
   }
-  return { text: unknownReply(h), handoff: true };
+  return null;
+}
+
+export function mockAnswer(h: Homestay, text: string): { text: string; handoff?: boolean } {
+  if (/^(xin chao|chao|hello|hi|alo)\b/.test(normalize(text))) return { text: h.greeting };
+  const a = dataAnswer(h, text);
+  return a ? { text: a.text } : { text: unknownReply(h), handoff: true };
 }
 
 // Chặn câu LLM khẳng định điều backend chưa xác thực
@@ -294,6 +310,9 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
   db.prepare('INSERT INTO messages(conversation_id, role, content, created_at) VALUES(?,?,?,?)').run(convId, 'user', message, ts);
   bumpUsage(db, cfg, clock, 0, 0, 1);
 
+  const t0 = Date.now();
+  const scripts = getScripts(db);
+  let source = 'llm'; // tầng đã trả lời câu này
   const n = normalize(message);
   const today = todayISO(cfg, clock);
   const handoffObj = { phone: h.contact.phone, zaloUrl: h.contact.zaloUrl };
@@ -301,25 +320,46 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
   let degraded = false;
   let reply: string;
 
+  const unk = () => unknownReply(h, scripts.replies.unknown);
   const answerQuestion = async (): Promise<string> => {
-    if (SECRET_Q.test(n) && !/wifi/.test(n)) return 'Dạ em không thể chia sẻ thông tin hệ thống hay khóa truy cập ạ. Em có thể giúp anh/chị về phòng, giá, chính sách hoặc đặt phòng nhé.';
+    if (SECRET_Q.test(n) && !/wifi/.test(n)) { source = 'secret'; return 'Dạ em không thể chia sẻ thông tin hệ thống hay khóa truy cập ạ. Em có thể giúp anh/chị về phòng, giá, chính sách hoặc đặt phòng nhé.'; }
+
+    // ---- Định tuyến: câu nào trả lời được bằng code thì không gọi AI ----
+    const R = scripts.routing;
+    if (R.smalltalk) {
+      const st = classifySmallTalk(message);
+      if (st) { source = 'smalltalk'; return st === 'greeting' ? (scripts.replies.greeting.trim() || h.greeting) : scripts.replies[st]; }
+    }
+    if (R.spam) {
+      const recent = (db.prepare("SELECT content FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY id DESC LIMIT 4").all(convId) as { content: string }[]).map((r) => r.content);
+      if (spamReason(message, recent.slice(1))) { source = 'spam'; return scripts.replies.spam; }
+    }
+    if (R.data) {
+      const isLabel = h.widget.quickReplies.some((q) => normalize(q) === n);
+      if (isLabel || wordCount(message) <= 9) {
+        const a = dataAnswer(h, message, true);
+        if (a) { source = isLabel ? 'label' : 'data'; return a.text; }
+      }
+    }
     if (!ctx.llm) {
       const a = mockAnswer(h, message);
+      source = 'mock';
       if (a.handoff) handoff = true;
-      return a.text;
+      return a.handoff ? unk() : a.text;
     }
     try {
       const hist = db.prepare('SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?').all(convId, cfg.maxHistory) as any[];
       const draftNote = draft.active ? `\nĐang trong luồng đặt phòng, hệ thống sẽ tự hỏi tiếp bước còn thiếu.` : '';
-      const system = `${SYSTEM_PROMPT}\n\nNgày hôm nay: ${today}\n\n=== BUSINESS CONTEXT ===\n${buildContext(h)}${draftNote}`;
+      const notes = scripts.llmNotes.trim() ? `\n\n=== HƯỚNG DẪN THÊM CỦA CHỦ NHÀ ===\n${scripts.llmNotes.trim()}` : '';
+      const system = `${SYSTEM_PROMPT}\n\nNgày hôm nay: ${today}\n\n=== BUSINESS CONTEXT ===\n${buildContext(h)}${draftNote}${notes}`;
       const r = await ctx.llm.generate(system, hist.reverse());
       bumpUsage(db, cfg, clock, r.inputTokens, r.outputTokens);
       const safe = r.text ? guardReply(r.text) : null;
-      if (!safe) { handoff = true; return unknownReply(h); }
+      if (!safe) { handoff = true; source = 'llm_guard'; return unk(); }
       return safe;
     } catch (e) {
       console.warn('[llm] lỗi:', (e as Error).message);
-      degraded = true; handoff = true;
+      degraded = true; handoff = true; source = 'llm_error';
       const c = contactLine(h);
       return `Dạ xin lỗi, hiện em đang gặp sự cố kỹ thuật nên chưa trả lời được.${c ? ` Anh/chị vui lòng liên hệ chủ homestay qua ${c} nhé.` : ' Anh/chị vui lòng thử lại sau ít phút.'}`;
     }
@@ -329,10 +369,11 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
   if (SECRET_Q.test(n) && !/wifi/.test(n)) {
     reply = await answerQuestion();
   } else if (HUMAN_Q.test(n) && !awaitingPersonal) {
-    handoff = true;
+    handoff = true; source = 'handoff';
     const c = contactLine(h);
     reply = c ? `Dạ anh/chị có thể liên hệ trực tiếp chủ homestay qua ${c} ạ.` : 'Dạ hiện homestay chưa cấu hình kênh liên hệ trực tiếp, anh/chị vui lòng để lại yêu cầu đặt phòng, chủ homestay sẽ liên hệ lại ạ.';
   } else if (STATUS_Q.test(n)) {
+    source = 'status';
     if (lastBooking) reply = `Dạ yêu cầu ${lastBooking} của anh/chị đang chờ chủ homestay xác nhận, chưa phải đặt phòng thành công ạ. Chủ homestay sẽ liên hệ lại với anh/chị.`;
     else reply = 'Dạ hiện chưa có yêu cầu đặt phòng nào được ghi nhận trong cuộc trò chuyện này, và em cũng chưa thể xác nhận phòng trống ạ. Anh/chị muốn gửi yêu cầu đặt phòng không ạ?';
   } else {
@@ -344,6 +385,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
     if (!draft.active) {
       reply = await answerQuestion();
     } else {
+      source = 'booking';
       const step = stepBooking(draft, message, h, today, clock);
       if (step.cancelled) {
         Object.keys(draft).forEach((k) => delete (draft as any)[k]);
@@ -368,6 +410,19 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       } else {
         reply = (await answerQuestion()) + '\n\n' + step.prompt;
       }
+      // Có kết nối CRM: báo phòng trống thật theo lịch CRM ngay khi đủ ngày + số khách (chủ nhà vẫn xác nhận lại)
+      if (draft.active && draft.awaiting === 'consent' && !draft.availNoted && draft.checkIn && draft.checkOut && draft.guests && crmConfigured(db)) {
+        draft.availNoted = true;
+        try {
+          const av = await checkAvailability(db, draft.checkIn, draft.checkOut, draft.guests, ctx.fetchImpl ?? fetch);
+          if (av.source === 'crm') {
+            const free = av.rooms.filter((r) => r.available && r.fitsGuests !== false).map((r) => r.name);
+            reply = (free.length
+              ? `Theo lịch hiện tại, các phòng còn trống cho ${fmtDate(draft.checkIn)} → ${fmtDate(draft.checkOut)}: ${free.join(', ')} (chủ homestay sẽ xác nhận lại ạ).`
+              : `Theo lịch hiện tại, ${fmtDate(draft.checkIn)} → ${fmtDate(draft.checkOut)} chưa thấy phòng nào trống phù hợp ${draft.guests} khách, nhưng anh/chị vẫn có thể gửi yêu cầu để chủ homestay kiểm tra thêm ạ.`) + '\n\n' + reply;
+          }
+        } catch { /* không đọc được CRM thì bỏ qua, luồng đặt phòng vẫn chạy */ }
+      }
       if (draft.active) state = 'collecting_booking';
       else if (state === 'collecting_booking') state = lastBooking ? 'booking_requested' : 'chatting';
     }
@@ -375,14 +430,15 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
 
   if (!draft.active && state === 'collecting_booking') state = lastBooking ? 'booking_requested' : 'chatting';
   const ts2 = nowISO(clock);
-  db.prepare('INSERT INTO messages(conversation_id, role, content, created_at) VALUES(?,?,?,?)').run(convId, 'assistant', reply, ts2);
+  const ms = Date.now() - t0;
+  db.prepare('INSERT INTO messages(conversation_id, role, content, created_at, source, ms) VALUES(?,?,?,?,?,?)').run(convId, 'assistant', reply, ts2, source, ms);
   db.prepare('UPDATE conversations SET state = ?, draft = ?, last_booking_id = ?, msg_count = msg_count + 2, updated_at = ? WHERE id = ?')
     .run(state, JSON.stringify(draft), lastBooking, ts2, convId);
 
   return {
     conversationId: convId, reply, state, bookingRequestId, quickReplies: quickRepliesFor(draft),
     handoff: handoff && (handoffObj.phone || handoffObj.zaloUrl) ? handoffObj : null,
-    mode: cfg.llmMode, ...(degraded ? { degraded: true } : {}),
+    mode: cfg.llmMode, source, ...(degraded ? { degraded: true } : {}),
   };
 }
 

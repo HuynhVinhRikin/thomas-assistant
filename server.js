@@ -8,6 +8,7 @@ import * as ollama from './lib/ollama.js';
 import * as pipeline from './lib/pipeline.js';
 import * as auth from './lib/auth.js';
 import * as usage from './lib/usage.js';
+import * as metrics from './lib/metrics.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 
@@ -59,12 +60,23 @@ function serveStatic(req, res, pathname) {
 
 // ---------- /v1/chat/completions (tương thích OpenAI) ----------
 async function chatCompletions(req, res) {
+  const t0 = Date.now();
   const token = bearer(req);
   const k = isAdmin(req) ? { id: 'admin', name: 'admin' } : keys.verifyKey(token);
   if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
+  const mk = (extra) => metrics.record({ keyId: k.id, keyName: k.name, ...extra });
   const wait = rateLimit(k.id);
-  if (wait) return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) });
+  if (wait) { mk({ stage: 'error', ms: Date.now() - t0, status: 429 }); return err(res, 429, 'rate_limited', `Vượt ${config.rateLimitPerMin} request/phút. Thử lại sau ${wait}s.`, { ...CORS, 'retry-after': String(wait) }); }
 
+  try {
+    return await completeChat(req, res, k, t0, mk);
+  } catch (e) {
+    if (!res.headersSent) mk({ stage: 'error', ms: Date.now() - t0, status: e.status || 500 });
+    throw e;
+  }
+}
+
+async function completeChat(req, res, k, t0, mk) {
   const body = await readJson(req);
   const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024) };
   const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
@@ -73,19 +85,21 @@ async function chatCompletions(req, res) {
   const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 
   if (body.stream) {
-    let started = false;
-    const start = () => { if (!started) { started = true; res.writeHead(200, { ...CORS, 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(chunk({ role: 'assistant' })); } };
+    let started = false, ttfb = null;
+    const start = () => { if (!started) { started = true; ttfb = Date.now() - t0; res.writeHead(200, { ...CORS, 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(chunk({ role: 'assistant' })); } };
     const ac = new AbortController();
     res.on('close', () => ac.abort());
     opts.signal = ac.signal;
     try {
       const r = await pipeline.run(body.messages, opts, (d) => { start(); res.write(chunk({ content: d })); });
       usage.record(k.id, r);
+      mk({ stage: r.stage, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
       if (!started) { start(); res.write(chunk({ content: r.text })); }
       res.write(chunk({}, 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
       res.end();
     } catch (e) {
       if (!started) throw e;
+      mk({ stage: 'error', ms: Date.now() - t0, status: 500, ttfb });
       res.write(`data: ${JSON.stringify({ error: { code: e.code || 'internal', message: e.message } })}\n\n`); res.end();
     }
     return;
@@ -93,6 +107,7 @@ async function chatCompletions(req, res) {
 
   const r = await pipeline.run(body.messages, opts);
   usage.record(k.id, r);
+  mk({ stage: r.stage, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
   json(res, 200, {
     id, object: 'chat.completion', created, model,
     choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: 'stop' }],
@@ -111,6 +126,12 @@ async function admin(req, res, pathname) {
       queue: ollama.queueStats(), cache: pipeline.cacheSize(), stats: pipeline.stats,
     });
   }
+  if (pathname === '/api/admin/monitor' && m === 'GET') {
+    const q = new URL(req.url, 'http://x').searchParams;
+    const R = { '15m': 15 * 60_000, '1h': 3600_000, '6h': 6 * 3600_000, '24h': 86400_000, '7d': 7 * 86400_000 };
+    return json(res, 200, metrics.snapshot(R[q.get('range')] || R['1h'], q.get('key') || undefined));
+  }
+  if (pathname === '/api/admin/monitor/reset' && m === 'POST') { metrics.reset(); return json(res, 200, { ok: true }); }
   if (pathname === '/api/admin/model/pull' && m === 'POST') return json(res, 202, await ollama.startPull());
   if (pathname === '/api/admin/cache/clear' && m === 'POST') { pipeline.clearCache(); return json(res, 200, { ok: true }); }
   if (pathname === '/api/admin/keys' && m === 'GET') return json(res, 200, { month: usage.month(), keys: keys.listKeys().map((k) => ({ ...k, usage: usage.get(k.id) })) });

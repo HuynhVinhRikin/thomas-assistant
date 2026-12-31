@@ -40,6 +40,9 @@
     ['home', 'Tổng quan', 'Tình hình hôm nay và việc cần làm.'],
     ['calendar', 'Lịch phòng', 'Các yêu cầu đặt phòng theo từng phòng và ngày. Bấm vào thanh để xem chi tiết. Đây là yêu cầu, chưa phải phòng đã xác nhận.'],
     ['bookings', 'Yêu cầu đặt phòng', 'Các yêu cầu khách gửi qua chat, chờ chủ nhà xác nhận. Hệ thống không tự xác nhận phòng.'],
+    ['chats', 'Hội thoại', 'Khách hỏi gì, tầng nào trả lời (code hay AI) và mất bao lâu. Dùng để sửa kịch bản.'],
+    ['scripts', 'Kịch bản', 'Câu trả lời có sẵn cho chào hỏi/cảm ơn/spam, dặn thêm cho AI, và bật tắt việc bỏ qua AI.'],
+    ['crm', 'Kết nối CRM', 'Nối CRM của homestay để chat và admin xem phòng trống theo lịch thật.'],
     ['widget', 'Giao diện chat', 'Màu sắc, vị trí và lời chào của khung chat trên website.'],
     ['info', 'Thông tin', 'Thông tin cơ bản mà trợ lý dùng để trả lời khách.'],
     ['rooms', 'Phòng', 'Tối đa 4 phòng. Thiếu thông tin nào, trợ lý sẽ nói "chưa có thông tin xác nhận" thay vì đoán.'],
@@ -104,7 +107,7 @@
       const nav = (d) => () => { start += d * DAY; render(); };
       setActs(el('button', { class: 'btn sm', onclick: nav(-7) }, '← Tuần trước'), el('button', { class: 'btn sm', onclick: () => { start = ms(today) - 2 * DAY; render(); } }, 'Hôm nay'), el('button', { class: 'btn sm', onclick: nav(7) }, 'Tuần sau →'));
       render();
-      tab.replaceChildren(holder, el('div', { class: 'legend' }, el('span', {}, el('i', { class: 'lg pending' }), 'Chờ xử lý'), el('span', {}, el('i', { class: 'lg contacted' }), 'Đã liên hệ')));
+      tab.replaceChildren(availCard(), holder, el('div', { class: 'legend' }, el('span', {}, el('i', { class: 'lg pending' }), 'Chờ xử lý'), el('span', {}, el('i', { class: 'lg contacted' }), 'Đã liên hệ')));
     },
 
     async bookings() {
@@ -119,6 +122,81 @@
       };
       render();
       tab.replaceChildren(chips, holder);
+    },
+
+
+    async chats() {
+      const [st, list] = await Promise.all([api('/admin/chat-stats?days=7'), api('/admin/conversations?limit=60')]);
+      const SRC = { smalltalk: 'Chào hỏi (code)', spam: 'Spam (code)', label: 'Nút gợi ý (dữ liệu)', data: 'Câu ngắn (dữ liệu)', booking: 'Luồng đặt phòng (code)', handoff: 'Chuyển chủ nhà (code)', status: 'Hỏi tình trạng (code)', secret: 'Chặn hỏi bí mật (code)', mock: 'Demo (dữ liệu)', llm: 'AI', llm_error: 'AI bị lỗi', llm_guard: 'AI bị chặn', 'cũ': 'Tin cũ (chưa ghi tầng)' };
+      const isLlm = (k) => k === 'llm' || k === 'llm_error' || k === 'llm_guard';
+      const kp = el('div', { class: 'kpis' }, ...[['Câu trả lời 7 ngày', st.total], ['Phải gọi AI', st.llm], ['Tiết kiệm được', st.savedPercent == null ? '—' : st.savedPercent + '%']].map(([l, v]) => el('div', { class: 'kpi' }, el('span', {}, l), el('b', {}, String(v)))));
+      const byTbl = el('table', {}, el('tr', {}, ...['Tầng trả lời', 'Số câu', 'TB', 'Chậm nhất'].map((h) => el('th', {}, h))),
+        ...st.bySource.map((r) => el('tr', {}, el('td', {}, SRC[r.source] || r.source), el('td', {}, String(r.n)), el('td', {}, r.avgMs == null ? '—' : r.avgMs + ' ms'), el('td', {}, r.maxMs == null ? '—' : r.maxMs + ' ms'))));
+      const top = st.topLlm.length ? el('table', {}, el('tr', {}, el('th', {}, 'Câu khách hỏi mà phải gọi AI'), el('th', {}, 'Lần')), ...st.topLlm.map((q) => el('tr', {}, el('td', {}, q.question), el('td', {}, String(q.n)))))
+        : el('p', { class: 'muted' }, 'Chưa có câu nào phải gọi AI.');
+      const detail = el('div', { class: 'card', hidden: true });
+      const rows = list.conversations.map((c) => el('tr', { class: 'click', onclick: () => openConv(c.id) },
+        el('td', {}, new Date(c.updatedAt).toLocaleString('vi-VN')), el('td', {}, (c.firstUser || '').slice(0, 70)), el('td', {}, String(Math.floor(c.msgCount / 2))), el('td', {}, String(c.llmCount)), el('td', {}, c.state)));
+      async function openConv(id) {
+        const d = await api('/admin/conversations/' + encodeURIComponent(id));
+        detail.hidden = false;
+        detail.replaceChildren(el('div', { class: 'hd' }, el('h3', {}, 'Cuộc trò chuyện'), el('span', { class: 'r' }, new Date(d.conversation.createdAt).toLocaleString('vi-VN'))),
+          el('div', { class: 'bd' }, ...d.messages.map((m) => el('div', { class: 'msgrow ' + m.role },
+            el('div', { class: 'who' }, m.role === 'user' ? 'Khách' : 'Trợ lý', m.role === 'assistant' && m.source ? el('span', { class: 'pill ' + (isLlm(m.source) ? 's-pending' : 's-closed') }, SRC[m.source] || m.source) : '', m.ms != null ? el('span', { class: 'ms' }, m.ms + ' ms') : ''),
+            el('div', { class: 'txt' }, m.content)))));
+        detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      tab.replaceChildren(kp,
+        card('Tầng nào đang trả lời khách (7 ngày)', null, byTbl, el('p', { class: 'hint' }, 'Tầng "code/dữ liệu" trả lời trong vài mili giây và không tốn AI. Càng nhiều càng nhanh, càng rẻ.')),
+        card('Câu hỏi hay phải gọi AI nhất', null, top, el('p', { class: 'hint' }, 'Nếu thấy một câu lặp lại nhiều, hãy thêm vào "Câu hỏi thường gặp" để lần sau trả lời ngay.')),
+        card('Hội thoại gần đây', null, list.conversations.length ? el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...['Cập nhật', 'Câu đầu tiên', 'Lượt', 'Qua AI', 'Trạng thái'].map((h) => el('th', {}, h))), ...rows)) : el('p', { class: 'muted' }, 'Chưa có hội thoại nào.')),
+        detail);
+    },
+
+    async scripts() {
+      const sc = await api('/admin/scripts');
+      const R = sc.replies, RT = sc.routing;
+      const check = (obj, key, label, hint) => el('label', { class: 'check' }, (() => { const c = el('input', { type: 'checkbox', checked: obj[key] }); c.onchange = () => { obj[key] = c.checked; }; return c; })(), el('span', {}, el('b', {}, label), el('br'), el('span', { class: 'hint' }, hint)));
+      const saveS = el('button', { class: 'btn main', onclick: async () => { try { Object.assign(sc, await api('/admin/scripts', 'PUT', sc)); flash('Đã lưu kịch bản'); } catch (e) { flash(e.message, false); } } }, 'Lưu kịch bản');
+      setActs(saveS);
+      tab.replaceChildren(
+        card('Khi nào KHÔNG gọi AI', null,
+          check(RT, 'smalltalk', 'Chào hỏi, cảm ơn, tạm biệt, "ok"', 'Nhận diện bằng quy tắc (không dùng AI), trả lời bằng câu có sẵn bên dưới.'),
+          check(RT, 'spam', 'Tin vô nghĩa / spam', 'Gõ bậy (asdfgh), chỉ có ký hiệu/emoji, ký tự lặp (aaaaaa), có link, gửi đi gửi lại cùng một câu.'),
+          check(RT, 'data', 'Nút gợi ý và câu ngắn hỏi dữ liệu', 'Bấm "Xem các phòng", "Giá phòng bao nhiêu?"... hoặc gõ câu ngắn về giá, tiện nghi, giờ nhận/trả phòng, chính sách, câu hỏi thường gặp: trả lời thẳng từ dữ liệu. Câu dài hoặc phức tạp vẫn chuyển cho AI.')),
+        card('Câu trả lời có sẵn', null,
+          field('Chào hỏi (để trống = dùng lời chào đầu chat)', area(R, 'greeting')),
+          field('Cảm ơn', area(R, 'thanks')), field('Tạm biệt', area(R, 'bye')), field('"Ok", "dạ", "vâng"...', area(R, 'ack')),
+          field('Tin vô nghĩa / spam', area(R, 'spam')),
+          field('Không có thông tin (để trống = câu mặc định kèm hotline/Zalo)', area(R, 'unknown'))),
+        card('Dặn thêm cho AI', null, el('p', { class: 'hint' }, 'Chỉ áp dụng cho câu phải qua AI. Ví dụ: "Luôn mời khách để lại số điện thoại", "Không hứa giảm giá". AI vẫn không được xác nhận phòng trống.'), field('Hướng dẫn thêm (tối đa 1500 ký tự)', area(sc, 'llmNotes'))));
+    },
+
+    async crm() {
+      const c = await api('/admin/crm');
+      const st = { url: c.url, apiKey: '' };
+      const out = el('div', { class: 'muted' });
+      const test = async () => {
+        out.replaceChildren(el('span', {}, 'Đang kiểm tra...'));
+        try {
+          const r = await api('/admin/crm/test', 'POST');
+          out.replaceChildren(el('div', { class: r.ok ? 'okbox' : 'warnbox' }, r.ok ? 'Kết nối CRM thành công.' : 'Kết nối CRM chưa ổn, xem từng bước bên dưới.'),
+            ...r.steps.map((x) => el('div', { class: 'step ' + (x.ok ? 'ok' : 'bad') }, (x.ok ? '✓ ' : '✗ ') + x.name + ': ' + x.detail + (x.ms != null ? ` (${x.ms} ms)` : ''))));
+        } catch (e) { out.replaceChildren(el('div', { class: 'warnbox' }, e.message)); }
+      };
+      const saveC = el('button', { class: 'btn main', onclick: async () => {
+        try { const r = await api('/admin/crm', 'PUT', { url: st.url.trim(), ...(st.apiKey ? { apiKey: st.apiKey } : {}) }); st.apiKey = ''; flash(r.url ? 'Đã lưu. Đang kiểm tra kết nối...' : 'Đã ngắt kết nối CRM'); if (r.url) await test(); else out.replaceChildren(); } catch (e) { flash(e.message, false); }
+      } }, 'Lưu và kiểm tra');
+      const clr = el('button', { class: 'btn danger', onclick: async () => { if (confirm('Xóa API key đã lưu?')) { try { await api('/admin/crm', 'PUT', { url: st.url.trim(), clearApiKey: true }); flash('Đã xóa API key'); pages.crm(); } catch (e) { flash(e.message, false); } } } }, 'Xóa API key');
+      setActs(saveC);
+      tab.replaceChildren(
+        card('CRM của homestay', c.url ? 'Đã nối' : 'Chưa nối',
+          el('p', { class: 'hint' }, 'Khi nối CRM: (1) ô "Kiểm tra phòng trống" trong tab Lịch phòng đọc lịch thật từ CRM; (2) chat báo phòng nào còn trống ngay khi khách cho ngày và số khách (chủ nhà vẫn xác nhận lại). Chưa nối thì chỉ tính theo yêu cầu nhận qua chat.'),
+          field('Địa chỉ CRM (https://...)', txt(st, 'url', 'https://herevt-live-demo.v-servia.id.vn')),
+          field(`API key của CRM ${c.apiKeySet ? '(đã lưu, để trống = giữ nguyên)' : '(không bắt buộc để xem phòng trống)'}`, Object.assign(txt(st, 'apiKey'), { type: 'password', autocomplete: 'off', placeholder: c.apiKeySet ? '••••••••' : '' })),
+          c.apiKeySet ? el('div', {}, clr) : '', el('div', {}, el('button', { class: 'btn', onclick: test }, 'Chỉ kiểm tra kết nối'))),
+        card('Kết quả kiểm tra', null, out));
+      if (c.url) test();
     },
 
     widget() {
@@ -191,6 +269,27 @@
         card('Mức dùng hôm nay', null, el('p', { class: 'muted' }, `${u.chats} tin nhắn · ${u.input_tokens + u.output_tokens} token`)));
     },
   };
+
+
+  function availCard() {
+    const today = new Date(); const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const f = { checkIn: iso(today), checkOut: iso(new Date(today.getTime() + 86400000)), guests: 2 };
+    const out = el('div', { class: 'availout' });
+    const inp = (key, type) => { const i = el('input', { type, value: f[key] }); i.oninput = () => { f[key] = type === 'number' ? Number(i.value) : i.value; }; return i; };
+    const go = el('button', { class: 'btn main', onclick: async () => {
+      out.replaceChildren(el('span', { class: 'muted' }, 'Đang kiểm tra...'));
+      try {
+        const r = await api(`/admin/availability?checkIn=${f.checkIn}&checkOut=${f.checkOut}&guests=${f.guests || ''}`);
+        out.replaceChildren(
+          el('p', { class: 'hint' }, `${r.nights} đêm · nguồn: ${r.source === 'crm' ? 'CRM (lịch thật)' : 'yêu cầu nhận qua chat'}`),
+          ...(r.warning ? [el('div', { class: 'warnbox' }, r.warning)] : []),
+          el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...['Phòng', 'Tình trạng', 'Sức chứa', 'Ghi chú'].map((h) => el('th', {}, h))),
+            ...r.rooms.map((x) => el('tr', {}, el('td', {}, x.name), el('td', {}, el('span', { class: 'pill ' + (x.available ? 's-closed' : 's-pending') }, x.available ? 'Trống' : 'Đã có người')),
+              el('td', {}, (x.maxGuests ? `${x.maxGuests} khách` : '—') + (x.fitsGuests === false ? ' (không đủ chỗ)' : '')), el('td', {}, x.note || ''))))));
+      } catch (e) { out.replaceChildren(el('div', { class: 'warnbox' }, e.message)); }
+    } }, 'Kiểm tra');
+    return card('Kiểm tra phòng trống', null, el('div', { class: 'grid3' }, field('Nhận phòng', inp('checkIn', 'date')), field('Trả phòng', inp('checkOut', 'date')), field('Số khách', inp('guests', 'number'))), el('div', {}, go), out);
+  }
 
   function openDrawer(b) {
     closeDrawer();

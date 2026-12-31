@@ -41,11 +41,21 @@
   th{color:var(--muted);font-weight:500}
   .muted{color:var(--muted);font-size:14px}
   #answer{white-space:pre-wrap;margin-top:12px;min-height:24px}
+  .mon-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .seg button{background:transparent;border:0;color:var(--muted);padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+  .seg button[aria-pressed=true]{background:var(--accent);color:#0b0d12;font-weight:600}
+  .chart{width:100%;height:200px;display:block}
+  .chart text{fill:var(--muted);font-size:10px}
+  .lg{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}.lg i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .tw{overflow-x:auto}.num{text-align:right;font-variant-numeric:tabular-nums}
+  .slow{color:var(--bad)}.fast{color:var(--ok)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
   footer{margin:60px 0 40px;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><a href="/" class="logo">Thomas<span>.</span> <span style="color:var(--muted);font-weight:500">/ platform</span></a><span><a class="back" href="/">← Trang chủ</a> &nbsp;·&nbsp; <a class="back" href="#" id="logout">Đăng xuất</a></span></div></nav>
+<nav><div class="wrap"><a href="/" class="logo">Thomas<span>.</span> <span style="color:var(--muted);font-weight:500">/ platform</span></a><span><a class="back" href="#monSec">Monitor</a> &nbsp;·&nbsp; <a class="back" href="/">← Trang chủ</a> &nbsp;·&nbsp; <a class="back" href="#" id="logout">Đăng xuất</a></span></div></nav>
 
 <div class="wrap">
   <h1>Thomas <em>Platform</em></h1>
@@ -81,6 +91,30 @@
     <div class="row"><input id="keyName" placeholder="Tên người/ứng dụng dùng key" style="flex:1;min-width:220px"><button class="btn primary" id="newKey">Tạo key</button></div>
     <pre id="newKeyOut" hidden></pre>
     <table style="margin-top:12px"><thead><tr><th>Tên</th><th>Key</th><th>Tạo lúc</th><th id="usageHead">Tháng này</th><th></th></tr></thead><tbody id="keyRows"></tbody></table>
+  </section>
+
+  <section class="card" id="monSec">
+    <div class="mon-head">
+      <h2 style="margin:0">Monitor tốc độ API</h2>
+      <div class="row">
+        <select id="monKey" style="background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px"><option value="">Tất cả key</option></select>
+        <div class="seg" id="monRange"></div>
+        <button class="btn" id="monReset" title="Xoá toàn bộ số đo">Xoá số liệu</button>
+      </div>
+    </div>
+    <div class="grid" id="monKpi"></div>
+    <h2 style="margin:22px 0 4px;font-size:16px">Thời gian trả lời theo thời gian</h2>
+    <svg class="chart" id="monChart" viewBox="0 0 800 200" preserveAspectRatio="none" role="img" aria-label="Biểu đồ thời gian phản hồi"></svg>
+    <div class="lg"><span><i style="background:var(--accent)"></i>Trung bình</span><span><i style="background:var(--accent2)"></i>p95 (95% request nhanh hơn mức này)</span><span><i style="background:var(--bad)"></i>Có lỗi</span></div>
+    <h2 style="margin:22px 0 8px;font-size:16px">Theo từng API key</h2>
+    <div class="tw"><table><thead><tr><th>Key</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p50</th><th class="num">p95</th><th class="num">Chậm nhất</th><th class="num">Qua LLM</th><th class="num">LLM TB</th><th class="num">Lỗi</th><th>Tầng đã trả lời</th></tr></thead><tbody id="monKeys"></tbody></table></div>
+    <h2 style="margin:22px 0 8px;font-size:16px">Theo tầng pipeline</h2>
+    <div class="tw"><table><thead><tr><th>Tầng</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p95</th></tr></thead><tbody id="monStages"></tbody></table></div>
+    <h2 style="margin:22px 0 8px;font-size:16px">10 request chậm nhất</h2>
+    <div class="tw"><table><thead><tr><th>Lúc</th><th>Key</th><th>Tầng</th><th class="num">Thời gian</th><th class="num">Token</th><th class="num">Mã</th></tr></thead><tbody id="monSlow"></tbody></table></div>
+    <h2 style="margin:22px 0 8px;font-size:16px">Request gần đây</h2>
+    <div class="tw"><table><thead><tr><th>Lúc</th><th>Key</th><th>Tầng</th><th class="num">Thời gian</th><th class="num">Chữ đầu tiên</th><th class="num">Token</th><th class="num">Mã</th></tr></thead><tbody id="monRecent"></tbody></table></div>
+    <p class="muted" style="margin-top:10px">Chỉ lưu số đo (thời gian, tầng, token), không lưu nội dung câu hỏi. Giữ tối đa 20.000 request gần nhất.</p>
   </section>
 
   <section class="card" id="playSec">
@@ -187,6 +221,72 @@ $('send').onclick = async () => {
   $('send').disabled = false; refresh();
 };
 refresh(); loadKeys();
+
+// ---------- Monitor ----------
+const monEl = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const fmtMs = (n) => (n >= 10000 ? (n / 1000).toFixed(1) + ' s' : n >= 1000 ? (n / 1000).toFixed(2) + ' s' : n + ' ms');
+const msCls = (n, stage) => (stage === 'llm' || stage == null ? (n > 8000 ? 'slow' : n < 3000 ? 'fast' : '') : n > 500 ? 'slow' : 'fast');
+const hhmm = (t) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const RANGES = [['15m', '15 phút'], ['1h', '1 giờ'], ['6h', '6 giờ'], ['24h', '24 giờ'], ['7d', '7 ngày']];
+let monRange = '1h', monTimer;
+function monRow(tbl, cells) {
+  const tr = document.createElement('tr');
+  for (const c of cells) { const td = monEl('td', c.text ?? c, c.cls); if (c.num) td.classList.add('num'); tr.append(td); }
+  tbl.append(tr); return tr;
+}
+function drawChart(series, rangeMs) {
+  const svg = $('monChart'); svg.replaceChildren();
+  const W = 800, H = 200, L = 38, B = 20, T = 8, R = 6;
+  const max = Math.max(100, ...series.map((b) => Math.max(b.avg, b.p95)));
+  const x = (i) => L + (i * (W - L - R)) / (series.length - 1), y = (v) => T + (H - T - B) * (1 - v / max);
+  const ns = 'http://www.w3.org/2000/svg';
+  const mk = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+  for (let g = 0; g <= 4; g++) {
+    const v = (max * g) / 4, yy = y(v);
+    mk('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: '#262a33', 'stroke-width': 1 });
+    mk('text', { x: L - 4, y: yy + 3, 'text-anchor': 'end' }).textContent = v >= 1000 ? (v / 1000).toFixed(1) + 's' : Math.round(v) + '';
+  }
+  [0, 15, 30, 45, 59].forEach((i) => mk('text', { x: x(i), y: H - 5, 'text-anchor': i === 0 ? 'start' : i === 59 ? 'end' : 'middle' }).textContent = new Date(series[i].t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }));
+  const line = (key, color) => {
+    let d = '', pen = false;
+    series.forEach((b, i) => { if (!b.requests) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(b[key]).toFixed(1); pen = true; });
+    if (d) mk('path', { d, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' });
+    series.forEach((b, i) => b.requests && mk('circle', { cx: x(i), cy: y(b[key]), r: 2.5, fill: color }));
+  };
+  line('p95', '#ffb86b'); line('avg', '#7c9cff');
+  series.forEach((b, i) => { if (b.errors) { const c = mk('circle', { cx: x(i), cy: H - B - 5, r: 3.5, fill: '#ff7a7a' }); const t = document.createElementNS(ns, 'title'); t.textContent = b.errors + ' lỗi'; c.append(t); } });
+  series.forEach((b, i) => { if (!b.requests) return; const c = mk('rect', { x: x(i) - 5, y: T, width: 10, height: H - T - B, fill: 'transparent' }); const t = document.createElementNS(ns, 'title'); t.textContent = `${hhmm(b.t)} · ${b.requests} request · TB ${fmtMs(b.avg)} · p95 ${fmtMs(b.p95)}`; c.append(t); });
+}
+async function loadMonitor() {
+  clearTimeout(monTimer);
+  try {
+    const key = $('monKey').value;
+    const m = await api('/api/admin/monitor?range=' + monRange + (key ? '&key=' + key : ''));
+    const t = m.total;
+    $('monKpi').replaceChildren(...[['Request', t.requests], ['Trung bình', fmtMs(t.avg)], ['p50', fmtMs(t.p50)], ['p95', fmtMs(t.p95)], ['Chậm nhất', fmtMs(t.max)], ['TB khi qua LLM', t.llmRequests ? fmtMs(t.llmAvg) : '—'], ['Tỉ lệ lỗi', (t.errorRate * 100).toFixed(1) + '%']]
+      .map(([k, v]) => { const d = monEl('div', null, 'stat'); d.append(monEl('b', v), monEl('span', k)); return d; }));
+    drawChart(m.series, m.rangeMs);
+    const kb = $('monKeys'); kb.replaceChildren();
+    if (!m.keys.length) monRow(kb, [{ text: 'Chưa có request nào trong khoảng này.' }]);
+    for (const k of m.keys) {
+      const tr = monRow(kb, [k.keyName || k.keyId, { text: k.requests, num: 1 }, { text: fmtMs(k.avg), num: 1 }, { text: fmtMs(k.p50), num: 1 }, { text: fmtMs(k.p95), num: 1, cls: msCls(k.p95) }, { text: fmtMs(k.max), num: 1 }, { text: k.llmRequests, num: 1 }, { text: k.llmRequests ? fmtMs(k.llmAvg) : '—', num: 1 }, { text: k.errors, num: 1, cls: k.errors ? 'slow' : '' }, '']);
+      for (const [s, n] of Object.entries(k.stages)) tr.lastChild.append(monEl('span', `${s} ${n}`, 'tag'));
+      if (k.keyId !== 'admin') { tr.firstChild.style.cursor = 'pointer'; tr.firstChild.title = 'Bấm để lọc theo key này'; tr.firstChild.onclick = () => { $('monKey').value = k.keyId; loadMonitor(); }; }
+    }
+    const sb = $('monStages'); sb.replaceChildren();
+    for (const s of m.stages) monRow(sb, [s.stage, { text: s.requests, num: 1 }, { text: fmtMs(s.avg), num: 1 }, { text: fmtMs(s.p95), num: 1 }]);
+    const row = (tb, r, ttfb) => monRow(tb, [hhmm(r.t), r.keyName || r.keyId, r.s, { text: fmtMs(r.ms), num: 1, cls: r.s === 'error' ? '' : msCls(r.ms, r.s) }, ...(ttfb ? [{ text: r.ttfb == null ? '—' : fmtMs(r.ttfb), num: 1 }] : []), { text: r.tk || '—', num: 1 }, { text: r.st, num: 1, cls: r.st >= 400 ? 'slow' : '' }]);
+    $('monSlow').replaceChildren(); m.slowest.forEach((r) => row($('monSlow'), r));
+    $('monRecent').replaceChildren(); m.recent.forEach((r) => row($('monRecent'), r, true));
+    // danh sách key cho bộ lọc (giữ lựa chọn hiện tại)
+    if (!key) { const cur = $('monKey'); const have = new Set([...cur.options].map((o) => o.value)); for (const k of m.keys) if (k.keyId !== 'admin' && !have.has(k.keyId)) cur.append(new Option(k.keyName || k.keyId, k.keyId)); }
+  } catch (e) { $('monKpi').replaceChildren(monEl('p', '✗ ' + e.message, 'muted')); }
+  monTimer = setTimeout(loadMonitor, 10000);
+}
+$('monRange').replaceChildren(...RANGES.map(([k, l]) => { const b = monEl('button', l); b.setAttribute('aria-pressed', String(k === monRange)); b.onclick = () => { monRange = k; [...$('monRange').children].forEach((c) => c.setAttribute('aria-pressed', String(c === b))); loadMonitor(); }; return b; }));
+$('monKey').onchange = loadMonitor;
+$('monReset').onclick = async () => { if (confirm('Xoá toàn bộ số liệu tốc độ đã ghi?')) { await api('/api/admin/monitor/reset', 'POST'); loadMonitor(); } };
+loadMonitor();
 </script>
 </body>
 </html>

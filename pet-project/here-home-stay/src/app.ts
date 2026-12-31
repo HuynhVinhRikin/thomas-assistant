@@ -9,6 +9,8 @@ import { getHistory, handleChat, usageToday, type ChatCtx } from './chat.js';
 import { HomestaySchema, getHomestay, publicConfig, saveHomestay } from './knowledge.js';
 import { describeLlm } from './llm.js';
 import { HttpError } from './util.js';
+import { CrmSchema, ScriptsSchema, getCrm, getScripts, saveCrm, saveScripts } from './settings.js';
+import { assertSafeCrmUrl, checkAvailability, testCrm } from './availability.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
 const PUBLIC_DIR_DEV = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -133,6 +135,63 @@ export function createApp(ctx: ChatCtx) {
     else saveHomestay(db, p.data);
     res.json(p.data);
   }));
+  // ---- Kịch bản trả lời & định tuyến (chủ nhà chỉnh để bớt gọi AI và sửa câu chữ) ----
+  app.get('/api/admin/scripts', requireAdmin, wrap((_req, res) => res.json(getScripts(db))));
+  app.put('/api/admin/scripts', requireAdmin, wrap((req, res) => {
+    const p = ScriptsSchema.safeParse(req.body);
+    if (!p.success) throw new HttpError(400, 'invalid_scripts', p.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+    saveScripts(db, p.data);
+    res.json(p.data);
+  }));
+
+  // ---- Hội thoại: xem khách hỏi gì, tầng nào trả lời, mất bao lâu ----
+  app.get('/api/admin/conversations', requireAdmin, wrap((req, res) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    const rows = db.prepare(`
+      SELECT c.id, c.created_at createdAt, c.updated_at updatedAt, c.state, c.msg_count msgCount,
+        (SELECT content FROM messages m WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.id LIMIT 1) firstUser,
+        (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.source IN ('llm','llm_error','llm_guard')) llmCount
+      FROM conversations c ORDER BY c.updated_at DESC LIMIT ?`).all(limit);
+    res.json({ conversations: rows });
+  }));
+  app.get('/api/admin/conversations/:id', requireAdmin, wrap((req, res) => {
+    const id = String(req.params.id);
+    const c = db.prepare('SELECT id, created_at createdAt, state FROM conversations WHERE id = ?').get(id);
+    if (!c) throw new HttpError(404, 'conversation_not_found', 'Không có cuộc trò chuyện này');
+    const messages = db.prepare('SELECT role, content, created_at createdAt, source, ms FROM messages WHERE conversation_id = ? ORDER BY id').all(id);
+    res.json({ conversation: c, messages });
+  }));
+  app.get('/api/admin/chat-stats', requireAdmin, wrap((req, res) => {
+    const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 90);
+    const since = new Date(clock.now().getTime() - days * 86_400_000).toISOString();
+    const bySource = db.prepare(`SELECT COALESCE(source, 'cũ') source, COUNT(*) n, CAST(AVG(ms) AS INTEGER) avgMs, MAX(ms) maxMs FROM messages WHERE role = 'assistant' AND created_at >= ? GROUP BY 1 ORDER BY n DESC`).all(since) as any[];
+    const total = bySource.reduce((a, r) => a + r.n, 0);
+    const llm = bySource.filter((r) => ['llm', 'llm_error', 'llm_guard'].includes(r.source)).reduce((a, r) => a + r.n, 0);
+    // câu hỏi hay phải qua AI nhất: gợi ý nên thêm vào FAQ/kịch bản
+    const topLlm = db.prepare(`
+      SELECT u.content question, COUNT(*) n FROM messages a
+      JOIN messages u ON u.conversation_id = a.conversation_id AND u.id = (SELECT MAX(id) FROM messages WHERE conversation_id = a.conversation_id AND role = 'user' AND id < a.id)
+      WHERE a.role = 'assistant' AND a.source IN ('llm','llm_error','llm_guard') AND a.created_at >= ? GROUP BY lower(u.content) ORDER BY n DESC LIMIT 15`).all(since);
+    res.json({ days, total, llm, savedPercent: total ? Math.round(((total - llm) / total) * 100) : null, bySource, topLlm });
+  }));
+
+  // ---- Kết nối CRM + kiểm tra phòng trống ----
+  app.get('/api/admin/crm', requireAdmin, wrap((_req, res) => { const c = getCrm(db); res.json({ url: c.url, apiKeySet: !!c.apiKey }); }));
+  app.put('/api/admin/crm', requireAdmin, wrap((req, res) => {
+    const b = z.object({ url: z.string().trim().max(300), apiKey: z.string().max(200).optional(), clearApiKey: z.boolean().optional() }).safeParse(req.body);
+    if (!b.success) throw new HttpError(400, 'invalid_crm', 'Dữ liệu CRM không hợp lệ');
+    const url = b.data.url.replace(/\/+$/, '');
+    if (url) assertSafeCrmUrl(url);
+    const old = getCrm(db);
+    saveCrm(db, CrmSchema.parse({ url, apiKey: b.data.clearApiKey ? '' : b.data.apiKey ? b.data.apiKey.trim() : old.apiKey }));
+    res.json({ url, apiKeySet: !!getCrm(db).apiKey });
+  }));
+  app.post('/api/admin/crm/test', requireAdmin, wrap(async (_req, res) => res.json(await testCrm(db, ctx.fetchImpl ?? fetch))));
+  app.get('/api/admin/availability', requireAdmin, wrap(async (req, res) => {
+    const g = req.query.guests ? Number(req.query.guests) : null;
+    res.json(await checkAvailability(db, String(req.query.checkIn ?? ''), String(req.query.checkOut ?? ''), g, ctx.fetchImpl ?? fetch));
+  }));
+
   app.get('/api/admin/bookings', requireAdminOrKey, (req, res) => {
     const s = typeof req.query.status === 'string' ? req.query.status : undefined;
     if (s && !['pending', 'contacted', 'closed'].includes(s)) throw new HttpError(400, 'invalid_status', 'Trạng thái không hợp lệ');

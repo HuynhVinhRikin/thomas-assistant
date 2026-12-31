@@ -1,0 +1,108 @@
+import type { Db } from './db.js';
+import { getHomestay } from './knowledge.js';
+import { getCrm } from './settings.js';
+import { HttpError } from './util.js';
+
+export interface RoomAvail {
+  roomId: string; name: string; available: boolean; fitsGuests: boolean | null; maxGuests: number | null; note?: string;
+}
+export interface AvailResult {
+  source: 'crm' | 'local'; checkIn: string; checkOut: string; nights: number; guests: number | null;
+  rooms: RoomAvail[]; warning?: string;
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+export function nightsBetween(a: string, b: string) { return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000); }
+
+export function validateRange(checkIn: string, checkOut: string, guests: number | null) {
+  if (!ISO.test(checkIn) || !ISO.test(checkOut)) throw new HttpError(400, 'invalid_dates', 'Ngày phải dạng YYYY-MM-DD');
+  if (checkOut <= checkIn) throw new HttpError(400, 'invalid_dates', 'Ngày trả phòng phải sau ngày nhận phòng');
+  if (nightsBetween(checkIn, checkOut) > 30) throw new HttpError(400, 'invalid_dates', 'Tối đa 30 đêm');
+  if (guests != null && (!Number.isInteger(guests) || guests < 1 || guests > 30)) throw new HttpError(400, 'invalid_guests', 'Số khách không hợp lệ');
+}
+
+/** Chỉ cho gọi CRM qua http(s) công khai: chặn địa chỉ nội bộ/metadata để admin không bị lợi dụng làm SSRF. */
+export function assertSafeCrmUrl(raw: string): URL {
+  let u: URL;
+  try { u = new URL(raw); } catch { throw new HttpError(400, 'invalid_crm_url', 'Địa chỉ CRM không hợp lệ'); }
+  if (!/^https?:$/.test(u.protocol)) throw new HttpError(400, 'invalid_crm_url', 'Chỉ chấp nhận http(s)');
+  if (u.username || u.password) throw new HttpError(400, 'invalid_crm_url', 'Không đặt tài khoản trong địa chỉ');
+  const h = u.hostname.toLowerCase();
+  const allowLocal = process.env.ALLOW_LOCAL_CRM === '1';
+  if (!allowLocal && (h === 'localhost' || /^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h === '[::1]' || h.endsWith('.internal') || h.endsWith('.local'))) {
+    throw new HttpError(400, 'invalid_crm_url', 'Địa chỉ CRM phải là địa chỉ công khai (không phải mạng nội bộ)');
+  }
+  return u;
+}
+
+async function crmGet(db: Db, path: string, fetchImpl: typeof fetch, timeoutMs = 6000): Promise<{ status: number; body: any; ms: number }> {
+  const c = getCrm(db);
+  if (!c.url) throw new HttpError(409, 'crm_not_configured', 'Chưa kết nối CRM');
+  const base = assertSafeCrmUrl(c.url);
+  const t0 = Date.now();
+  const res = await fetchImpl(new URL(path, base.origin + (base.pathname.replace(/\/$/, '') + '/')).toString(), {
+    headers: { accept: 'application/json', ...(c.apiKey ? { 'x-api-key': c.apiKey } : {}) }, signal: AbortSignal.timeout(timeoutMs), redirect: 'error',
+  });
+  const body = await res.json().catch(() => ({}));
+  return { status: res.status, body, ms: Date.now() - t0 };
+}
+
+export const crmConfigured = (db: Db) => !!getCrm(db).url;
+
+/** Kiểm tra kết nối CRM: sức khoẻ + phòng trống công khai + (nếu có key) API nội bộ. */
+export async function testCrm(db: Db, fetchImpl: typeof fetch = fetch) {
+  const steps: { name: string; ok: boolean; ms?: number; detail: string }[] = [];
+  const step = async (name: string, fn: () => Promise<{ ok: boolean; ms?: number; detail: string }>) => {
+    try { steps.push({ name, ...(await fn()) }); } catch (e) { steps.push({ name, ok: false, detail: (e as Error).message || 'Lỗi kết nối' }); }
+  };
+  await step('Kết nối tới CRM', async () => {
+    const r = await crmGet(db, 'health', fetchImpl);
+    return { ok: r.status === 200, ms: r.ms, detail: r.status === 200 ? `CRM phản hồi (${r.body?.service ?? 'ok'})` : `HTTP ${r.status}` };
+  });
+  const d = new Date(Date.now() + 86_400_000 * 30), d2 = new Date(d.getTime() + 86_400_000);
+  const f = (x: Date) => x.toISOString().slice(0, 10);
+  await step('Lấy lịch phòng trống', async () => {
+    const r = await crmGet(db, `public/availability?check_in=${f(d)}&check_out=${f(d2)}`, fetchImpl);
+    const n = Array.isArray(r.body?.results) ? r.body.results.length : 0;
+    return { ok: r.status === 200 && n > 0, ms: r.ms, detail: r.status === 200 ? `Đọc được ${n} phòng` : `HTTP ${r.status}` };
+  });
+  if (getCrm(db).apiKey) {
+    await step('Xác thực API key', async () => {
+      const r = await crmGet(db, 'api/rooms', fetchImpl);
+      return { ok: r.status === 200, ms: r.ms, detail: r.status === 200 ? 'API key đúng' : r.status === 401 ? 'API key sai hoặc thiếu' : `HTTP ${r.status}` };
+    });
+  }
+  return { ok: steps.every((s) => s.ok), steps };
+}
+
+function localAvailability(db: Db, checkIn: string, checkOut: string, guests: number | null): AvailResult {
+  const h = getHomestay(db);
+  const busy = db.prepare(`SELECT room_id, COUNT(*) c FROM bookings WHERE status != 'closed' AND check_in < ? AND check_out > ? GROUP BY room_id`).all(checkOut, checkIn) as { room_id: string | null; c: number }[];
+  const byRoom = new Map(busy.map((b) => [b.room_id ?? '', b.c]));
+  const unassigned = byRoom.get('') ?? 0;
+  return {
+    source: 'local', checkIn, checkOut, nights: nightsBetween(checkIn, checkOut), guests,
+    warning: 'Chưa kết nối CRM: chỉ tính theo các yêu cầu đặt phòng nhận qua chat. Đơn đặt qua kênh khác (điện thoại, Booking, Airbnb...) không có trong số này.' + (unassigned ? ` Có ${unassigned} yêu cầu chưa chọn phòng cụ thể trong khoảng này, chưa tính vào phòng nào.` : ''),
+    rooms: h.rooms.map((r) => {
+      const n = byRoom.get(r.id) ?? 0;
+      return { roomId: r.id, name: r.name, available: n === 0, maxGuests: r.maxGuests, fitsGuests: guests == null || r.maxGuests == null ? null : guests <= r.maxGuests, ...(n ? { note: `${n} yêu cầu đang giữ phòng này` } : {}) };
+    }),
+  };
+}
+
+export async function checkAvailability(db: Db, checkIn: string, checkOut: string, guests: number | null, fetchImpl: typeof fetch = fetch): Promise<AvailResult> {
+  validateRange(checkIn, checkOut, guests);
+  if (!crmConfigured(db)) return localAvailability(db, checkIn, checkOut, guests);
+  try {
+    const qs = new URLSearchParams({ check_in: checkIn, check_out: checkOut, ...(guests ? { guests: String(guests) } : {}) });
+    const r = await crmGet(db, `public/availability?${qs}`, fetchImpl);
+    if (r.status !== 200 || !Array.isArray(r.body?.results)) throw new Error(r.body?.error?.message || `HTTP ${r.status}`);
+    return {
+      source: 'crm', checkIn, checkOut, nights: r.body.nights ?? nightsBetween(checkIn, checkOut), guests,
+      rooms: r.body.results.map((x: any) => ({ roomId: String(x.room_id), name: String(x.room_name), available: !!x.available, maxGuests: x.max_guests ?? null, fitsGuests: x.fits_guests ?? null })),
+    };
+  } catch (e) {
+    const local = localAvailability(db, checkIn, checkOut, guests);
+    return { ...local, warning: `Không đọc được CRM (${(e as Error).message}). Đang hiển thị theo dữ liệu chat. ` + (local.warning ?? '') };
+  }
+}

@@ -120,3 +120,16 @@ tr.click:hover td { background: #f5f5f4; }
 .dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 16px 0; }
 .dl dt { color: var(--mute); } .dl dd { margin: 0; }
 .cal th.room { vertical-align: middle; }
+
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tw { overflow-x: auto; }
+.msgrow { padding: 8px 12px; border-radius: 10px; background: #faf8f5; border: 1px solid var(--line); }
+.msgrow.user { background: #fff; }
+.msgrow .who { font-size: 12px; color: var(--mute); display: flex; align-items: center; gap: 8px; margin-bottom: 3px; font-weight: 600; }
+.msgrow .ms { margin-left: auto; font-weight: 400; }
+.msgrow .txt { white-space: pre-wrap; font-size: 14px; }
+.okbox { background: #f0faf4; border: 1px solid #86c9a0; border-radius: var(--r); padding: 10px 14px; margin-bottom: 8px; font-size: 14px; }
+.step { font-size: 14px; padding: 3px 0; } .step.ok { color: #1a7f4b; } .step.bad { color: var(--bad); }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.check input { margin-top: 4px; }
+@media (max-width: 700px) { .grid3 { grid-template-columns: 1fr; } }

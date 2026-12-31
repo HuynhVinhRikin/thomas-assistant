@@ -56,5 +56,8 @@ export function openDb(path: string): Db {
   if (!cols.some((c) => c.name === 'sheet_synced')) {
     db.exec('ALTER TABLE bookings ADD COLUMN sheet_synced INTEGER NOT NULL DEFAULT 0');
   }
+  const mcols = db.prepare('PRAGMA table_info(messages)').all() as { name: string }[];
+  if (!mcols.some((c) => c.name === 'source')) db.exec('ALTER TABLE messages ADD COLUMN source TEXT');
+  if (!mcols.some((c) => c.name === 'ms')) db.exec('ALTER TABLE messages ADD COLUMN ms INTEGER');
   return db;
 }

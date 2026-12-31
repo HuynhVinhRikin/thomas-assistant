@@ -160,7 +160,7 @@ test('SEC-02 không đọc/dùng phiên không tồn tại', async () => {
 
 test('ERR-01 LLM lỗi: báo lỗi thân thiện + handoff, không bịa', async () => {
   const ctx = makeCtx({}, { generate: async () => { throw new Error('timeout'); } });
-  const r = await say(ctx, null, 'Phòng nào có bồn tắm?');
+  const r = await say(ctx, null, 'Gia đình mình sáu người đi chơi dịp Tết thì nên chọn phòng nào cho hợp nhất vậy?');
   assert.equal(r.degraded, true);
   assert.match(r.reply, /sự cố/);
   assert.ok(r.handoff?.phone);
