@@ -139,8 +139,8 @@ tr.click:hover td { background: #f5f5f4; }
 .issues { margin: 0 0 12px; padding-left: 20px; font-size: 14px; }
 
 /* lịch sử chat kiểu Messenger / Zalo */
-.inbox { display: grid; grid-template-columns: 340px 1fr; height: 620px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: #fff; margin-top: 10px; }
-.clist { overflow-y: auto; border-right: 1px solid var(--line); }
+.inbox { display: grid; grid-template-columns: 340px 1fr; grid-template-rows: minmax(0, 1fr); height: 620px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: #fff; margin-top: 10px; }
+.clist { min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); }
 .citem { display: flex; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #f1f1ef; border-radius: 0; align-items: flex-start; }
 .citem:hover { background: #f7f7f5; } .citem.on { background: #eef3ff; }
 .av { flex: none; width: 44px; height: 44px; border-radius: 50%; color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 17px; }
@@ -154,14 +154,14 @@ tr.click:hover td { background: #f5f5f4; }
 .dot.s-bad { background: #d8452f; } .dot.s-closed { background: #2e9e63; } .dot.s-pending { background: #e0a526; }
 .cbad { color: #b3321f; font-weight: 600; }
 .pad { padding: 16px; }
-.thread { display: flex; flex-direction: column; min-width: 0; background: #f4f5f7; }
+.thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #f4f5f7; }
 .thread.empty { align-items: center; justify-content: center; }
 .thead { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
 .thead .tt { display: grid; flex: 1; min-width: 0; font-size: 14px; } .thead .tt .muted { font-size: 12px; }
 .thead .back { display: none; border: 0; background: none; font-size: 28px; padding: 0 6px; line-height: 1; }
 .tnote { padding: 8px 16px; font-size: 13px; background: #fffbea; border-bottom: 1px solid #f1e6b5; }
 .tnote .issues { margin: 6px 0 0; }
-.tbody { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.tbody { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .daysep { text-align: center; font-size: 12px; color: var(--mute); margin: 6px 0; }
 .daysep span { background: #e8e9ec; padding: 3px 12px; border-radius: 99px; }
 .brow { display: flex; gap: 8px; max-width: 100%; }
