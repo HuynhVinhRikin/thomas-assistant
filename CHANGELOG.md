@@ -1,5 +1,11 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.2.0 (2027-01-01)
+- Trang /platform chia thành các tab: Tổng quan, Chat thử, Phòng lab, Monitor, Phân tích, API keys, Knowledge base, Thử nhanh & API (nhớ tab qua #địa-chỉ).
+- Tab Phòng lab: liệt kê mọi model đang có trên máy (cỡ, số tham số, kiểu nén, đang nạp bằng CPU hay GPU), tải thêm model theo tên (Ollama hoặc hf.co/...), chọn nhiều model rồi chạy cùng một kịch bản khách hỏi 1–20 lượt có nhớ hội thoại. Chạy lần lượt từng model, so chữ đầu tiên, thời gian cả câu (TB/p50/p90/chậm nhất), token/giây, biểu đồ từng lượt và nội dung trả lời.
+- Tab Monitor: khung "Thông số tốc độ" chỉnh trực tiếp num_ctx, luồng CPU, num_batch, thời gian giữ model trong RAM, số request chạy cùng lúc, ngân sách suy nghĩ. Có hiệu lực ngay, lưu ở data/tuning.json. Phòng lab thử được num_ctx và luồng CPU theo từng lượt chạy. .env.example có chú thích giá trị nên dùng.
+- Tải model nhận tên tùy ý (trước chỉ tải model mặc định).
+
 ## 1.1.0 (2026-12-31)
 - Admin: trang Phân tích model (p50/p90/p95/p99, chữ đầu tiên, token/giây, chi phí, lỗi, câu bị cắt cụt), xuất CSV.
 - Admin: khung chat thử trực tiếp với model, hiện chữ đầu tiên, tổng thời gian, token/giây; chọn local hay Anthropic, nhanh hay suy nghĩ.

@@ -13,6 +13,8 @@ import * as metrics from './lib/metrics.js';
 import * as analytics from './lib/analytics.js';
 import { resolveMode } from './lib/mode.js';
 import * as bench from './lib/bench.js';
+import * as lab from './lib/lab.js';
+import * as tuning from './lib/tuning.js';
 import * as kb from './lib/knowledge.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
@@ -214,7 +216,21 @@ async function admin(req, res, pathname) {
   }
   if (pathname === '/api/admin/benchmark' && m === 'GET') return json(res, 200, bench.job);
   if (pathname === '/api/admin/benchmark' && m === 'POST') { const b = await readJson(req); bench.start(b.backend || 'ollama'); return json(res, 202, bench.job); }
-  if (pathname === '/api/admin/model/pull' && m === 'POST') return json(res, 202, await ollama.startPull());
+  if (pathname === '/api/admin/model/pull' && m === 'POST') {
+    const b = await readJson(req).catch(() => ({}));
+    const name = typeof b.model === 'string' && b.model.trim() ? b.model.trim() : undefined;
+    if (name && !/^[\w.\-:\/]{1,160}$/.test(name)) return err(res, 400, 'invalid_model', 'Tên model không hợp lệ (ví dụ qwen3:1.7b hoặc hf.co/user/repo:Q4_K_M)');
+    return json(res, 202, await ollama.startPull(name));
+  }
+  // Thông số tốc độ chỉnh trực tiếp (có hiệu lực ngay, lưu ở data/tuning.json)
+  if (pathname === '/api/admin/tuning' && m === 'GET') return json(res, 200, tuning.snapshot());
+  if (pathname === '/api/admin/tuning' && m === 'PUT') return json(res, 200, tuning.update(await readJson(req)));
+  if (pathname === '/api/admin/tuning' && m === 'DELETE') return json(res, 200, tuning.reset());
+  // Phòng lab: liệt kê model có trên máy và chạy kịch bản nhiều lượt để so tốc độ
+  if (pathname === '/api/admin/lab/models' && m === 'GET') return json(res, 200, { ...(await ollama.listModels()), pull: ollama.pull, active: config.model });
+  if (pathname === '/api/admin/lab' && m === 'GET') return json(res, 200, { ...lab.job, script: lab.SCRIPT });
+  if (pathname === '/api/admin/lab' && m === 'POST') { const b = await readJson(req); lab.start(b); return json(res, 202, lab.job); }
+  if (pathname === '/api/admin/lab' && m === 'DELETE') { lab.stop(); return json(res, 200, { ok: true }); }
   if (pathname === '/api/admin/cache/clear' && m === 'POST') { pipeline.clearCache(); return json(res, 200, { ok: true }); }
   if (pathname === '/api/admin/keys' && m === 'GET') return json(res, 200, { month: usage.month(), keys: keys.listKeys().map((k) => ({ ...k, usage: usage.get(k.id) })) });
   const rv = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})\/reveal$/);
