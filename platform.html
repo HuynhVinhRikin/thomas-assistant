@@ -866,6 +866,7 @@ async function tnConvOpen(cid) {
   const head = monEl('div', null, 'row'); head.append(monEl('span', 'Mã hội thoại: ' + j.id, 'muted'));
   if (j.link) { const a = monEl('a', 'Mở ở trang admin của khách ↗', 'btn'); a.href = j.link; a.target = '_blank'; a.rel = 'noopener'; head.append(a); }
   box.append(head);
+  if (j.info) { const p = monEl('p', null); p.style.margin = '6px 0'; p.append(monEl('b', 'Thông tin khách (mới nhất): '), document.createTextNode(j.info)); box.append(p); }
   const reqTable = (rs) => {
     const w = monEl('div', null, 'tw'); const t = document.createElement('table'); t.style.marginTop = '6px';
     t.innerHTML = '<thead><tr><th>Tầng</th><th class="num">Thời gian</th><th class="num">Chữ đầu tiên</th><th class="num">Token vào / ra</th><th class="num">Đọc prompt</th><th class="num">Viết</th><th class="num">Nạp model</th><th class="num">Tốc độ viết</th></tr></thead>';
@@ -881,6 +882,7 @@ async function tnConvOpen(cid) {
     const q = monEl('p', null); q.append(monEl('b', 'Khách: '), document.createTextNode(t.question)); q.style.margin = '8px 0 4px';
     const a = monEl('p', null); a.append(monEl('b', 'Trả lời: '), document.createTextNode(t.reply || '—')); a.style.margin = '0 0 6px'; a.style.whiteSpace = 'pre-wrap';
     d.append(q, a);
+    if (t.info) d.append(monEl('p', 'Thông tin khách sau lượt này: ' + t.info, 'muted'));
     if (t.requests.length) d.append(reqTable(t.requests)); else d.append(monEl('p', 'Lượt này không gọi Platform (code tự trả lời) hoặc số đo đã hết hạn.', 'muted'));
     box.append(d);
   }

@@ -1,5 +1,8 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.6.2
+- `/v1/turns` nhận thêm `info`: tóm tắt thông tin khách bên gọi đang nhớ (vd "2 khách · 15/01 → 17/01 · Bãi Dứa · có SĐT"), che SĐT/email như các trường khác, tối đa 300 ký tự. Tab Khách hàng hiện "Thông tin khách (mới nhất)" ở đầu hội thoại và dưới từng lượt.
+
 ## 1.6.1
 - `/v1/intent`, `/v1/knowledge/*`, `/v1/turns` cho gấp 10 lần giới hạn request/phút của key (mặc định 300 thay vì 30). Một key là một doanh nghiệp có nhiều khách chat cùng lúc: trước đây quá 30 tin/phút thì lượt chat không được lưu vào tab Khách hàng và ý định bị bỏ qua. `/v1/chat/completions` giữ nguyên giới hạn.
 

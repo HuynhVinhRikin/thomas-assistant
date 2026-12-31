@@ -163,7 +163,7 @@ test('TEN-01 /v1/turns lưu lượt chat (che SĐT), trang tenant nối lượt 
   assert.equal(r.status, 200);
   const bad = await call('POST', '/v1/turns', { key, body: { conversation_id: 'x y', turn_id: '1', question: 'a' } });
   assert.equal(bad.status, 400);
-  const ok = await call('POST', '/v1/turns', { key, body: { conversation_id: 'conv-1', turn_id: '7', question: 'hủy đơn giúp mình, sđt 0912 345 678', reply: 'Dạ em tìm đơn ạ.', source: 'cancel', ms: 820, admin_url: 'https://chat.example/admin.html#ai:chats' } });
+  const ok = await call('POST', '/v1/turns', { key, body: { conversation_id: 'conv-1', turn_id: '7', question: 'hủy đơn giúp mình, sđt 0912 345 678', reply: 'Dạ em tìm đơn ạ.', source: 'cancel', ms: 820, admin_url: 'https://chat.example/admin.html#ai:chats', info: '2 khách · 15/01/2027 → 17/01/2027 · Bãi Dứa · SĐT 0912345678' } });
   assert.equal(ok.status, 200);
   assert.equal((await call('POST', '/v1/turns', { body: { conversation_id: 'c', turn_id: '1', question: 'a' } })).status, 401);
 
@@ -177,6 +177,7 @@ test('TEN-01 /v1/turns lưu lượt chat (che SĐT), trang tenant nối lượt 
   assert.equal(c.link, 'https://chat.example/admin.html#ai:chats');
   assert.match(c.turns[0].question, /\[sđt\]/); assert.doesNotMatch(c.turns[0].question, /0912/);
   assert.equal(c.turns[0].requests.length, 1); assert.equal(c.turns[0].requests[0].stage, 'intent');
+  assert.match(c.info, /2 khách · 15\/01\/2027 → 17\/01\/2027 · Bãi Dứa/); assert.doesNotMatch(c.info, /0912/, 'thông tin khách cũng che SĐT'); assert.equal(c.turns[0].info, c.info);
   assert.equal((await call('GET', '/api/admin/tenants/' + id + '/conversations/conv-1')).status, 401, 'cần quyền admin');
 
   assert.equal((await call('DELETE', '/api/admin/keys/' + id, { admin: true })).status, 200);
