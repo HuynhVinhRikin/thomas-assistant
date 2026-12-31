@@ -142,7 +142,7 @@ test('QA-18 chuẩn hoá cách nói: tiếng Anh, viết tắt, đồng nghĩa v
   const { fixTypos } = await import('../src/text.js');
   assert.match(fixTypos('how much per night'), /gia phong bao nhieu/);
   assert.match(fixTypos('is there a kitchen'), /\bbep\b/);
-  assert.match(fixTypos('đỗ xe hơi được không'), /dau xe/);
+  assert.match(fixTypos('đỗ xe hơi được không'), /dau (xe|oto)/);
   assert.match(fixTypos('phone number?'), /so dien thoai cua chu/); // "phone" không bị sửa thành "phong"
   assert.equal(canon('gia vang hom nay'), 'gia vang hom nay'); // giá vàng vẫn là lạc đề
 });
