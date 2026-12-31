@@ -53,3 +53,58 @@ jobs:
             --exclude 'data/*' --exclude '!data/faq.json' --exclude '.env' --exclude 'node_modules' \
             ./ "${{ secrets.DEPLOY_USER }}@$DEPLOY_HOST:${{ secrets.DEPLOY_PATH }}/"
           $SSH "${{ secrets.DEPLOY_USER }}@$DEPLOY_HOST" "sudo systemctl restart thomas && sleep 2 && curl -fsS http://127.0.0.1:\${PORT:-3000}/api/health"
+
+  # ---- Homestay chat agent (pet-project/here-home-stay): cùng server, dùng chung secrets ----
+  test-homestay:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pet-project/here-home-stay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # node:sqlite cần Node >= 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy-homestay:
+    needs: [test, test-homestay]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bỏ qua nếu chưa cấu hình server
+        if: env.DEPLOY_HOST == ''
+        run: echo "::notice::Chưa có secret DEPLOY_HOST — bỏ qua deploy homestay."
+      - name: Cấu hình SSH
+        if: env.DEPLOY_HOST != ''
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Đẩy code, build và restart homestay-chat
+        if: env.DEPLOY_HOST != ''
+        run: |
+          SSH="ssh -i ~/.ssh/id_deploy -p ${{ secrets.DEPLOY_PORT || 22 }}"
+          TARGET="${{ secrets.DEPLOY_USER }}@$DEPLOY_HOST"
+          APP="${{ secrets.DEPLOY_PATH }}/pet-project/here-home-stay"
+          # KHÔNG --delete và KHÔNG đụng .env, data/ (SQLite chat, KB, cài đặt admin)
+          rsync -az -e "$SSH" \
+            --exclude '.env' --exclude 'data/*.sqlite*' --exclude 'node_modules' --exclude 'dist' \
+            --exclude 'deploy' --exclude 'tests' --exclude 'here-vt-crm' --exclude '.git' \
+            pet-project/here-home-stay/ "$TARGET:$APP/"
+          $SSH "$TARGET" "set -e; cd '$APP'
+            node -v | grep -qE '^v(2[4-9]|[3-9][0-9])' || { echo 'Server cần Node >= 24'; exit 1; }
+            npm ci --no-audit --no-fund
+            npm run build
+            npm prune --omit=dev --no-audit --no-fund
+            sudo systemctl restart homestay-chat
+            sleep 2
+            curl -fsS http://127.0.0.1:3200/api/health && echo
+            systemctl is-active homestay-chat"
