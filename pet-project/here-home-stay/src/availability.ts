@@ -2,6 +2,8 @@ import type { Db } from './db.js';
 import { getHomestay } from './knowledge.js';
 import { getCrm } from './settings.js';
 import { HttpError } from './util.js';
+import type { CrmEmbed } from './crm.js';
+import { saveHomestay } from './knowledge.js';
 
 export interface RoomAvail {
   roomId: string; name: string; available: boolean; fitsGuests: boolean | null; maxGuests: number | null; note?: string; total?: number | null;
@@ -50,11 +52,19 @@ async function crmGet(db: Db, path: string, fetchImpl: typeof fetch, timeoutMs =
 export const crmConfigured = (db: Db) => !!getCrm(db).url;
 
 /** Kiểm tra kết nối CRM: sức khoẻ + phòng trống công khai + (nếu có key) API nội bộ. */
-export async function testCrm(db: Db, fetchImpl: typeof fetch = fetch) {
+export async function testCrm(db: Db, fetchImpl: typeof fetch = fetch, crm: CrmEmbed | null = null) {
   const steps: { name: string; ok: boolean; ms?: number; detail: string }[] = [];
   const step = async (name: string, fn: () => Promise<{ ok: boolean; ms?: number; detail: string }>) => {
     try { steps.push({ name, ...(await fn()) }); } catch (e) { steps.push({ name, ok: false, detail: (e as Error).message || 'Lỗi kết nối' }); }
   };
+  if (crm) {
+    await step('CRM nhúng: đọc phòng', async () => { const n = (crm.call('list_rooms', {})?.rooms ?? []).length; return { ok: n > 0, detail: `Đọc được ${n} phòng` }; });
+    await step('CRM nhúng: lịch phòng trống', async () => {
+      const d = new Date(Date.now() + 86_400_000 * 30), d2 = new Date(d.getTime() + 86_400_000), f = (x: Date) => x.toISOString().slice(0, 10);
+      const n = (crm.call('check_room_availability', { check_in: f(d), check_out: f(d2) })?.results ?? []).length; return { ok: n > 0, detail: `Đọc được ${n} phòng` };
+    });
+    return { ok: steps.every((s) => s.ok), steps };
+  }
   await step('Kết nối tới CRM', async () => {
     const r = await crmGet(db, 'health', fetchImpl);
     return { ok: r.status === 200, ms: r.ms, detail: r.status === 200 ? `CRM phản hồi (${r.body?.service ?? 'ok'})` : `HTTP ${r.status}` };
@@ -90,16 +100,22 @@ function localAvailability(db: Db, checkIn: string, checkOut: string, guests: nu
   };
 }
 
-export async function checkAvailability(db: Db, checkIn: string, checkOut: string, guests: number | null, fetchImpl: typeof fetch = fetch): Promise<AvailResult> {
+export async function checkAvailability(db: Db, checkIn: string, checkOut: string, guests: number | null, fetchImpl: typeof fetch = fetch, crm: CrmEmbed | null = null): Promise<AvailResult> {
   validateRange(checkIn, checkOut, guests);
-  if (!crmConfigured(db)) return localAvailability(db, checkIn, checkOut, guests);
+  if (!crm && !crmConfigured(db)) return localAvailability(db, checkIn, checkOut, guests);
   try {
-    const qs = new URLSearchParams({ check_in: checkIn, check_out: checkOut, ...(guests ? { guests: String(guests) } : {}) });
-    const r = await crmGet(db, `public/availability?${qs}`, fetchImpl);
-    if (r.status !== 200 || !Array.isArray(r.body?.results)) throw new Error(r.body?.error?.message || `HTTP ${r.status}`);
+    let body: any;
+    if (crm) body = crm.call('check_room_availability', { check_in: checkIn, check_out: checkOut, ...(guests ? { guests } : {}) }); // CRM nhúng: thấy cả khoá phòng và đơn tạo tay
+    else {
+      const qs = new URLSearchParams({ check_in: checkIn, check_out: checkOut, ...(guests ? { guests: String(guests) } : {}) });
+      const r = await crmGet(db, `public/availability?${qs}`, fetchImpl);
+      if (r.status !== 200 || !Array.isArray(r.body?.results)) throw new Error(r.body?.error?.message || `HTTP ${r.status}`);
+      body = r.body;
+    }
+    if (!Array.isArray(body?.results)) throw new Error('CRM trả dữ liệu lạ');
     return {
-      source: 'crm', checkIn, checkOut, nights: r.body.nights ?? nightsBetween(checkIn, checkOut), guests,
-      rooms: r.body.results.map((x: any) => ({ roomId: String(x.room_id), name: String(x.room_name), available: !!x.available, maxGuests: x.max_guests ?? null, fitsGuests: x.fits_guests ?? null, total: typeof x.total === 'number' ? x.total : null })),
+      source: 'crm', checkIn, checkOut, nights: body.nights ?? nightsBetween(checkIn, checkOut), guests,
+      rooms: body.results.map((x: any) => ({ roomId: String(x.room_id), name: String(x.room_name), available: !!x.available, maxGuests: x.max_guests ?? null, fitsGuests: x.fits_guests ?? null, total: typeof x.total === 'number' ? x.total : null })),
     };
   } catch (e) {
     const local = localAvailability(db, checkIn, checkOut, guests);
@@ -111,8 +127,19 @@ export interface FoundBooking { code?: string; id: string; room: string | null; 
 export interface LookupResult { source: 'crm' | 'local'; phone: string; found: FoundBooking[]; note?: string; error?: 'crm_auth' | 'crm_down' }
 
 /** Tra đơn theo số điện thoại. Có CRM + API key thì hỏi CRM (tra_cuu_don); không thì tra các yêu cầu nhận qua chat. */
-export async function lookupBookings(db: Db, phone: string, fetchImpl: typeof fetch = fetch): Promise<LookupResult> {
+export async function lookupBookings(db: Db, phone: string, fetchImpl: typeof fetch = fetch, crm: CrmEmbed | null = null): Promise<LookupResult> {
   const digits = phone.replace(/\D/g, '').replace(/^84(?=\d{9}$)/, '0');
+  const mapB = (b: any): FoundBooking => ({ code: String(b.status_code ?? ''), id: String(b.booking_id), room: b.room_name ?? null, checkIn: b.check_in, checkOut: b.check_out, guests: b.guests ?? null, status: String(b.status), total: b.total ?? null });
+  if (crm) {
+    try {
+      const d = crm.call('tra_cuu_don', { customer_phone: digits });
+      const list: any[] = Array.isArray(d?.bookings) ? d.bookings : d?.booking_id ? [d] : [];
+      return { source: 'crm', phone: digits, found: list.map(mapB) };
+    } catch (e) {
+      if ((e as any)?.status === 404) return { source: 'crm', phone: digits, found: [] };
+      return { source: 'crm', phone: digits, found: [], error: 'crm_down' };
+    }
+  }
   if (crmConfigured(db) && getCrm(db).apiKey) {
     try {
       const r = await crmGet(db, `api/bookings/lookup?${new URLSearchParams({ customer_phone: digits })}`, fetchImpl);
@@ -135,7 +162,11 @@ export const isCancellable = (b: FoundBooking) => ['pending', 'confirmed'].inclu
 export interface CancelResult { ok: boolean; source: 'crm' | 'local'; note?: string; handoff?: boolean }
 
 /** Hủy đơn thật: CRM thì gọi cancel_booking (phải đúng SĐT chủ đơn), chưa nối CRM thì đóng yêu cầu local. */
-export async function cancelBooking(db: Db, id: string, phone: string, fetchImpl: typeof fetch = fetch): Promise<CancelResult> {
+export async function cancelBooking(db: Db, id: string, phone: string, fetchImpl: typeof fetch = fetch, crm: CrmEmbed | null = null): Promise<CancelResult> {
+  if (crm) {
+    try { const j = crm.call('cancel_booking', { booking_id: id, customer_phone: phone, reason: 'Khách hủy qua chat' }); return { ok: true, source: 'crm', note: j?.refund_note }; }
+    catch (e) { return { ok: false, source: 'crm', handoff: true, note: (e as Error).message }; }
+  }
   if (crmConfigured(db) && getCrm(db).apiKey) {
     try {
       const c = getCrm(db); const base = assertSafeCrmUrl(c.url);
@@ -151,4 +182,24 @@ export async function cancelBooking(db: Db, id: string, phone: string, fetchImpl
   }
   const r = db.prepare("UPDATE bookings SET status = 'closed', updated_at = ? WHERE id = ? AND contact = ? AND status != 'closed'").run(new Date().toISOString(), id, phone);
   return { ok: Number(r.changes) > 0, source: 'local', handoff: Number(r.changes) === 0 };
+}
+
+/** Đưa giá, sức chứa, tiện nghi từ phòng trong CRM sang dữ liệu chat để chủ sửa ở CRM là chat nói theo. Trả số phòng đã đổi. */
+export function syncRoomsFromCrm(db: Db, crm: CrmEmbed): number {
+  const list: any[] = crm.call('list_rooms', {})?.rooms ?? [];
+  const h = getHomestay(db);
+  let changed = 0;
+  for (const r of h.rooms) {
+    const c = list.find((x) => String(x.room_id) === r.id);
+    if (!c) continue;
+    const next = {
+      maxGuests: Number.isInteger(c.max_guests) && c.max_guests >= 1 && c.max_guests <= 30 ? c.max_guests : r.maxGuests,
+      priceFromVnd: Number.isInteger(c.price_weekday) && c.price_weekday > 0 ? c.price_weekday : r.priceFromVnd,
+      amenities: Array.isArray(c.features) && c.features.length ? c.features.map((f: unknown) => String(f).slice(0, 60)).slice(0, 30) : r.amenities,
+      description: typeof c.summary === 'string' && c.summary ? c.summary.slice(0, 600) : r.description,
+    };
+    if (JSON.stringify(next) !== JSON.stringify({ maxGuests: r.maxGuests, priceFromVnd: r.priceFromVnd, amenities: r.amenities, description: r.description })) { Object.assign(r, next); changed++; }
+  }
+  if (changed) saveHomestay(db, h);
+  return changed;
 }

@@ -14,7 +14,7 @@ import { HttpError } from './util.js';
 import { VERSION } from './version.js';
 import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
 import { CrmSchema, LimitsSchema, LlmSettingsSchema, PRESETS, getLlmSettings, saveLlmSettings, parseExtraBody, ScriptsSchema, effectiveDailyLimit, getCrm, getLimits, getScripts, saveCrm, saveLimits, saveScripts } from './settings.js';
-import { assertSafeCrmUrl, checkAvailability, testCrm } from './availability.js';
+import { assertSafeCrmUrl, checkAvailability, syncRoomsFromCrm, testCrm } from './availability.js';
 import { loadCrm } from './crm.js';
 import { dumpKnowledge, homestayDocs, kbChunks, kbQuota, kbStale, kbStatus, platformBase } from './kb.js';
 
@@ -55,7 +55,13 @@ export function createApp(ctx: ChatCtx) {
   const crm = loadCrm(cfg);
   ctx.crm = crm;
   if (crm) {
-    app.use('/crm', (req, res, next) => adminSession(req) ? crm.handle(req, res, true) : next(new HttpError(401, 'unauthorized', 'Cần đăng nhập')));
+    try { syncRoomsFromCrm(db, crm); } catch (e) { console.warn(`[crm] chưa đồng bộ được phòng: ${(e as Error).message}`); }
+    app.use('/crm', (req, res, next) => {
+      if (!adminSession(req)) return next(new HttpError(401, 'unauthorized', 'Cần đăng nhập'));
+      // Chủ sửa phòng (giá, sức chứa, tiện nghi) ở CRM thì chat nói theo ngay
+      if (req.method === 'POST' && /^\/api\/admin\/rooms\//.test(req.path)) res.on('finish', () => { if (res.statusCode < 300) try { syncRoomsFromCrm(db, crm); } catch (e) { console.warn(`[crm] đồng bộ phòng lỗi: ${(e as Error).message}`); } });
+      crm.handle(req, res, true);
+    });
     app.get('/img/*splat', (req, res) => crm.handle(req, res, false));
     app.all(['/mcp', '/mcp/*splat'], (req, res) => crm.handle(req, res, false));
   }
@@ -260,10 +266,10 @@ export function createApp(ctx: ChatCtx) {
     saveCrm(db, CrmSchema.parse({ url, apiKey: b.data.clearApiKey ? '' : b.data.apiKey ? b.data.apiKey.trim() : old.apiKey }));
     res.json({ url, apiKeySet: !!getCrm(db).apiKey });
   }));
-  app.post('/api/admin/crm/test', requireAdmin, wrap(async (_req, res) => res.json(await testCrm(db, ctx.fetchImpl ?? fetch))));
+  app.post('/api/admin/crm/test', requireAdmin, wrap(async (_req, res) => res.json(await testCrm(db, ctx.fetchImpl ?? fetch, ctx.crm))));
   app.get('/api/admin/availability', requireAdmin, wrap(async (req, res) => {
     const g = req.query.guests ? Number(req.query.guests) : null;
-    res.json(await checkAvailability(db, String(req.query.checkIn ?? ''), String(req.query.checkOut ?? ''), g, ctx.fetchImpl ?? fetch));
+    res.json(await checkAvailability(db, String(req.query.checkIn ?? ''), String(req.query.checkOut ?? ''), g, ctx.fetchImpl ?? fetch, ctx.crm));
   }));
 
   app.get('/api/admin/bookings', requireAdminOrKey, (req, res) => {

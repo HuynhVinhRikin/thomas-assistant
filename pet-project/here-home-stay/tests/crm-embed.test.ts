@@ -1,0 +1,75 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PASSWORD, makeCtx, say, startServer } from './helpers.js';
+import { seedIfEmpty, getHomestay } from '../src/knowledge.js';
+import { checkAvailability, lookupBookings, cancelBooking, testCrm } from '../src/availability.js';
+import { createBooking } from '../src/bookings.js';
+
+// App thật + CRM nhúng thật (here-vt-crm, ghi vào thư mục tạm). Chủ thao tác qua /crm/api như trên giao diện admin.
+const dir = mkdtempSync(join(tmpdir(), 'crm-'));
+const ctx = makeCtx({ DATABASE_PATH: join(dir, 'h.sqlite') });
+seedIfEmpty(ctx.db, 'data/homestay.herevt.json', true);
+const srv = await startServer(ctx);
+after(() => srv.close());
+const crm = ctx.crm!;
+let cookie = '';
+const admin = async (method: string, path: string, body?: unknown) => {
+  const r = await fetch(srv.base + path, { method, headers: { 'content-type': 'application/json', cookie }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, json: await r.json().catch(() => ({})) as any, setCookie: r.headers.get('set-cookie') };
+};
+const login = await admin('POST', '/api/admin/login', { password: PASSWORD });
+cookie = (login.setCookie ?? '').split(';')[0];
+const room = (a: any, name: string) => a.rooms.find((r: any) => r.name === name);
+
+test('CRMX-01 CRM nhúng nạp được, admin "kiểm tra kết nối" dùng CRM nhúng', async () => {
+  assert.ok(crm);
+  const t = await testCrm(ctx.db, ctx.fetchImpl, crm);
+  assert.equal(t.ok, true, JSON.stringify(t));
+});
+
+test('CRMX-02 chủ khoá phòng ở CRM: chat báo kín, nguồn crm', async () => {
+  const before = await checkAvailability(ctx.db, '2027-03-15', '2027-03-17', 2, fetch, crm);
+  assert.equal(before.source, 'crm'); assert.equal(room(before, 'Bãi Trước').available, true);
+  const k = await admin('POST', '/crm/api/admin/blocks', { room: 'BAI_TRUOC', from: '2027-03-15', to: '2027-03-17' });
+  assert.equal(k.status, 200, JSON.stringify(k.json));
+  const r = await say(ctx, null, 'ngày 15/03/2027 đến 17/03/2027 còn phòng không');
+  assert.equal(r.source, 'crm'); assert.match(r.reply, /Bãi Trước: đã kín/); assert.doesNotMatch(r.reply, /chưa nối lịch thật/);
+});
+
+test('CRMX-03 chủ tạo đơn tay ở CRM: chat thấy phòng kín', async () => {
+  const b = await admin('POST', '/crm/api/admin/bookings', { room: 'BAI_SAU', check_in: '2027-03-20', check_out: '2027-03-22', guests: 2, customer_name: 'Khach CRM', customer_phone: '0987654321' });
+  assert.equal(b.status, 200, JSON.stringify(b.json));
+  const a = await checkAvailability(ctx.db, '2027-03-20', '2027-03-22', 2, fetch, crm);
+  assert.equal(room(a, 'Bãi Sau').available, false); assert.equal(room(a, 'Bãi Dứa').available, true);
+});
+
+test('CRMX-04 sửa phòng ở CRM: chat đổi sức chứa, giá, và kiểm tra khách theo số mới', async () => {
+  const u = await admin('POST', '/crm/api/admin/rooms/BAI_DAU', { max_guests: 4, price_weekday: 900000, max_guests_confirmed: true });
+  assert.equal(u.status, 200, JSON.stringify(u.json));
+  await new Promise((r) => setTimeout(r, 30)); // đồng bộ chạy khi response kết thúc
+  const h = getHomestay(ctx.db).rooms.find((r) => r.id === 'BAI_DAU')!;
+  assert.equal(h.maxGuests, 4); assert.equal(h.priceFromVnd, 900000);
+  const a = await say(ctx, null, 'phòng Bãi Dâu nhận mấy khách, giá bao nhiêu');
+  assert.match(a.reply, /tối đa 4 khách/); assert.match(a.reply, /900\.000đ/);
+});
+
+test('CRMX-05 đơn tạo từ chat sang CRM; tra cứu và hủy qua CRM', async () => {
+  const { booking } = createBooking(ctx, { roomId: 'BAI_DUA', checkIn: '2027-04-10', checkOut: '2027-04-12', guestCount: 2, customerName: 'Khach Chat', contact: '0911222333', consent: true });
+  assert.ok(booking.id);
+  const l = await lookupBookings(ctx.db, '0911222333', fetch, crm);
+  assert.equal(l.source, 'crm'); assert.equal(l.found.length, 1); assert.equal(l.found[0].room, 'Bãi Dứa');
+  const bad = await cancelBooking(ctx.db, l.found[0].id, '0900000000', fetch, crm);
+  assert.equal(bad.ok, false); assert.equal(bad.handoff, true);
+  const ok = await cancelBooking(ctx.db, l.found[0].id, '0911222333', fetch, crm);
+  assert.equal(ok.ok, true); assert.equal(ok.source, 'crm');
+  const a = await checkAvailability(ctx.db, '2027-04-10', '2027-04-12', 2, fetch, crm);
+  assert.equal(room(a, 'Bãi Dứa').available, true);
+});
+
+test('CRMX-06 số điện thoại chưa có đơn: trả rỗng, không báo lỗi', async () => {
+  const l = await lookupBookings(ctx.db, '0999999999', fetch, crm);
+  assert.deepEqual(l.found, []); assert.equal(l.error, undefined);
+});

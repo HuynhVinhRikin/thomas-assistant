@@ -473,7 +473,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
     if (ds.length < 2 || !AVAIL_Q.test(n) || BOOK_STRONG.test(n)) return null;
     const g = extractGuests(message, false);
     let av: AvailResult;
-    try { av = await checkAvailability(db, ds[0], ds[1], g, fetchImpl); } catch { return null; }
+    try { av = await checkAvailability(db, ds[0], ds[1], g, fetchImpl, ctx.crm); } catch { return null; }
     source = av.source === 'crm' ? 'crm' : 'avail_local';
     draft.checkIn = ds[0]; draft.checkOut = ds[1]; if (g) draft.guests = g; // nếu khách đặt tiếp thì khỏi hỏi lại
     const lines = av.rooms.map((r) => `• ${r.name}: ` + (!r.available ? 'đã kín' : r.fitsGuests === false ? `trống nhưng chỉ nhận tối đa ${r.maxGuests} khách` : `còn trống${money(r)}`));
@@ -493,7 +493,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       return 'Dạ để tra đơn, anh/chị cho em xin số điện thoại đã dùng khi đặt phòng ạ?';
     }
     delete draft.lookup;
-    const r = await lookupBookings(db, phone, fetchImpl);
+    const r = await lookupBookings(db, phone, fetchImpl, ctx.crm);
     source = r.source === 'crm' ? 'lookup_crm' : 'lookup_local';
     if (r.error) { handoff = true; return `Dạ hiện em chưa tra được đơn trên hệ thống ạ. Anh/chị liên hệ chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} để được kiểm tra giúp nhé.`; }
     if (!r.found.length) { handoff = true; return `Dạ em không thấy đơn nào với số ${phone} ạ. Anh/chị kiểm tra lại số đã dùng khi đặt, hoặc liên hệ chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} nhé.`; }
@@ -515,7 +515,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
     const stop = () => { delete draft.cancel; };
     if (c.step === 'confirm') {
       if (YES.test(n) || /^huy( di| luon| nhe| nha)?$/.test(n)) {
-        const res = await cancelBooking(db, c.id!, c.phone!, fetchImpl); stop();
+        const res = await cancelBooking(db, c.id!, c.phone!, fetchImpl, ctx.crm); stop();
         if (res.ok) return `Dạ em đã hủy đơn ${c.id} cho anh/chị rồi ạ.${res.note ? ' ' + res.note : ''} Cảm ơn anh/chị đã báo sớm ạ.`;
         handoff = true; return `Dạ em chưa hủy được đơn ${c.id} trên hệ thống ạ${res.note ? ` (${res.note})` : ''}. Anh/chị liên hệ chủ homestay${contactHint()} để được hỗ trợ nhé.`;
       }
@@ -529,7 +529,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       if (NO.test(n) || c.tries > 3 || wordCount(message) > 8) { stop(); return c.tries > 3 ? `Dạ em chưa nhận được số điện thoại hợp lệ ạ. Anh/chị liên hệ chủ homestay${contactHint()} để hủy đơn nhé.` : null; }
       return 'Dạ anh/chị cho em xin số điện thoại đã dùng khi đặt phòng để em tìm đơn ạ?';
     }
-    const r = await lookupBookings(db, phone, fetchImpl);
+    const r = await lookupBookings(db, phone, fetchImpl, ctx.crm);
     if (r.error) { stop(); handoff = true; return `Dạ hiện em chưa tra được đơn trên hệ thống ạ. Anh/chị liên hệ chủ homestay${contactHint()} để hủy đơn nhé.`; }
     const ok = r.found.filter(isCancellable);
     const line = (b: typeof r.found[number]) => `• ${b.id}${b.room ? ` – ${b.room}` : ''}, ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)} – ${b.status}`;
@@ -606,10 +606,10 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
         reply = (await answerQuestion()) + '\n\n' + step.prompt;
       }
       // Có kết nối CRM: báo phòng trống thật theo lịch CRM ngay khi đủ ngày + số khách (chủ nhà vẫn xác nhận lại)
-      if (draft.active && draft.awaiting === 'consent' && !draft.availNoted && draft.checkIn && draft.checkOut && draft.guests && crmConfigured(db)) {
+      if (draft.active && draft.awaiting === 'consent' && !draft.availNoted && draft.checkIn && draft.checkOut && draft.guests && (ctx.crm || crmConfigured(db))) {
         draft.availNoted = true;
         try {
-          const av = await checkAvailability(db, draft.checkIn, draft.checkOut, draft.guests, ctx.fetchImpl ?? fetch);
+          const av = await checkAvailability(db, draft.checkIn, draft.checkOut, draft.guests, ctx.fetchImpl ?? fetch, ctx.crm);
           if (av.source === 'crm') {
             const free = av.rooms.filter((r) => r.available && r.fitsGuests !== false).map((r) => r.name);
             reply = (free.length

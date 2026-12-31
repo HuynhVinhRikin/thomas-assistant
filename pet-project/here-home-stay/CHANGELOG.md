@@ -1,5 +1,11 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.1
+- Chat đọc lịch, đơn và phòng thẳng từ CRM nhúng (công cụ nội bộ, không cần điền địa chỉ CRM trong admin): chủ khoá phòng hoặc tạo đơn tay ở CRM thì chat báo phòng kín; trước đây chat chỉ tính theo đơn nhận qua chat và nói "chưa nối lịch thật".
+- Tra đơn và hủy đơn qua chat cũng đi qua CRM nhúng.
+- Chủ sửa phòng ở CRM (giá, sức chứa, tiện nghi, mô tả) thì chat đổi theo ngay, kể cả kiểm tra số khách khi đặt. Chưa có tạo hoặc xóa phòng: CRM vẫn cố định 4 phòng.
+- Admin "Kiểm tra kết nối CRM" kiểm tra CRM nhúng khi có.
+
 ## Chưa phát hành
 - Admin: nhóm "Trợ lý AI" nằm ngay trong giao diện CRM Here (Hội thoại, Kịch bản, Chế độ AI, Knowledge base, Giao diện chat, Câu hỏi thường gặp, Nhúng & tích hợp), không còn nhảy sang trang khác. /chat-admin.html chỉ nhúng được trong cùng domain.
 - Admin gộp CRM Here VT: /admin.html là lịch phòng, đơn, khách, yêu cầu, phòng & giá, báo cáo, nhật ký (giao diện CRM); Hội thoại và cài đặt AI chuyển sang /chat-admin.html. Một domain, một mật khẩu.
