@@ -81,6 +81,27 @@ test('"tra đơn" cũng được nhận; số điện thoại toàn số lặp k
   const { ctx } = ctxWithLlm();
   let r: any = await say(ctx, null, 'tra đơn');
   assert.equal(r.source, 'lookup');
-  r = await say(ctx, r.conversationId, '0999999999');
+  r = await say(ctx, r.conversationId, '0999999990');
   assert.equal(r.source, 'lookup_local');
+});
+
+test('kết quả phòng trống trả kèm thẻ phòng (chỉ phòng còn trống, có tổng tiền)', async () => {
+  const fakeFetch = (async (u: any) => {
+    const j = (b: any, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
+    if (String(u).includes('public/availability')) return j({ nights: 1, results: [{ room_id: 'room-01', room_name: 'Phòng Mây', available: true, total: 550000, max_guests: 3, fits_guests: true }, { room_id: 'room-02', room_name: 'Phòng Gió', available: false, total: 0, max_guests: 2, fits_guests: true }] });
+    return j({}, 404);
+  }) as typeof fetch;
+  const { ctx } = ctxWithLlm(fakeFetch);
+  saveCrm(ctx.db, { url: 'https://crm.example.com', apiKey: 'k' });
+  // hỏi thẳng phòng trống theo ngày
+  let r: any = await say(ctx, null, 'còn phòng 18/1 đến 19/1 cho 2 người không');
+  assert.equal(r.source, 'crm');
+  assert.deepEqual(r.cards.items.map((x: any) => x.name), ['Phòng Mây']);
+  assert.equal(r.cards.items[0].total, 550000); assert.equal(r.cards.items[0].nights, 1);
+  assert.match(r.cards.intro, /Phòng Gió: đã kín/); assert.match(r.cards.outro, /muốn đặt phòng nào/);
+  // đang đặt phòng: đủ ngày + số khách thì báo phòng trống bằng thẻ, câu hỏi đồng ý nằm sau thẻ
+  r = await say(ctx, null, 'đặt phòng');
+  for (const m of ['18/1', '19/1', '2 khách']) r = await say(ctx, r.conversationId, m);
+  assert.deepEqual(r.cards.items.map((x: any) => x.name), ['Phòng Mây']);
+  assert.match(r.cards.outro, /đồng ý/); assert.match(r.reply, /Phòng Mây/);
 });

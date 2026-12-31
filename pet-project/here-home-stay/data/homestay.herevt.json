@@ -1,8 +1,8 @@
 {
   "name": "Here Vũng Tàu",
   "address": "444/67 Trần Phú, Vũng Tàu. Lối vào nằm trên con dốc trong hẻm 444 Trần Phú.",
-  "description": "Nhà nằm giữa khu dân cư xóm chài, phía sau là núi, phía trước hướng ra biển. Nội thất tông gỗ, ánh sáng ấm, ít đồ trang trí. Hợp với khách thích nghỉ ngơi, đọc sách, xem phim, đi dạo. Hướng nhà không đảm bảo phòng nào cũng nhìn thấy biển. Phòng khách rộng cho nhóm bạn tụ tập, có bếp, máy giặt và máy sấy dùng miễn phí. Bản DEMO: giá và sức chứa là số mẫu.",
-  "greeting": "Xin chào! Em là trợ lý của Here Vũng Tàu (bản DEMO). Anh/chị cần xem phòng, giá hay đặt phòng ạ?",
+  "description": "Nhà nằm giữa khu dân cư xóm chài, phía sau là núi, phía trước hướng ra biển. Nội thất tông gỗ, ánh sáng ấm, ít đồ trang trí. Hợp với khách thích nghỉ ngơi, đọc sách, xem phim, đi dạo. Hướng nhà không đảm bảo phòng nào cũng nhìn thấy biển. Phòng khách rộng cho nhóm bạn tụ tập, có bếp, máy giặt và máy sấy dùng miễn phí.",
+  "greeting": "Xin chào! Em là trợ lý của Here Vũng Tàu. Anh/chị cần xem phòng, giá hay đặt phòng ạ?",
   "brandColor": "#0f766e",
   "contact": {
     "phone": "0326 088 399",
@@ -23,7 +23,7 @@
       "maxGuests": 2,
       "priceFromVnd": 600000,
       "amenities": [],
-      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ [SỐ MẪU, chưa xác nhận]. Sức chứa là số mẫu.",
+      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ.",
       "photos": []
     },
     {
@@ -32,7 +32,7 @@
       "maxGuests": 2,
       "priceFromVnd": 600000,
       "amenities": [],
-      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ [SỐ MẪU, chưa xác nhận]. Sức chứa là số mẫu.",
+      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ.",
       "photos": []
     },
     {
@@ -48,7 +48,7 @@
         "Được dùng phòng khách",
         "Gần ban công sân thượng"
       ],
-      "description": "Phòng có máy chiếu và bàn làm việc, cửa sổ nhìn ra cây xanh, gần ban công sân thượng. Dùng nhà vệ sinh chung. View: Cây xanh. WC: Dùng chung. Giá cuối tuần 750.000đ, lễ 950.000đ [SỐ MẪU, chưa xác nhận]. Sức chứa là số mẫu.",
+      "description": "Phòng có máy chiếu và bàn làm việc, cửa sổ nhìn ra cây xanh, gần ban công sân thượng. Dùng nhà vệ sinh chung. View: Cây xanh. WC: Dùng chung. Giá cuối tuần 750.000đ, lễ 950.000đ.",
       "photos": []
     },
     {
@@ -57,7 +57,7 @@
       "maxGuests": 2,
       "priceFromVnd": 600000,
       "amenities": [],
-      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ [SỐ MẪU, chưa xác nhận]. Sức chứa là số mẫu.",
+      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ.",
       "photos": []
     }
   ],

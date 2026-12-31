@@ -55,9 +55,13 @@ const GROUPS: Group[] = [
   // ---- 5a. Đặt phòng ----
   { id: 'dat', name: 'Muốn đặt phòng', check: inBooking, lines: [
     'đặt phòng', 'dat phong', 'dat phog', 'mình muốn đặt phòng', 'book phòng', 'book room', 'I want to book a room', 'cho mình giữ 1 phòng',
-    'giu phong giup minh', 'đặt 1 phòng 2 người', 'mình muốn thuê phòng 2 đêm', 'còn phòng 20/2 không', 'con phong 20/2 ko',
+    'giu phong giup minh', 'đặt 1 phòng 2 người', 'mình muốn thuê phòng 2 đêm',
     'đặt bãi dứa giúp mình', 'can I book bai dua', 'booking cho 2 người', 'mình muốn ở 2 đêm cuối tuần',
   ] },
+  // ---- 5a'. Hỏi phòng trống (UAT HERE-01): tra lịch, KHÔNG mở luồng đặt, không hỏi lại ngày đã nói ----
+  { id: 'trong', name: 'Hỏi phòng trống', check: (r) => r.state !== 'collecting_booking' && !/xin ngày nhận phòng/.test(r.reply) === /\d{1,2}\/\d{1,2}/.test(r.reply) || (r.state !== 'collecting_booking' && /ngày nhận phòng/.test(r.reply)), lines: [
+    'còn phòng 20/2 không', 'con phong 20/2 ko', 'còn phòng không', 'hỏi phòng trống', 'cuối tuần này còn phòng ko', 'is there any room available',
+    'bãi dứa còn trống không', 'tuần sau còn phòng trống không' ] },
   // ---- 6. Từ chối / đổi ý giữa luồng đặt (gửi câu mở luồng trước) ----
   { id: 'doiy', name: 'Đổi ý giữa lúc đặt', pre: 'đặt phòng Bãi Sau 20/02/2099 đến 22/02/2099 2 khách', check: leftBooking, lines: [
     'thôi', 'thôi khỏi', 'không cần nữa', 'khong can nua', 'để sau nha', 'de sau nha', 'thôi để lúc khác', 'ko dat nua', 'không đặt nữa',

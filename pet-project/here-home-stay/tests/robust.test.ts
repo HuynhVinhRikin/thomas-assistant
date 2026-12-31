@@ -30,7 +30,7 @@ test('ngoài phạm vi: thời tiết, toán, thơ, giá vàng, bitcoin không g
 
 test('gõ sai dấu vẫn hiểu ý đặt / hỏi phòng trống / đổi / hủy, không gọi AI', async () => {
   const { ctx, seen } = make();
-  let r: any = await say(ctx, null, 'phonhf còn trống ko'); assert.equal(r.source, 'booking');
+  let r: any = await say(ctx, null, 'phonhf còn trống ko'); assert.equal(r.source, 'avail_ask');
   r = await say(ctx, null, 'tôi muốn đặt phìnhg'); assert.equal(r.source, 'booking');
   r = await say(ctx, null, 'update phòngm dợi lịch'); assert.equal(r.source, 'handoff');
   r = await say(ctx, null, 'huỷ phìn'); assert.equal(r.source, 'cancel'); assert.match(r.reply, /số điện thoại/);

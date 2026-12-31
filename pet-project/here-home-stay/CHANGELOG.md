@@ -1,5 +1,10 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.4
+- Phòng trống theo lịch CRM hiện thành thẻ phòng (trượt ngang, nút Xem chi tiết / Đặt ngay), giá trên thẻ là tổng theo đúng số đêm; phòng kín hoặc không đủ chỗ vẫn báo bằng chữ. Áp dụng cả khi khách hỏi thẳng "còn phòng…" lẫn lúc đang đặt phòng.
+- Sửa theo báo cáo UAT HERE-01…10: "hỏi phòng trống" chỉ xin ngày/số khách để tra, không mở luồng đặt; không hỏi lại thông tin đã có và nói đúng phòng khách hỏi; "trước khi đồng ý, …?" không bị tính là đồng ý (báo tổng tiền rồi hỏi lại); xem chi tiết phòng đủ tiện nghi; câu gộp nhiều ý trả đủ; gợi ý phòng theo tiện nghi (máy chiếu, bàn làm việc) kèm WC và giá; "chưa đặt, chỉ hỏi" không mở luồng đặt; đoàn vượt sức chứa nguyên căn thì báo tối đa và chuyển chủ nhà; số điện thoại giả bị từ chối.
+- Bỏ "(bản DEMO)", "[SỐ MẪU, chưa xác nhận]" khỏi mọi câu khách thấy, kể cả dữ liệu cũ đã nạp trong CSDL (lọc khi đọc).
+
 ## 0.2.3
 - Câu đệm: AI trả lời quá N giây mà chưa có chữ nào thì khung chat hiện một câu chờ theo ý định của khách (tìm đơn: "Dạ em vẫn đang tìm đơn…"), chấm "đang trả lời" vẫn chạy bên dưới. Câu đệm không lưu vào lịch sử, mỗi lượt tối đa một lần. Thời gian chờ: `fillerAfterMs` trong payload `/api/chat` (0 = tắt; widget: `data-filler-after="3"` hoặc `chat.html?filler=3`) > cấu hình theo key ở Platform > mặc định 5 giây. Stream gửi sự kiện `{filler}`.
 - Gọi Platform bằng tên model theo domain `thomas-homestay` (biến THOMAS_MODEL, để trống thì gửi LLM_MODEL như cũ), cả lúc trả lời lẫn lúc phân loại ý định.

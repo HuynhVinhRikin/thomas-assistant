@@ -61,10 +61,22 @@ export function seedIfEmpty(db: Db, seedFile = 'data/homestay.example.json', for
   saveHomestay(db, data);
 }
 
+/** Bỏ các ghi chú nội bộ lỡ nằm trong dữ liệu ("(bản DEMO)", "[SỐ MẪU, chưa xác nhận]", "Sức chứa là số mẫu.") để khách không bao giờ thấy. */
+export function stripInternalNotes(t: string): string {
+  return t
+    .replace(/\s*\((bản )?demo\)/gi, '')
+    .replace(/\s*\[[^\]]*(số mẫu|chưa xác nhận)[^\]]*\]/gi, '')
+    .replace(/\s*Bản DEMO:[^.]*\./gi, '')
+    .replace(/\s*Sức chứa là số mẫu\./gi, '')
+    .replace(/\s+([.,])/g, '$1')
+    .trim();
+}
+const deepClean = (x: unknown): unknown => (typeof x === 'string' ? stripInternalNotes(x) : Array.isArray(x) ? x.map(deepClean) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, deepClean(v)])) : x);
+
 export function getHomestay(db: Db): Homestay {
   const row = db.prepare('SELECT value FROM kv WHERE key = ?').get(KEY) as { value: string } | undefined;
   if (!row) throw new Error('Chưa có dữ liệu homestay. Chạy: npm run db:init');
-  return HomestaySchema.parse(JSON.parse(row.value));
+  return HomestaySchema.parse(deepClean(JSON.parse(row.value)));
 }
 
 export function saveHomestay(db: Db, data: Homestay): void {

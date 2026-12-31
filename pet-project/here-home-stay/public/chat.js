@@ -70,7 +70,7 @@
       const h = document.createElement('div'); h.className = 'card-name'; h.textContent = it.name;
       const price = document.createElement('div'); price.className = 'card-price';
       const we = pick(it.note, /cuối tuần\s*([\d.]+)\s*đ/i), hol = pick(it.note, /lễ\s*([\d.]+)\s*đ/i);
-      price.textContent = it.price == null ? 'Giá chưa xác nhận' : we || hol ? ['Ngày thường ' + vnd(it.price), we && 'Cuối tuần ' + we + 'đ', hol && 'Lễ ' + hol + 'đ'].filter(Boolean).join(' · ') : 'Từ ' + vnd(it.price) + '/đêm';
+      price.textContent = it.total ? 'Tổng ' + vnd(it.total) + (it.nights ? ' / ' + it.nights + ' đêm' : '') : it.price == null ? 'Giá chưa xác nhận' : we || hol ? ['Ngày thường ' + vnd(it.price), we && 'Cuối tuần ' + we + 'đ', hol && 'Lễ ' + hol + 'đ'].filter(Boolean).join(' · ') : 'Từ ' + vnd(it.price) + '/đêm';
       const meta = document.createElement('div'); meta.className = 'card-meta'; meta.textContent = it.guests ? 'Tối đa ' + it.guests + ' khách' : '';
       const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'card-btn ghost'; b1.textContent = 'Xem chi tiết';
       b1.onclick = () => { if (!busy) submit('Cho mình xem chi tiết phòng ' + it.name); };

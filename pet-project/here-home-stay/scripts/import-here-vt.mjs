@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const [src = 'here-vt-crm/seed.json', out = 'data/homestay.herevt.json'] = process.argv.slice(2);
 const seed = JSON.parse(readFileSync(src, 'utf8'));
 const { info, policies: p, policy_labels: labels, prices_confirmed, capacity_confirmed } = seed.settings;
-const note = (c) => (c ? '' : ' [SỐ MẪU, chưa xác nhận]');
+const note = () => ''; // không ghi chú "số mẫu" cho khách thấy; chủ xem trạng thái xác nhận giá trong CRM
 
 const faq = [];
 for (const k of ['parking', 'kitchen', 'breakfast', 'whole_house']) {
@@ -17,8 +17,8 @@ if (info.travel_from_hcm) faq.push({ question: 'Từ TP.HCM đi mất bao lâu?'
 const home = {
   name: 'Here Vũng Tàu',
   address: info.address || null,
-  description: [info.space, 'Bản DEMO: giá và sức chứa là số mẫu.'].filter(Boolean).join(' '),
-  greeting: 'Xin chào! Em là trợ lý của Here Vũng Tàu (bản DEMO). Anh/chị cần xem phòng, giá hay đặt phòng ạ?',
+  description: [info.space].filter(Boolean).join(' '),
+  greeting: 'Xin chào! Em là trợ lý của Here Vũng Tàu. Anh/chị cần xem phòng, giá hay đặt phòng ạ?',
   brandColor: '#0f766e',
   contact: { phone: '0326 088 399', zaloUrl: null },
   widget: { position: 'right', buttonLabel: 'Chat với Here', agentName: 'Trợ lý Here', agentRole: 'Hỏi phòng, giá, đặt phòng' },
@@ -32,7 +32,7 @@ const home = {
     amenities: r.features || [],
     description: [r.summary, r.bed && `Giường: ${r.bed}.`, r.view && `View: ${r.view}.`, r.bathroom && `WC: ${r.bathroom}.`,
       `Giá cuối tuần ${r.price_weekend?.toLocaleString('vi-VN')}đ, lễ ${r.price_holiday?.toLocaleString('vi-VN')}đ${note(prices_confirmed)}.`,
-      capacity_confirmed ? '' : 'Sức chứa là số mẫu.'].filter(Boolean).join(' '),
+      ''].filter(Boolean).join(' '),
     photos: [],
   })),
   policies: {

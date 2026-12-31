@@ -32,10 +32,19 @@ const PHONE_RE = /^(?:\+?84|0)\d{9,10}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 /** Trả về liên hệ đã chuẩn hóa hoặc null nếu không hợp lệ */
+/** Loại số rõ ràng là giả: 0000000000, 0123456789, toàn một chữ số, đầu số không có ở VN (sau số 0 phải là 2,3,5,7,8,9). */
+export function plausiblePhone(d: string): boolean {
+  const local = d.replace(/^\+?84/, '0');
+  if (!/^0[235789]/.test(local)) return false;
+  const body = local.slice(1);
+  if (/^(\d)\1+$/.test(body)) return false;
+  return true;
+}
+
 export function normalizeContact(raw: string): string | null {
   const s = raw.trim();
   const digits = s.replace(/[\s.\-()]/g, '');
-  if (PHONE_RE.test(digits)) return digits;
+  if (PHONE_RE.test(digits) && plausiblePhone(digits)) return digits;
   if (EMAIL_RE.test(s)) return s.toLowerCase();
   return null;
 }

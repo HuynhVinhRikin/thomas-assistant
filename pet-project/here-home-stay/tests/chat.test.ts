@@ -20,11 +20,11 @@ test('CHAT-02 thiếu dữ liệu thì không bịa', async () => {
   assert.ok(r2.handoff?.phone);
 });
 
-test('CHAT-03 hỏi phòng trống: thu ngày, không xác nhận còn phòng', async () => {
+test('CHAT-03 hỏi phòng trống: hỏi ngày + số khách để TRA lịch, không mở luồng đặt (UAT HERE-01), không hứa còn phòng', async () => {
   const ctx = makeCtx();
   const r = await say(ctx, null, 'Còn phòng cho 2 người không?');
-  assert.equal(r.state, 'collecting_booking');
-  assert.match(r.reply, /xác nhận lại sau/); assert.doesNotMatch(r.reply, /còn phòng/); // không hứa còn phòng
+  assert.notEqual(r.state, 'collecting_booking');
+  assert.doesNotMatch(r.reply, /còn phòng|còn trống/); // không hứa còn phòng
   assert.match(r.reply, /ngày nhận phòng/);
 });
 
@@ -170,7 +170,7 @@ test('LLM live: nhận câu trả lời, usage được ghi, bị chặn nếu k
   let seenSystem = '';
   const ctx = makeCtx({ LLM_MODE: 'live', LLM_PROVIDER: 'openai', LLM_MODEL: 'm', LLM_API_KEY: 'k' },
     { generate: async (sys) => { seenSystem = sys; return { text: 'Dạ phòng Mây có ban công ạ.', inputTokens: 100, outputTokens: 10 }; } });
-  const r = await say(ctx, null, 'Phòng Mây có gì đặc biệt?');
+  const r = await say(ctx, null, 'Phòng Mây có hợp cho cặp đôi đi trăng mật không?');
   assert.match(r.reply, /ban công/);
   assert.match(seenSystem, /Phòng Mây/);
   const u = ctx.db.prepare('SELECT * FROM usage').get() as any;
