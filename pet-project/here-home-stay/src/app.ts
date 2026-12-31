@@ -78,7 +78,7 @@ export function createApp(ctx: ChatCtx) {
 
   // ---- Public ----
   app.get('/api/health', (_req, res) => res.json({ ok: true, mode: cfg.llmMode, llm: describeLlm(cfg), sheets: { enabled: !!ctx.sheets, ok: ctx.sheets ? !ctx.sheets.lastError : null } }));
-  app.get('/api/public/config', wrap((_req, res) => res.json({ ...publicConfig(getHomestay(db)), mode: cfg.llmMode })));
+  app.get('/api/public/config', wrap((_req, res) => res.json({ ...publicConfig(getHomestay(db)), mode: cfg.llmMode, privacy: { retentionDays: cfg.retentionDays, aiProvider: cfg.llmMode === 'live' ? cfg.llmProvider : null, crossBorder: cfg.llmMode === 'live' && !cfg.llmBaseUrl } })));
 
   app.post('/api/chat', wrap(async (req, res) => {
     const body = z.object({ conversationId: z.string().max(100).nullish(), message: z.string() }).safeParse(req.body);
@@ -86,6 +86,11 @@ export function createApp(ctx: ChatCtx) {
     res.json(await handleChat(ctx, body.data));
   }));
   app.get('/api/chat/:id', wrap((req, res) => res.json(getHistory(db, String(req.params.id)))));
+  // Khách tự xóa hội thoại của mình (quyền xóa dữ liệu cá nhân). Yêu cầu đặt phòng đã gửi chủ nhà vẫn giữ để chủ nhà xử lý.
+  app.delete('/api/chat/:id', wrap((req, res) => {
+    const n = Number(db.prepare('DELETE FROM conversations WHERE id = ?').run(String(req.params.id)).changes);
+    res.json({ ok: true, deleted: n > 0 });
+  }));
 
   app.post('/api/bookings', wrap((req, res) => {
     const key = (req.headers['idempotency-key'] as string | undefined) ?? undefined;

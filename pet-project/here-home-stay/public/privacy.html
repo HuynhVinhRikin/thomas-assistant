@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chính sách bảo mật</title>
+<style>body{font:16px/1.6 system-ui,-apple-system,sans-serif;max-width:720px;margin:0 auto;padding:24px 18px;color:#1f2937}h1{font-size:22px}h2{font-size:17px;margin-top:26px}li{margin:4px 0}</style>
+</head>
+<body>
+<h1>Chính sách bảo mật của <span id="name">homestay</span></h1>
+<h2>1. Bạn đang chat với AI</h2>
+<p>Khung chat do trợ lý AI trả lời, không phải nhân viên thật. Thông tin về giá, phòng trống và chính sách chỉ để tham khảo; chủ nhà sẽ xác nhận lại khi nhận yêu cầu đặt phòng của bạn.</p>
+<h2>2. Dữ liệu chúng tôi thu thập và mục đích</h2>
+<p>Nội dung tin nhắn, và nếu bạn cung cấp: họ tên, số điện thoại/Zalo, ngày ở, số khách. Dữ liệu chỉ dùng để tư vấn và chuyển yêu cầu đặt phòng cho chủ nhà, không dùng cho quảng cáo và không bán cho bên thứ ba.</p>
+<h2>3. Bên xử lý dữ liệu</h2>
+<p id="ai"></p>
+<h2>4. Thời gian lưu trữ</h2>
+<p>Hội thoại tự động xóa sau <b id="days">30</b> ngày không hoạt động. Yêu cầu đặt phòng đã gửi cho chủ nhà được giữ lâu hơn để chủ nhà xử lý và đối soát.</p>
+<h2>5. Quyền của bạn</h2>
+<ul>
+  <li>Xóa hội thoại: bấm "Xóa cuộc trò chuyện này" ở cuối khung chat.</li>
+  <li>Yêu cầu xem, sửa hoặc xóa dữ liệu khác (kể cả yêu cầu đặt phòng), hoặc rút lại sự đồng ý: liên hệ chủ nhà theo thông tin dưới đây.</li>
+</ul>
+<h2>6. Liên hệ</h2>
+<p id="contact"></p>
+<script>
+fetch('/api/public/config').then((r) => r.json()).then((c) => {
+  const t = (id, v) => { document.getElementById(id).textContent = v; };
+  t('name', c.name); document.title = 'Chính sách bảo mật - ' + c.name; t('days', c.privacy.retentionDays);
+  t('ai', !c.privacy.aiProvider
+    ? 'Câu trả lời được tạo trên hệ thống của chúng tôi, nội dung chat không gửi cho dịch vụ AI bên ngoài.'
+    : c.privacy.crossBorder
+      ? 'Nội dung chat được gửi tới nhà cung cấp dịch vụ AI (' + c.privacy.aiProvider + ') đặt ở nước ngoài để tạo câu trả lời. Việc chuyển dữ liệu thực hiện theo quy định về chuyển dữ liệu cá nhân ra nước ngoài (Luật Bảo vệ dữ liệu cá nhân và Nghị định 356/2025/NĐ-CP). Bằng việc đồng ý và chat, bạn đồng ý cho việc chuyển dữ liệu này.'
+      : 'Nội dung chat được gửi tới máy chủ AI do chúng tôi vận hành để tạo câu trả lời.');
+  const k = c.contact || {}; t('contact', [c.name, c.address, k.phone && 'Điện thoại: ' + k.phone].filter(Boolean).join(' · '));
+});
+</script>
+</body>
+</html>

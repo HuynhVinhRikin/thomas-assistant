@@ -7,7 +7,7 @@
   if (embed) { document.body.classList.add('embed'); $('close').hidden = false; }
   $('close').onclick = () => parent.postMessage({ type: 'homestay-chat:close' }, '*');
 
-  const KEY = 'hs_chat_conv';
+  const KEY = 'hs_chat_conv', CONSENT = 'hs_chat_consent';
   let convId = preview ? null : localStorage.getItem(KEY);
   let busy = false;
   let lastText = '';
@@ -24,6 +24,24 @@
   function addGreeting(text) {
     const d = add(text, 'bot greeting');
     setTimeout(() => d.classList.add('settled'), 2100); // vòng sáng quét một lần rồi dịu xuống viền nhạt
+  }
+  // Luật AI: khách phải biết đang nói chuyện với AI. Dòng này cố định trong mã, chủ nhà không sửa/tắt được.
+  function addAiNotice() {
+    const d = document.createElement('div'); d.className = 'notice';
+    d.textContent = 'Bạn đang trò chuyện với trợ lý AI, không phải nhân viên thật. Thông tin giá, phòng trống và chính sách chỉ để tham khảo, chủ nhà sẽ xác nhận lại khi nhận yêu cầu đặt phòng.';
+    list.appendChild(d);
+  }
+  const consented = () => { try { return !!localStorage.getItem(CONSENT); } catch { return false; } };
+  function setLocked(on) { input.disabled = on; send.disabled = on || busy; $('quick').hidden = on; }
+  // Luật bảo vệ dữ liệu cá nhân: xin đồng ý trước khi khách nhập thông tin
+  function addConsent() {
+    setLocked(true);
+    const box = document.createElement('div'); box.className = 'consent';
+    box.append(document.createTextNode('Khi trò chuyện, tin nhắn của bạn (có thể gồm tên, số điện thoại, ngày ở) được lưu để tư vấn và chuyển yêu cầu đặt phòng cho chủ nhà, và được xử lý bởi dịch vụ AI. Xem '));
+    const a = document.createElement('a'); a.href = '/privacy.html'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Chính sách bảo mật'; box.append(a, document.createTextNode('.'));
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Đồng ý và bắt đầu';
+    b.onclick = () => { try { localStorage.setItem(CONSENT, new Date().toISOString()); } catch { /* bỏ qua */ } box.remove(); setLocked(false); input.focus(); };
+    box.append(b); list.appendChild(box); list.scrollTop = list.scrollHeight;
   }
   function addTyping() {
     const d = document.createElement('div');
@@ -43,7 +61,7 @@
     if (z) { const a = document.createElement('a'); a.href = z; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Nhắn Zalo'; box.appendChild(a); }
     if (box.children.length) { list.appendChild(box); list.scrollTop = list.scrollHeight; }
   }
-  function setBusy(b) { busy = b; send.disabled = b; }
+  function setBusy(b) { busy = b; send.disabled = b || input.disabled; }
 
   // Nút gợi ý chỉ có tác dụng một lần: bấm xong thì thay bằng gợi ý của lượt sau
   function setQuick(listIn) {
@@ -106,9 +124,16 @@
   $('reset').onclick = () => {
     if (busy) return;
     convId = null; localStorage.removeItem(KEY);
-    list.replaceChildren();
+    list.replaceChildren(); addAiNotice();
     if (cfg) addGreeting(cfg.greeting);
+    if (!consented() && !preview) addConsent();
     setQuick([]); input.focus();
+  };
+  $('wipe').onclick = async (e) => {
+    e.preventDefault();
+    if (busy || !confirm('Xóa toàn bộ cuộc trò chuyện này khỏi hệ thống?')) return;
+    if (convId) { try { await api('/api/chat/' + encodeURIComponent(convId), { method: 'DELETE' }); } catch { alert('Chưa xóa được, vui lòng thử lại.'); return; } }
+    $('reset').onclick();
   };
 
   async function init() {
@@ -123,6 +148,7 @@
       $('demo').hidden = cfg.mode !== 'mock';
       setQuick([]);
     } catch { add('Không tải được cấu hình. Vui lòng tải lại trang.', 'bot err'); }
+    list.replaceChildren(); addAiNotice();
     let restored = false;
     if (convId) {
       try {
@@ -132,6 +158,7 @@
       } catch { convId = null; localStorage.removeItem(KEY); }
     }
     if (!restored && cfg) addGreeting(cfg.greeting);
+    if (!consented() && !preview) addConsent();
     input.focus();
   }
   init();
