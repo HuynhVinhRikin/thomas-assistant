@@ -57,7 +57,8 @@ test('B: đang đặt, "nếu đổi qua Bãi Sau thì tổng bn? wc riêng k?" 
   r = await say(ctx, r.conversationId, 'nếu đổi qua Bãi Sau thì tổng bn e? phòng đó wc riêng k?');
   assert.equal(r.source, 'nlu');
   assert.match(r.reply, /Bãi Sau/); assert.match(r.reply, /nhà vệ sinh chưa được xác nhận/);
-  assert.match(r.reply, /Em ghi nhận: .*Bãi Dứa/); // vẫn giữ Bãi Dứa
+  assert.match(r.reply, /giữ yêu cầu: .*Bãi Dứa/); // vẫn giữ Bãi Dứa
+  assert.doesNotMatch(r.reply, /xin tên/);
   r = await say(ctx, r.conversationId, 'cọc nhiêu e?');
   assert.match(r.reply, /đặt cọc/); assert.match(r.reply, /Bãi Dứa/);
 });
@@ -80,4 +81,42 @@ test('"tụi a thích xem phim, phòng nào chiếu phim được ko" → máy c
   const { ctx } = ctxWith({});
   const r: any = await say(ctx, null, 'tụi a thích xem phim, phòng nào chiếu phim được ko');
   assert.match(r.reply, /máy chiếu: Bãi Dứa/);
+});
+
+// Đúng 12 lượt của báo cáo retest 01/01/2027 (tester), lỗi BUG 01–04
+const RETEST = [
+  'anh đi 2 người có phòng k e', '2 người ở phòng nào?', 'phòng nào có máy chiếu vậy e', 'Ủa Bãi Dứa có máy chiếu mà đúng k? wc riêng hả e',
+  'a muốn ở Bãi Dứa tối 8/1/2099, còn phòng ko?', '10/1 nha e', 'a đổi sang 12/1/2099 đến 14/1/2099 nha, vẫn Bãi Dứa, tính lại giá giúp a',
+  'nếu đổi qua Bãi Sau thì tổng bn e? phòng đó wc riêng k?', 'a chỉ so sánh thôi, vẫn Bãi Dứa nha. cọc nhiêu e?', 'a chưa đồng ý nha, chỉ xem giá thôi', 'không đặt nữa nhé e',
+];
+test('Retest 01/01/2027: hỏi lịch không mở đặt, nhớ 2 người, "chưa đồng ý, chỉ xem giá" dừng hỏi thông tin', async () => {
+  const { ctx } = ctxWith({
+    'anh đi 2 người có phòng k e': { y: ['hoi_phong_cho_so_nguoi'], so_khach: 2 },
+    'nếu đổi qua Bãi Sau thì tổng bn e? phòng đó wc riêng k?': { y: ['hoi_gia', 'hoi_wc'], phong: 'Bãi Sau', gia_dinh: true },
+    'a chỉ so sánh thôi, vẫn Bãi Dứa nha. cọc nhiêu e?': { y: ['hoi_coc'], phong: 'Bãi Dứa' },
+  });
+  const out: any[] = [];
+  let id: string | null = null;
+  for (const m of RETEST) { const r: any = await say(ctx, id, m); id = r.conversationId; out.push(r); if (process.env.SHOW) console.log(`> ${m}\n${r.source} ${r.state}: ${r.reply}\n`); }
+  assert.match(out[0].reply, /ngày nào/);                                    // T1: hỏi ngày
+  assert.notEqual(out[4].state, 'collecting_booking');                       // BUG 01: hỏi lịch chưa phải đặt
+  assert.doesNotMatch(out[4].reply, /ghi nhận yêu cầu đặt phòng|mấy khách/); // BUG 02: đã biết 2 người
+  assert.match(out[5].reply, /Bãi Dứa: còn trống/); assert.match(out[5].reply, /2 khách/);
+  assert.doesNotMatch(out[5].reply, /mấy khách/);
+  assert.match(out[6].reply, /Bãi Dứa/);
+  for (const i of [7, 8]) assert.doesNotMatch(out[i].reply, /xin tên|cho em xin số/); // BUG 04
+  assert.match(out[8].reply, /cọc/);
+  assert.notEqual(out[9].state, 'collecting_booking');                       // BUG 03
+  assert.match(out[9].reply, /chưa lưu thông tin/); assert.doesNotMatch(out[9].reply, /đồng ý để lại/);
+  assert.equal((ctx.db.prepare('SELECT COUNT(*) c FROM bookings').get() as any).c, 0);
+});
+
+test('Đang chờ đồng ý mà khách nói "chưa đồng ý nha, chỉ xem giá thôi": dừng xin thông tin, giữ ngày/phòng để đặt lại', async () => {
+  const { ctx } = ctxWith({});
+  let r: any = await say(ctx, null, 'đặt phòng Bãi Dứa 12/01/2099 đến 14/01/2099 2 khách');
+  assert.match(r.reply, /đồng ý/);
+  r = await say(ctx, r.conversationId, 'a chưa đồng ý nha, chỉ xem giá thôi');
+  assert.equal(r.state, 'chatting'); assert.match(r.reply, /chưa lưu thông tin/);
+  r = await say(ctx, r.conversationId, 'thôi đặt phòng đi e');
+  assert.equal(r.state, 'collecting_booking'); assert.match(r.reply, /12\/01\/2099 → 14\/01\/2099, 2 khách, Bãi Dứa/);
 });

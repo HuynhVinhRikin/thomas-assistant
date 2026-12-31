@@ -1,5 +1,13 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.3
+Sửa theo báo cáo retest 01/01/2027 (4 lỗi điều phối hội thoại):
+- Hỏi lịch không mở luồng đặt: "a muốn ở Bãi Dứa tối 8/1, còn phòng ko?" chỉ hỏi thêm ngày trả rồi báo lịch trống, giữ phòng khách đã hỏi; "10/1" sau "8/1/2027" hiểu cùng năm.
+- Nhớ số khách khách đã nói từ đầu ("anh đi 2 người…"), không hỏi lại khi tra lịch hay khi đặt.
+- "chưa đồng ý nha, chỉ xem giá thôi", "chỉ tham khảo thôi": dừng xin tên/SĐT, quay về tư vấn, vẫn giữ ngày, phòng, số khách để đặt tiếp. Ngoài luồng đặt, "không đặt nữa" trả lời bằng câu có sẵn, không nhờ AI.
+- Đang chờ đồng ý mà khách hỏi chen (giá, WC, cọc, so sánh): trả lời rồi nhắc nhẹ "nhắn em đồng ý khi muốn gửi", không đòi lại tên và số điện thoại.
+- Hỏi có phòng mà chưa có ngày: hỏi ngày nhận/trả để kiểm tra lịch.
+
 ## 0.3.2
 - Sửa từ test hội thoại CONV-01d trên server: AI hiểu ra ý "đặt phòng" thì mở luồng đặt (trước đây chỉ lặp lại giá, khách kẹt). Sau khi đã báo phòng trống, "thì Bãi Dứa đó e", "đặt luôn cho a đi e", "lấy phòng này" là chọn phòng và mở luồng đặt; câu hỏi ("Bãi Sau thì sao") thì không.
 - "xem phim / chiếu phim / movie" hiểu là máy chiếu.

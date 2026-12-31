@@ -26,7 +26,7 @@ test('HERE-02/03 hỏi một phòng cụ thể: không hỏi lại, nói đúng 
 
 test('HERE-04 "Trước khi đồng ý, …?" không phải sự đồng ý: trả lời rồi hỏi lại đồng ý', async () => {
   const [, b, c] = await run(['đặt phòng Bãi Dứa 12/01/2099 đến 14/01/2099 2 khách', 'Trước khi đồng ý, tổng tiền phòng Bãi Dứa 2 đêm là bao nhiêu?', 'nếu đồng ý thì sao']);
-  assert.doesNotMatch(b.reply, /xin tên/); assert.match(b.reply, /đồng ý để lại tên/);
+  assert.doesNotMatch(b.reply, /xin tên/); assert.match(b.reply, /nhắn em "đồng ý"/);
   assert.doesNotMatch(c.reply, /xin tên/);
   for (const m of ['chưa đồng ý', 'không đồng ý']) { const [, x] = await run(['đặt phòng Bãi Dứa 12/01/2099 đến 14/01/2099 2 khách', m]); assert.notEqual(x.state, 'collecting_booking', m); }
   const [, ok] = await run(['đặt phòng Bãi Dứa 12/01/2099 đến 14/01/2099 2 khách', 'đồng ý']);
