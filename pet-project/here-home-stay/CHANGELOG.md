@@ -1,5 +1,11 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.8
+Theo dõi thông tin khách bot đang nhớ:
+- Trang Hội thoại (CRM): khung "Thông tin khách bot đang nhớ" trên mỗi cuộc chat (số khách, ngày, phòng, tên, SĐT/email, đã đồng ý liên hệ chưa, bot đang hỏi bước nào); danh sách cuộc chat có dòng tóm tắt.
+- Monitor (Platform): mỗi lượt gửi kèm tóm tắt thông tin khách; tên, SĐT chỉ ghi "có tên / có SĐT", không gửi giá trị.
+- Trước mỗi lần gọi AI, code lấy thông tin khách của cuộc chat và đưa vào ngữ cảnh kèm "dùng lại, không hỏi lại"; không đưa số điện thoại cho AI.
+
 ## 0.3.7
 - Thẻ phòng trong widget có ảnh phòng như landing (Bãi Trước, Bãi Sau, Bãi Dứa, Bãi Dâu): lấy từ CRM nhúng khi đồng bộ phòng, ảnh phục vụ ngay trên domain chat (/img/...). Phòng CRM ghi ảnh minh họa thì thẻ có nhãn "Ảnh minh họa". Ảnh chủ nhà nhập riêng (photos) vẫn được ưu tiên.
 

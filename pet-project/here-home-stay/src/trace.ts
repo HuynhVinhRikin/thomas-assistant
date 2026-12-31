@@ -15,7 +15,7 @@ export const traceHeaders = (): Record<string, string> => {
 
 export const turnLogEnabled = (cfg: Config) => cfg.turnLog !== 'off' && cfg.llmMode === 'live' && !!platformBase(cfg) && !!cfg.llmApiKey;
 
-export interface TurnReport { conversation_id: string; turn_id: string; question: string; reply: string; source: string; ms: number; admin_url?: string }
+export interface TurnReport { conversation_id: string; turn_id: string; question: string; reply: string; source: string; ms: number; admin_url?: string; info?: string /* tóm tắt thông tin khách, tên/SĐT chỉ ghi có/chưa */ }
 
 /** Gửi tóm tắt một lượt chat sang Platform (POST /v1/turns). Không chờ, lỗi thì bỏ qua: chat không bao giờ chậm hay hỏng vì phần này. */
 export async function reportTurn(cfg: Config, t: TurnReport, fetchImpl: typeof fetch = fetch): Promise<boolean> {

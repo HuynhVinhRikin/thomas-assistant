@@ -237,3 +237,21 @@ test('Bug admin 01/01/2027: gõ bậy hỏi lại; "mai thứ 2 tuần sau a tr�
   r = await say(ctx, null, 'giá phòng bao nhiêu');
   assert.doesNotMatch(r.reply, /chưa phải giá cuối cùng/);
 });
+
+test('Thông tin khách: admin xem được (cả tên/SĐT), Monitor nhận bản không tên/SĐT, AI nhận thông tin khách trước khi trả lời', async () => {
+  const { customerInfo, customerLine } = await import('../src/chat.js');
+  const h = here;
+  const ci = customerInfo({ active: true, awaiting: 'consent', guests: 2, checkIn: '2099-01-15', checkOut: '2099-01-17', roomId: h.rooms.find((r: any) => r.name === 'Bãi Dứa').id, known: { contact: '0912345678', name: 'Lan' } } as any, h);
+  assert.equal(customerLine(ci), '2 khách · 15/01/2099 → 17/01/2099 · Bãi Dứa · có tên · có SĐT · đang đặt, chờ đồng ý để lại liên hệ');
+  assert.match(customerLine(ci, true), /tên Lan · SĐT 0912345678/);
+  // AI: ngữ cảnh có thông tin khách, không có số điện thoại
+  const sys: string[] = [];
+  const llm = { async generate(s: string) { sys.push(s); return { text: 'Dạ em gửi anh/chị ạ.', inputTokens: 1, outputTokens: 1 }; } };
+  const ctx = makeCtx({ ...LIVE, NLU_MODE: 'off' }, llm as any, (async () => new Response('{}', { status: 500 })) as any);
+  saveHomestay(ctx.db, here);
+  let r: any = await say(ctx, null, 'nhà a 2 người, sđt 0912345678');
+  r = await say(ctx, r.conversationId, 'ở bên đó buổi tối có chỗ nào đi dạo vui vui không em nhỉ, gợi ý giúp a');
+  assert.equal(r.source, 'llm');
+  assert.match(sys.at(-1)!, /Thông tin khách đã cho trong cuộc chat \(dùng lại, KHÔNG hỏi lại\): 2 khách · có SĐT/);
+  assert.doesNotMatch(sys.at(-1)!, /0912345678/);
+});

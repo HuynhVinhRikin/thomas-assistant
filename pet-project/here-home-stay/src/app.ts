@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { RateLimiter, SESSION_COOKIE, parseCookies, safeEqual, signSession, verifyPassword, verifySession } from './auth.js';
 import { createBooking, deleteClosedBooking, listBookings, updateBookingStatus } from './bookings.js';
-import { getHistory, handleChat, usageToday, type ChatCtx } from './chat.js';
+import { customerInfo, customerLine, getHistory, handleChat, usageToday, type ChatCtx } from './chat.js';
 import { BusinessSchema, buildSolution, getBusiness, publicLegal, saveBusiness } from './business.js';
 import { HomestaySchema, getHomestay, publicConfig, saveHomestay } from './knowledge.js';
 import { describeLlm } from './llm.js';
@@ -239,9 +239,10 @@ export function createApp(ctx: ChatCtx) {
         (SELECT content FROM messages m WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.id LIMIT 1) firstUser,
         (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) lastMsg,
         (SELECT role FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) lastRole,
-        (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.source IN ('llm','llm_error','llm_guard')) llmCount
+        (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.source IN ('llm','llm_error','llm_guard')) llmCount, c.draft
       FROM conversations c ORDER BY c.updated_at DESC LIMIT ?`).all(limit) as any[];
-    const conversations = rows.map((r) => ({ ...r, issues: JSON.parse(r.issues || '[]') }));
+    const hs = getHomestay(db);
+    const conversations = rows.map(({ draft, ...r }) => ({ ...r, issues: JSON.parse(r.issues || '[]'), info: customerLine(customerInfo(JSON.parse(draft || '{}'), hs), true) }));
     const summary: Record<string, number> = {};
     for (const r of db.prepare('SELECT outcome, COUNT(*) n FROM conversations WHERE outcome IS NOT NULL GROUP BY outcome').all() as any[]) summary[r.outcome] = r.n;
     res.json({ conversations, summary, labels: OUTCOME_LABEL });
@@ -250,10 +251,11 @@ export function createApp(ctx: ChatCtx) {
   app.post('/api/admin/conversations/analyze', requireAdmin, wrap((_req, res) => res.json(analyzeAll(db, clock, true))));
   app.get('/api/admin/conversations/:id', requireAdmin, wrap((req, res) => {
     const id = String(req.params.id);
-    const c = db.prepare('SELECT id, created_at createdAt, state, outcome, outcome_note outcomeNote, issues FROM conversations WHERE id = ?').get(id) as any;
+    const c = db.prepare('SELECT id, created_at createdAt, state, outcome, outcome_note outcomeNote, issues, draft FROM conversations WHERE id = ?').get(id) as any;
     if (!c) throw new HttpError(404, 'conversation_not_found', 'Không có cuộc trò chuyện này');
     const messages = db.prepare('SELECT role, content, created_at createdAt, source, ms, timings, intent FROM messages WHERE conversation_id = ? ORDER BY id').all(id).map((m: any) => ({ ...m, timings: m.timings ? JSON.parse(m.timings) : null, intent: m.intent ? JSON.parse(m.intent) : null }));
     c.issues = JSON.parse(c.issues || '[]');
+    c.customer = customerInfo(JSON.parse(c.draft || '{}'), getHomestay(db)); delete c.draft; // thông tin khách bot đang nhớ
     res.json({ conversation: c, messages, labels: OUTCOME_LABEL });
   }));
   app.get('/api/admin/chat-stats', requireAdmin, wrap((req, res) => {

@@ -176,6 +176,19 @@
       const thread = el('div', { class: 'thread empty' }, el('p', { class: 'muted' }, 'Chọn một cuộc chat ở bên trái để xem.'));
       const inbox = el('div', { class: 'inbox' });
       let activeId = null;
+      // Thông tin khách bot đang nhớ trong cuộc chat (số khách, ngày, phòng, tên, SĐT…): để anh/chị theo dõi bot có hỏi lại không
+      const custBox = (cu) => {
+        if (!cu) return '';
+        const fd = (s) => (s ? s.split('-').reverse().join('/') : '');
+        const items = [
+          ['Số khách', cu.guests ? cu.guests + ' khách' : ''], ['Ngày', cu.checkIn ? fd(cu.checkIn) + (cu.checkOut ? ' → ' + fd(cu.checkOut) : '') : ''],
+          ['Phòng', cu.room || ''], ['Tên', cu.name || ''], ['SĐT/email', cu.contact || ''],
+          ['Đồng ý liên hệ', cu.consent ? 'Đã đồng ý' : ''], ['Trạng thái', cu.booking ? 'Đang đặt' + (cu.asking ? ', bot đang hỏi ' + cu.asking : '') : ''],
+        ];
+        const has = items.some(([, v]) => v);
+        return el('div', { class: 'tcust' }, el('b', {}, 'Thông tin khách bot đang nhớ'),
+          has ? el('div', { class: 'tcust-grid' }, ...items.map(([k, v]) => el('span', { class: v ? '' : 'muted' }, el('i', {}, k + ': '), v || 'chưa có'))) : el('span', { class: 'muted' }, ' Khách chưa cho thông tin nào.'));
+      };
       async function openConv(id) {
         activeId = id; inbox.classList.add('open'); drawList();
         const d = await api('/admin/conversations/' + encodeURIComponent(id));
@@ -206,6 +219,7 @@
             el('div', { class: 'tt' }, el('b', {}, 'Khách #' + String(id).slice(0, 6)), el('span', { class: 'muted' }, 'Bắt đầu ' + new Date(c.createdAt).toLocaleString('vi-VN'))),
             pillOf(c.outcome, d.labels)),
           (c.outcomeNote || iss) ? el('div', { class: 'tnote' }, c.outcomeNote || '', iss || '') : '',
+          custBox(c.customer),
           body);
         body.scrollTop = body.scrollHeight;
       }
@@ -222,6 +236,7 @@
           el('span', { class: 'cmid' },
             el('span', { class: 'crow1' }, el('b', {}, 'Khách #' + String(c.id).slice(0, 6)), el('span', { class: 'ctime' }, ago(c.updatedAt))),
             el('span', { class: 'cprev' }, (c.lastRole === 'assistant' ? 'Trợ lý: ' : '') + (c.lastMsg || c.firstUser || '').replace(/\s+/g, ' ').slice(0, 80)),
+            c.info ? el('span', { class: 'cinfo' }, c.info) : '',
             el('span', { class: 'ctags' }, el('span', { class: 'dot ' + tone(c.outcome) }), el('span', { class: 'muted' }, L[c.outcome] || 'Chưa phân tích'), c.llmCount ? el('span', { class: 'muted' }, ' · AI ' + c.llmCount) : '', c.humanRequestedAt ? el('span', { class: 'pill s-pending' }, 'Khách cần người') : '', c.issues.length ? el('span', { class: 'cbad' }, ' · ' + c.issues.length + ' lỗi') : '')))) : [el('p', { class: 'muted pad' }, 'Không có cuộc chat nào ở mục này.')]));
       };
       drawList();

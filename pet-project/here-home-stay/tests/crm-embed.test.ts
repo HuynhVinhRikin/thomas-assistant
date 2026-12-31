@@ -84,6 +84,15 @@ test('CRMX-07 mỗi câu trả lời lưu thời gian từng chặng; admin xem 
   assert.ok(s.json.stages.all.n >= 1); assert.ok('crm' in s.json.stages.all.stages);
 });
 
+test('CRMX-07b admin xem thông tin khách bot đang nhớ: chi tiết hội thoại và dòng tóm tắt ở danh sách', async () => {
+  const r = await say(ctx, null, 'nhà mình 2 người, sđt 0911222444');
+  const d = await admin('GET', `/api/admin/conversations/${r.conversationId}`);
+  assert.equal(d.json.conversation.customer.guests, 2); assert.equal(d.json.conversation.customer.contact, '0911222444');
+  assert.equal(d.json.conversation.draft, undefined, 'không trả nguyên draft');
+  const l = await admin('GET', '/api/admin/conversations?limit=50');
+  assert.match(l.json.conversations.find((c: any) => c.id === r.conversationId).info, /2 khách · SĐT 0911222444/);
+});
+
 test('CRMX-08 ảnh phòng từ CRM hiện trên thẻ phòng của chat (đường dẫn /img/ trên domain chat), ảnh minh họa có nhãn', async () => {
   const h = getHomestay(ctx.db);
   const dua = h.rooms.find((r) => r.name === 'Bãi Dứa')!, truoc = h.rooms.find((r) => r.name === 'Bãi Trước')!;

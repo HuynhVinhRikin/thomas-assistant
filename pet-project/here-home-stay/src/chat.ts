@@ -471,6 +471,35 @@ export function usageToday(db: Db, cfg: Config, clock: Clock) {
   return (db.prepare('SELECT * FROM usage WHERE day = ?').get(todayISO(cfg, clock)) as any) ?? { chats: 0, input_tokens: 0, output_tokens: 0 };
 }
 
+/** Thông tin khách đã cho trong cuộc chat (đang đặt + đã nhớ): cho admin xem, cho Monitor và đưa vào ngữ cảnh AI. */
+export interface CustomerInfo {
+  guests: number | null; checkIn: string | null; checkOut: string | null; room: string | null;
+  name: string | null; contact: string | null; consent: boolean; booking: boolean; asking: string | null;
+}
+const ASKING: Record<string, string> = { checkIn: 'ngày nhận phòng', checkOut: 'ngày trả phòng', guests: 'số khách', consent: 'đồng ý để lại liên hệ', name: 'tên', contact: 'số điện thoại' };
+export function customerInfo(d: Draft, h: Homestay): CustomerInfo {
+  const k = d.known ?? {};
+  const roomId = d.roomId ?? k.roomId;
+  return {
+    guests: d.guests ?? k.guests ?? null, checkIn: d.checkIn ?? k.checkIn ?? d.availIn ?? null, checkOut: d.checkOut ?? k.checkOut ?? null,
+    room: roomId ? h.rooms.find((r) => r.id === roomId)?.name ?? null : null,
+    name: d.name ?? k.name ?? null, contact: d.contact ?? k.contact ?? null, consent: !!d.consent, booking: !!d.active,
+    asking: d.active && d.awaiting ? ASKING[d.awaiting] ?? d.awaiting : null,
+  };
+}
+/** Một dòng tóm tắt. withPii=false: tên/SĐT chỉ ghi có/chưa (gửi ra ngoài: Monitor, AI). */
+export function customerLine(c: CustomerInfo, withPii = false): string {
+  const p = [
+    c.guests ? `${c.guests} khách` : '',
+    c.checkIn ? `${fmtDate(c.checkIn)}${c.checkOut ? ' → ' + fmtDate(c.checkOut) : ''}` : '',
+    c.room ?? '',
+    c.name ? (withPii ? `tên ${c.name}` : 'có tên') : '',
+    c.contact ? (withPii ? `SĐT ${c.contact}` : 'có SĐT') : '',
+    c.booking ? `đang đặt${c.asking ? `, chờ ${c.asking}` : ''}` : '',
+  ].filter(Boolean);
+  return p.join(' · ');
+}
+
 /** Xóa yêu cầu đang làm nhưng GIỮ thông tin khách đã cho (tên, SĐT, số khách) để lần sau khỏi hỏi lại. */
 function resetDraft(d: Draft, forgetContact = false) {
   const pick = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== ''));
@@ -786,7 +815,10 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         if (r.role === 'assistant' && r.source && !['llm', 'llm_error', 'llm_guard', 'cache'].includes(r.source)) continue;
         hist.push(r);
       }
-      const draftNote = draft.active ? `\nĐang trong luồng đặt phòng, hệ thống sẽ tự hỏi tiếp bước còn thiếu.` : '';
+      const ci = customerInfo(draft, h); // tra thông tin khách đã cho trước khi đưa vào AI
+      const ciLine = customerLine(ci);
+      const draftNote = (draft.active ? `\nĐang trong luồng đặt phòng, hệ thống sẽ tự hỏi tiếp bước còn thiếu.` : '') +
+        (ciLine ? `\nThông tin khách đã cho trong cuộc chat (dùng lại, KHÔNG hỏi lại): ${ciLine}.` : '');
       const dateNote = /(hom nay|ngay mai|tuan|thang|cuoi tuan|le |tet)/.test(n) ? `\n\nNgày hôm nay: ${today}` : '';
       // Chỉ đưa vài đoạn liên quan tới câu hỏi (prompt ngắn: model nhỏ đỡ rối, chạy CPU đọc nhanh hơn).
       // Tìm kết hợp: vector (hiểu ý) + từ khóa tại máy (khớp đúng tên, con số), trộn bằng RRF; không có kết quả nào mới đưa toàn bộ dữ liệu.
@@ -1101,7 +1133,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   const ins = db.prepare('INSERT INTO messages(conversation_id, role, content, created_at, source, ms, timings) VALUES(?,?,?,?,?,?,?)').run(convId, 'assistant', reply, ts2, source, ms, JSON.stringify({ ...tm, code: Math.max(0, ms - Object.values(tm).reduce((a, b) => a + b, 0)) }));
   const asstId = Number(ins.lastInsertRowid);
   void intentP.then((it) => { if (it) try { db.prepare('UPDATE messages SET intent = ? WHERE id = ?').run(JSON.stringify(it), asstId); } catch { /* phiên đã bị xóa */ } });
-  void reportTurn(cfg, { conversation_id: convId, turn_id: String(userMsgId), question: message, reply, source, ms, admin_url: `${cfg.appOrigin}/admin.html#ai:chats` }, ctx.fetchImpl ?? fetch);
+  void reportTurn(cfg, { conversation_id: convId, turn_id: String(userMsgId), question: message, reply, source, ms, admin_url: `${cfg.appOrigin}/admin.html#ai:chats`, info: customerLine(customerInfo(draft, h)) || undefined }, ctx.fetchImpl ?? fetch);
   db.prepare('UPDATE conversations SET state = ?, draft = ?, last_booking_id = ?, msg_count = msg_count + 2, updated_at = ? WHERE id = ?')
     .run(state, JSON.stringify(draft), lastBooking, ts2, convId);
   if (humanRequested) db.prepare('UPDATE conversations SET human_requested_at = ? WHERE id = ?').run(ts2, convId);
