@@ -109,9 +109,9 @@ test('hủy đơn có CRM: gọi đúng cancel với SĐT chủ đơn', async ()
   assert.equal(calls.length, 1); assert.match(calls[0].url, /api\/bookings\/HR1005\/cancel$/); assert.equal(calls[0].body.customer_phone, '0326088399');
 });
 
-test('isOffTopic: câu nối tiếp ngắn trong cuộc nói chuyện về homestay không bị chặn', () => {
-  assert.equal(isOffTopic('con cai kia thi sao', true), false);
-  assert.equal(isOffTopic('con cai kia thi sao', false), true);
+test('isOffTopic: chỉ chặn chủ đề chắc chắn lạc đề; câu chưa rõ (nối tiếp, đúng chủ đề mà thiếu từ) không bị chặn', () => {
+  for (const q of ['con cai kia thi sao', 'nau mi duoc khong', 'dan meo theo duoc khong', 'ben em lay sao', 'cho toi noi chuyen voi quan ly']) assert.equal(isOffTopic(q), false, q);
+  for (const q of ['hom nay thoi tiet the nao', '1+1 bang may', 'gia bitcoin hom nay', 'viet code python', 'ai la tong thong my', 'quan an nao ngon nhat']) assert.equal(isOffTopic(q), true, q);
 });
 
 test('đang đặt phòng mà hỏi chính sách hủy: trả chính sách, không tự dừng việc đặt; nhắc lại ý đặt không gọi AI', async () => {

@@ -126,7 +126,7 @@ const NO = /^(khong|ko\b|k\b|thoi|no\b|chua)|khong dong y/;
 const CANCEL = /\b(huy|thoi khong|khong dat nua|dung lai|bo qua viec dat)\b/;
 // Đổi ý giữa chừng: "khoan, mình chưa đặt đâu", "để mình hỏi lại bạn", "để mình suy nghĩ thêm"
 const ABORT = /\b(khoan|chua (muon |dat )?dat|chua chot|chua quyet|khong muon dat|de (minh|toi|em|chi|anh|mk) (hoi|suy nghi|xem|coi|tinh)|suy nghi (them|lai)|hoi lai)\b/;
-const BOOK_STRONG = /(dat phong|dat them|dat truoc|dat cho|giu phong|\bbook|muon thue|can thue|booking)/;
+const BOOK_STRONG = /(dat phong|dat them|dat truoc|dat cho|giu phong|\bbook|muon thue|can thue|booking|chot (phong|don|lich)|lay phong|(can|muon|lay) (\d+|mot|hai|ba) phong)/;
 const BOOK_WEAK = /(con phong|phong trong|phong con trong|con trong|muon o)/;
 const INFO_Q = /(gia|bao nhieu|tien nghi|tien ich|chinh sach)/;
 const INFO_MID = /(\bgia\b|bao nhieu|nhieu tien|\bbn\b|tien nghi|tien ich|chinh sach|\bbep\b|may giat|dau xe|o to|nguyen can|nhin ra bien|giam gia|bot (cho |chut|di)|khuyen mai|cuoi tuan|dip le)/;
@@ -606,8 +606,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       }
     }
     // Không liên quan homestay (thời tiết, toán, thơ...): trả lời có sẵn, không gọi AI
-    const prevUser = (db.prepare("SELECT content FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY id DESC LIMIT 4").all(convId) as { content: string }[]).slice(1);
-    if (!classifySmallTalk(message) && isOffTopic(n, prevUser.some((m) => isOffTopic(fixTypos(m.content), false) === false))) { source = 'offtopic'; return scripts.replies.offtopic; }
+    if (!classifySmallTalk(message) && isOffTopic(n)) { source = 'offtopic'; return scripts.replies.offtopic; }
     if (!ctx.llm) {
       const a = mockAnswer(h, message);
       source = 'mock';

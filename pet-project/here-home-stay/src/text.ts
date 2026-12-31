@@ -56,6 +56,11 @@ const CANON: [RegExp, string][] = [
   [/\b(reserve|reservation)\b/g, 'dat phong'],
   [/\bbook\b/g, 'dat phong'],
   [/\b(real person|human|staff|owner|admin|manager|host)\b/g, 'gap chu nha'],
+  [/\b(talk|speak|chat) (to|with) (someone|somebody|a person|anyone|a human|a real person|you guys)\b/g, 'gap chu nha'],
+  [/\b(is there|are there|do you have|have you got|any) (any )?(phong)( available| free| left| vacant)?\b|\bphong (available|free|vacant|left)\b|\bvacanc(y|ies)\b/g, 'con phong trong'],
+  [/\b(stop|forget it|forget about it|not anymore|no need)\b/g, 'huy'],
+  [/\b(not working|doesn'?t work|isn'?t working|no hot water|no wifi)\b/g, 'bi hu'],
+  [/\b(annoyed|angry|frustrated|disappointed)\b/g, 'khieu nai'],
   [/\b(phone number|contact number)\b/g, 'so dien thoai cua chu'],
   [/\b(never ?mind|cancel)\b/g, 'huy'],
   [/\bno thanks?( you)?\b/g, 'khong'],
@@ -77,7 +82,11 @@ const CANON: [RegExp, string][] = [
   [/\b(mang (cho|meo)|cho meo|thu nuoi)\b/g, 'thu cung'],
   [/\b(sdt|so dt) (chu|cua chu|admin|homestay)/g, 'so dien thoai cua chu'],
   [/\bgap (admin|quan ly|nhan vien|ai do)\b/g, 'gap chu nha'],
-  [/\b(de sau|luc khac|bua khac|hom khac|ban (lai )?voi (chong|vo|ban|nha|gia dinh)|hoi y (chong|vo))\b/g, 'de minh suy nghi'],
+  [/\b(noi chuyen|trao doi|lam viec|ket noi|noi may|chuyen may|gap) (truc tiep )?(voi |cho |toi )?(quan ly|ban quan ly|nguoi phu trach|le tan|chu nha|chu homestay|chu)\b/g, 'gap chu nha'],
+  [/\b(lien lac|goi|goi dien) (voi |cho |toi )?chu( nha| homestay)?\b/g, 'lien he chu'],
+  [/\b(buc (qua|lam|that|minh|thiet)|tuc (qua|lam|that)|ghe qua|chan (qua|lam) roi|qua te|te that)\b/g, 'khieu nai'],
+  [/\b(khong|ko|k) (vao|chay|hoat dong|len|mo|bat|xai|su dung|ket noi) (duoc|dc)\b|\b(khong|ko) (chay|len|hoat dong|nong|lanh|mat)( gi| nua| luon)?$|\b(mat|cup) (dien|nuoc|mang)\b|\bnhieu (muoi|kien|gian|chuot)\b|\bco (gian|chuot|ran rep)\b|\bbi (ro|tac|nghet|chap)\b/g, 'bi hu'],
+  [/\b(de sau|luc khac|bua khac|hom khac|(de )?(mai|bua sau|tuan sau) (tinh|tinh tiep|bao|noi)|(de )?tinh sau|ban (lai )?voi (chong|vo|ban|nha|gia dinh|bo me)|hoi (y |lai )?(chong|vo|ban|nha|gia dinh|bo me|ba xa|ong xa|nguoi yeu|nguoi nha|ca nha)( da| truoc| cai)?)\b/g, 'de minh suy nghi'],
   [/\b(khong|ko|k) can nua\b/g, 'khong dat nua'],
   [/\b(ban qua|do qua|bui qua|hoi qua|mui hoi|hoi thoi)\b/g, 'khong sach'],
   [/\b(hong roi|bi hong|hu roi)\b/g, 'bi hu'],
@@ -107,9 +116,15 @@ const DOMAIN = new Set(('phong homestay dat huy doi don booking tien ich nghi wi
 export const hasDomainWord = (fixed: string) => fixed.split(/[^a-z0-9]+/).some((t) => DOMAIN.has(t));
 
 /** Câu không liên quan homestay: không có từ nào thuộc lĩnh vực, và không phải câu nối tiếp ngắn của cuộc trò chuyện đang nói về homestay. */
-export function isOffTopic(fixed: string, prevInDomain: boolean): boolean {
-  if (hasDomainWord(fixed)) return false;
-  const words = fixed.split(/\s+/).filter(Boolean).length;
-  if (prevInDomain && words <= 6) return false;
-  return true;
+// Chủ đề chắc chắn lạc đề. Câu KHÔNG khớp danh sách này thì không bị chặn: để AI trả lời (có persona homestay) thay vì từ chối nhầm
+// những câu đúng chủ đề mà luật chưa biết từ ("nấu mì được không", "dẫn mèo theo", "cho tôi nói chuyện với quản lý").
+const OFF = /(thoi tiet|weather|nhiet do|du bao|phuong trinh|giai (giup|ho|bai|toan)|bang may\b|bang bao nhieu|\d\s*[+*^=]\s*\d|dao ham|tich phan|\bcode\b|lap trinh|python|javascript|\bhtml\b|\bsql\b|thuat toan|bai tho|lam tho|viet tho|\btho ve\b|poem|bai hat|loi bai|ke chuyen|truyen cuoi|chuyen cuoi|\bjoke\b|tong thong|chu tich nuoc|thu tuong|bau cu|chinh tri|chien tranh|bitcoin|crypto|\bcoin\b|chung khoan|co phieu|gia vang|ty gia|xo so|lo de|bong da|world cup|ty so|ca si|dien vien|\bphim\b|\bgame\b|bai tap|homework|luan van|tieu luan|dich (sang|giup|cau|doan)|translate|cong thuc (nau|lam)|recipe|ve may bay|chuyen bay|tau hoa|xe khach|quan an|nha hang|an gi ngon|mon ngon|dac san|quan nhau|bar nao)/;
+
+/** Câu lạc đề: khớp một chủ đề chắc chắn ngoài homestay, và không có từ nào thuộc lĩnh vực homestay. */
+// Từ chắc chắn nói về chỗ ở: có thì câu không lạc đề dù dính chủ đề trên ("gần homestay có quán ăn nào", "thời tiết có ảnh hưởng đặt phòng")
+const STAY = /\b(phong|homestay|here|dat phong|check ?in|check ?out|nhan phong|tra phong|coc|huy|bep|wifi|gan (day|do|homestay|nha|cho)|o day|o do|ben em|chu nha)\b/;
+
+/** Câu lạc đề: khớp một chủ đề chắc chắn ngoài homestay và không nhắc gì tới chỗ ở. */
+export function isOffTopic(fixed: string, _prevInDomain = false): boolean {
+  return OFF.test(fixed) && !STAY.test(fixed);
 }

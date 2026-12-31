@@ -1,5 +1,13 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.9
+- Bộ lọc lạc đề đổi cách làm: chỉ chặn chủ đề chắc chắn ngoài homestay (thời tiết, toán, code, chính trị, giá vàng, bóng đá, quán ăn…). Câu luật chưa hiểu mà không thuộc danh sách đó thì để AI trả lời, không còn từ chối nhầm "nấu mì được không", "dẫn mèo theo được không", "cho tôi nói chuyện với quản lý".
+- Muốn gặp người ("nói chuyện với quản lý", "nối máy cho chủ", "talk to someone") và đang bực ("bực lắm rồi", "chán quá rồi") thì chuyển chủ nhà.
+- Phàn nàn lúc đang ở ("wifi không vào được", "máy lạnh không mát", "nhiều muỗi", "mất điện", "bị tắc") thì xin lỗi và chuyển chủ nhà, không ra danh sách tiện nghi.
+- "Để mai tính", "tuần sau tính tiếp", "để hỏi vợ/bạn đã" là hoãn: dừng luồng đặt, không còn bị hiểu là ngày nhận phòng.
+- Hiểu ý đặt: "chốt phòng…", "lấy phòng…", "cần 1 phòng…"; dừng bằng tiếng Anh: "stop", "forget it"; hỏi phòng trống bằng tiếng Anh: "is there any room available".
+- Bộ test biến thể có thêm đề kiểm tra số 2 (`--holdout2`, 49 câu) vì đề 1 đã dùng để sửa luật.
+
 ## 0.2.8
 - Tách system prompt: chủ nhà nhập "Giọng điệu & xưng hô của AI" ở admin (tab Kịch bản; trống = xưng "em", gọi "anh/chị", tối đa 3 câu). Lõi quy tắc (là AI, không bịa, không xác nhận phòng/tiền...) do Thomas giữ: gọi Platform bằng thomas-homestay thì Platform ghép, gọi thẳng model khác thì chat tự ghép. Luật được gộp gọn: prompt ngắn hơn khoảng 17%.
 

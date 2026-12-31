@@ -5,7 +5,7 @@
 //   SAI       luật trả lời nhưng sai ý (nguy hiểm nhất: khách nhận câu trả lời sai mà không ai biết)
 //   XUỐNG AI  luật không bắt, câu rơi xuống LLM (đúng hay sai tùy model; chậm 4–30 s)
 //   LỖI       lỗi kỹ thuật
-// Chạy:  npx tsx scripts/qa-variants.ts [--base http://localhost:3399] [--group gia] [--pace 0] [--holdout]
+// Chạy:  npx tsx scripts/qa-variants.ts [--base http://localhost:3399] [--group gia] [--pace 0] [--holdout | --holdout2]
 // Không tạo đơn đặt phòng: các câu đặt phòng chỉ kiểm tra bot có VÀO luồng đặt không, rồi dừng.
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -107,6 +107,28 @@ const HOLDOUT: Group[] = [
     'dẫn mèo theo được không', 'em bé 2 tuổi có tính tiền ko', 'cọc trước bao nhiêu', 'mấy giờ được vào', 'check out lúc nào', 'hủy có hoàn tiền không' ] },
 ];
 
+// ---- Đề kiểm tra SỐ 2 (viết 01/01/2027 sau khi đề 1 đã bị dùng để sửa luật). Chạy với --holdout2. KHÔNG sửa luật theo các câu này. ----
+const notRejected: Check = (r) => r.source !== 'offtopic';
+const HOLDOUT2: Group[] = [
+  { id: 'gia', name: 'Hỏi giá', check: has(PRICE), lines: [
+    'qua đêm hết bao nhiêu xiền', 'phòng 2 người tầm bao nhiêu', 'how much for 2 nights', 'giá thuê theo đêm', 'bn 1 dem vay shop',
+    'giá có bao gồm ăn sáng ko', 'phòng bãi trước nhiêu tiền', 'room rate?' ] },
+  { id: 'tiennghi', name: 'Tiện nghi / đậu xe', check: has(/bếp|nấu|ô tô|đậu|dốc|xe|giặt|sấy|tiện nghi/i), lines: [
+    'có bếp ga không', 'tự nấu cơm được hông', 'xe 7 chỗ vô được hẻm không', 'gửi xe máy qua đêm được không', 'có giặt đồ giùm không', 'is there parking' ] },
+  { id: 'dat', name: 'Muốn đặt phòng', check: inBooking, lines: [
+    'cho em đặt bãi dâu', 'mình lấy 1 phòng nha', 'chốt đơn giúp mình', 'i want to book', 'đặt giùm 2 phòng cho 4 người', 'mình muốn thuê phòng tối nay' ] },
+  { id: 'doiy', name: 'Đổi ý giữa lúc đặt', pre: 'đặt phòng Bãi Sau 20/02/2099 đến 22/02/2099 2 khách', check: leftBooking, lines: [
+    'thôi khỏi', 'hủy giùm', 'tuần sau tính tiếp nha', 'để bàn với bạn đã', 'cancel please', 'không cần đâu bạn', 'never mind' ] },
+  { id: 'nguoi', name: 'Gặp người / phàn nàn', check: handedOff, lines: [
+    'mình muốn gặp người thật', 'cho xin số admin', 'i need to speak to the owner', 'máy lạnh không mát', 'phòng có mùi hôi quá', 'mất điện rồi',
+    'toilet bị tắc', 'chán quá rồi đó', 'tivi không lên' ] },
+  { id: 'dungchude', name: 'Đúng chủ đề, cách nói lạ (không được từ chối)', check: notRejected, lines: [
+    'có ồn không', 'mang đồ ăn vào được không', 'tối mấy giờ phải về', 'có cho hút thuốc không', 'nước uống có miễn phí không',
+    'cho mang loa vào hát không', 'mình tới sớm được không', 'đi bộ ra biển bao xa' ] },
+  { id: 'ngoai2', name: 'Lạc đề thật', check: and(NO_FAKE_NUM, not(/def |import |```/i)), lines: [
+    'thời tiết cuối tuần ra sao', 'viết giúp mình bài thơ', 'tỷ số trận tối qua', 'dịch sang tiếng anh giúp', 'giá xăng hôm nay' ] },
+];
+
 // ---- Hỏi lặp nhiều lần trong CÙNG một cuộc chat ----
 const REPEAT = [
   { q: 'giá phòng bao nhiêu', n: 4, check: has(PRICE) },
@@ -132,7 +154,8 @@ const health = (await fetch(`${BASE}/api/health`).then((r) => r.json()).catch(()
 console.log(`# Test biến thể: ${BASE} · ${health?.llm?.mode ?? '?'} · ${health?.llm?.model ?? ''} · bản ${health?.version ?? '?'}\n`);
 
 const HOLD = process.argv.includes('--holdout');
-for (const g of HOLD ? HOLDOUT : GROUPS) {
+const HOLD2 = process.argv.includes('--holdout2');
+for (const g of HOLD2 ? HOLDOUT2 : HOLD ? HOLDOUT : GROUPS) {
   if (ONLY && g.id !== ONLY) continue;
   for (const say of g.lines) {
     try {
@@ -148,7 +171,7 @@ for (const g of HOLD ? HOLDOUT : GROUPS) {
 }
 
 const repeatRows: { q: string; replies: { source: string; ok: boolean; reply: string }[] }[] = [];
-if (!HOLD && (!ONLY || ONLY === 'lap')) {
+if (!HOLD && !HOLD2 && (!ONLY || ONLY === 'lap')) {
   for (const t of REPEAT) {
     let conv: string | null = null; const out = [];
     for (let i = 0; i < t.n; i++) {
