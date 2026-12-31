@@ -11,6 +11,7 @@ import { effectiveDailyLimit, getScripts } from './settings.js';
 import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, type AvailResult } from './availability.js';
 import { canon, fixTypos, isOffTopic } from './text.js';
 import { answerRoomFacts } from './facts.js';
+import { understand, toCanonical, type Nlu } from './nlu.js';
 import { classifyRemote } from './intent-remote.js';
 import { traceStore, reportTurn } from './trace.js';
 import { hybridRetrieve } from './kb.js';
@@ -613,6 +614,19 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     }
     // Không liên quan homestay (thời tiết, toán, thơ...): trả lời có sẵn, không gọi AI
     if (!classifySmallTalk(message) && isOffTopic(n)) { source = 'offtopic'; return scripts.replies.offtopic; }
+    // Cách B: AI chỉ hiểu ý → luật trả lời bằng dữ liệu. Không ra được câu nào thì mới để AI tự viết như cũ.
+    if (nluOn) {
+      const u = await T('nlu', () => understand(cfg, message, fetchImpl));
+      if (u?.nlu) {
+        if (u.nlu.y.includes('gap_nguoi') || u.nlu.y.includes('phan_nan')) {
+          handoff = true; source = 'nlu'; humanRequested = true;
+          const c = contactLine(h);
+          return u.nlu.y.includes('phan_nan') ? `Dạ em xin lỗi vì trải nghiệm chưa tốt của anh/chị ạ. Em đã ghi nhận để chủ homestay xử lý${c ? `, anh/chị liên hệ trực tiếp qua ${c} để được hỗ trợ nhanh nhất nhé` : ''}.` : `Dạ em đã ghi nhận để chủ homestay biết anh/chị cần gặp người${c ? `, anh/chị có thể liên hệ trực tiếp qua ${c}` : ''} ạ.`;
+        }
+        const xs = await answersFrom(u.nlu);
+        if (xs.length) { source = 'nlu'; return 'Dạ ' + xs.join('\n\n'); }
+      }
+    }
     if (!ctx.llm) {
       const a = mockAnswer(h, message);
       source = 'mock';
@@ -690,6 +704,27 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     if (c) cards = c;
     return full;
   };
+
+  // Cách B: từ kết quả AI hiểu câu → trả lời TỪNG ý bằng luật dữ liệu (AI không viết số liệu). Hỏi giá khi đã có ngày → tổng theo lịch.
+  const answersFrom = async (x: Nlu): Promise<string[]> => {
+    const out: string[] = [];
+    for (const { y, q } of toCanonical(x)) {
+      if (y === 'hoi_gia' && draft.checkIn && draft.checkOut) {
+        const want = x.phong ? findRoom(h, x.phong) : draft.roomId ? h.rooms.find((r) => r.id === draft.roomId) ?? null : null;
+        try {
+          const av = await T('crm', () => checkAvailability(db, draft.checkIn!, draft.checkOut!, draft.guests ?? null, fetchImpl, ctx.crm));
+          const pick = av.rooms.filter((r) => (want ? r.roomId === want.id : true) && r.total);
+          if (pick.length) { out.push(`${fmtDate(draft.checkIn)} → ${fmtDate(draft.checkOut)} (${av.nights} đêm), giá tham khảo:\n` + pick.map((r) => `• ${r.name}: tổng khoảng ${vnd(r.total!)}`).join('\n')); continue; }
+        } catch { /* không tra được lịch: dùng đơn giá bên dưới */ }
+      }
+      const a = dataAnswer(h, q, false, q);
+      if (a) { const t = a.text.replace(/^Dạ\s+/, ''); out.push(t[0].toUpperCase() + t.slice(1)); }
+    }
+    const u = [...new Set(out)];
+    if (u.length) u[0] = u[0][0].toLowerCase() + u[0].slice(1); // đứng sau chữ "Dạ"
+    return u;
+  };
+  const nluOn = cfg.nluMode === 'on' && !!ctx.llm;
 
   // Tra đơn đã đặt theo số điện thoại
   const lookupAnswer = async (): Promise<string | null> => {
@@ -808,7 +843,13 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       reply = await answerQuestion();
     } else {
       source = 'booking';
+      // Đang đặt mà khách hỏi chen (giá, WC, cọc...) hoặc hỏi thử "nếu đổi qua…": nhờ AI hiểu để trả lời ĐỦ các ý, câu giả định không đổi yêu cầu đặt
+      const askish = /\?/.test(message) || /\b(bao nhieu|bn|nhieu|sao|the nao|gi|nao|khong|ko|k|hong|chua)$|\b(neu|gia su|so sanh)\b/.test(n);
+      const u = nluOn && !startedNow && askish && draft.awaiting !== 'name' && draft.awaiting !== 'contact' ? await T('nlu', () => understand(cfg, message, fetchImpl)) : null;
+      const prevRoom = draft.roomId;
       const step = stepBooking(draft, message, h, today, clock);
+      if (u?.nlu?.gia_dinh && !step.cancelled && draft.roomId !== prevRoom) { draft.roomId = prevRoom; step.prompt = nextPrompt(draft, h); }
+      const extra = u?.nlu && !step.cancelled && !step.ready ? await answersFrom(u.nlu) : [];
       if (step.cancelled) {
         Object.keys(draft).forEach((k) => delete (draft as any)[k]);
         reply = step.cancelled;
@@ -826,6 +867,9 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
           draft.checkIn = draft.checkOut = undefined; draft.awaiting = null;
           reply = `Dạ ${e.message.toLowerCase()} ạ. ` + nextPrompt(draft, h);
         }
+      } else if (extra.length) {
+        source = 'nlu';
+        reply = 'Dạ ' + extra.join('\n\n') + '\n\n' + [...step.errors, step.prompt].join(' ');
       } else if (!startedNow && !step.errors.length && INFO_MID.test(n) && (midAnswer = dataAnswer(h, message, true))) {
         // Hỏi giá khi đã có ngày: báo TỔNG theo đúng ngày đã chọn (lịch CRM tính cả cuối tuần/lễ), không chỉ đơn giá
         let text = midAnswer.text;

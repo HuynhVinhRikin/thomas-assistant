@@ -1,5 +1,10 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.1
+- Cách B (bật bằng `NLU_MODE=on`, mặc định tắt): câu luật không bắt được thì AI chỉ HIỂU ý, trả một dòng JSON (ý định, phòng, số khách, tiện nghi, câu giả định). Code đổi thành câu hỏi chuẩn và trả lời từng ý bằng luật dữ liệu: AI không tự viết số liệu nên không bịa. JSON hỏng hoặc AI lỗi thì chạy như cũ.
+- Đang đặt phòng mà khách hỏi chen ("nếu đổi qua Bãi Sau thì tổng bn? wc riêng k?", "cọc nhiêu?"): trả lời đủ các ý (giá tính theo đúng ngày đã chọn), câu hỏi thử "nếu…/so sánh" không đổi phòng đang đặt.
+- Bước hiểu gọi Platform bằng model thường (`NLU_MODEL`, trống = `LLM_MODEL`), không qua domain `thomas-*`, nên prompt ngắn, trả lời khoảng 20–40 chữ.
+
 ## 0.3.0
 - Dữ liệu phòng dạng TRƯỜNG: nhà vệ sinh, hướng nhìn, giường, danh sách "chưa xác nhận", ghi chú cho bot. Đồng bộ từ CRM nhúng (trước đây chỉ lấy giá, sức chứa, tiện nghi, đoạn tóm tắt nên mất WC/view/giường).
 - Câu hỏi thuộc tính phòng ("Bãi Dứa wc riêng hả", "phòng nào có máy chiếu", "phòng nào wc riêng", "does bai dua have a private bathroom") trả lời bằng cách đọc/lọc trên các trường đó, không dò chữ trong mô tả và không nhờ AI. Mục chủ nhà chưa xác nhận thì nói rõ "chưa được xác nhận" kèm hotline, không ngầm hiểu là không có. Sửa lỗi AI bịa "Bãi Dứa WC riêng" và lỗi tìm tiện nghi dính chữ đệm ("máy chiếu vậy e").
