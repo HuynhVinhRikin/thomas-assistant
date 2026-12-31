@@ -104,3 +104,14 @@ test('QA-13 câu gộp có một ý không khớp dữ liệu: vẫn để AI x�
   await say(ctx, null, 'cho mình hỏi giá phòng Phòng Mây, rồi bên mình có nhận trang trí sinh nhật bất ngờ không');
   assert.equal(llm, 1);
 });
+
+test('QA-14 chê đắt, cân nhắc, cọc, phàn nàn, giá cuối tuần thiếu dữ liệu', () => {
+  assert.match(ans('mắc quá, chỗ khác rẻ hơn nhiều, bên bạn có gì hơn không')!.text, /Điểm riêng|không tự giảm/);
+  assert.match(ans('thôi để mình suy nghĩ thêm')!.text, /thong thả/);
+  assert.match(ans('mình cần hỏi lại bạn đi cùng, cảm ơn nhé')!.text, /thong thả/);
+  const dep = ans('đặt cọc bao nhiêu phần trăm vậy');
+  assert.doesNotMatch(dep?.text ?? '', /Bãi (Trước|Sau|Dứa|Dâu):/);
+  assert.match(ans('nhom minh 8 nguoi thi o dc k')!.text, /10 người/);
+  const bare = { ...here, rooms: here.rooms.map((r: any) => ({ ...r, description: '' })) };
+  assert.match(dataAnswer(bare, 'cuối tuần thì sao', true)!.text, /chủ homestay sẽ báo/);
+});

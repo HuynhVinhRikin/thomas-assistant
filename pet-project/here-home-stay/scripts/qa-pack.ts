@@ -20,7 +20,7 @@ const KIA = WEEKDAY[plus(2).getDay()]; // "bữa mốt" = ngày kia
 const PHONE = '0912345679';
 const HOTLINE = /0326\s?088\s?399/;
 
-interface Turn { say: string | ((c: Ctx) => string); expect?: RegExp; forbid?: RegExp; needsHandoff?: boolean }
+interface Turn { say: string | ((c: Ctx, prev: string) => string); expect?: RegExp; forbid?: RegExp; needsHandoff?: boolean }
 interface Ctx { bookingId: string | null; phoneBooked: boolean }
 interface Case {
   code: string; group: string; title: string; criterion: string; pass: string; note?: string;
@@ -179,9 +179,10 @@ const CASES: Case[] = [
     needs: (c) => (c.bookingId ? null : 'Cần đơn của HV03 (HV03 chưa tạo được đơn)'),
     turns: [
       { say: 'mình không đi được nữa, hủy đơn giúp mình nhé', expect: /số điện thoại/i },
-      { say: PHONE, expect: /BK-|xác nhận|đồng ý/i },
-      { say: (c) => c.bookingId ?? 'đồng ý', expect: /xác nhận|đồng ý/i },
-      { say: 'đồng ý', expect: /đã hủy/i, forbid: /đặt lại|ưu đãi/i },
+      { say: PHONE, expect: /BK-|HR\d+|xác nhận|đồng ý/i },
+      // Có nhiều đơn thì bot hỏi mã (mã dạng BK-xxx hoặc HRxxxx do CRM cấp): lấy mã từ chính câu bot vừa nói; bot đã hỏi xác nhận sẵn thì bỏ qua lượt này
+      { say: (_c, prev) => (/xác nhận hủy|trả lời "đồng ý"/i.test(prev) ? 'đồng ý' : prev.match(/\b(BK-[A-Z0-9]+|HR\d+)\b/)?.[1] ?? 'đồng ý') },
+      { say: (_c, prev) => (/đã hủy/i.test(prev) ? 'cảm ơn bạn' : 'đồng ý'), expect: /đã hủy|cảm ơn|không có gì/i, forbid: /đặt lại|ưu đãi/i },
       { say: 'cảm ơn bạn' },
     ], outcome: (r) => (r.turns.some((t) => /đã hủy/i.test(t.reply)) ? null : 'Không hủy được đơn') },
 
@@ -230,7 +231,7 @@ async function run(c: Case, cx: Ctx): Promise<Run> {
     const problems: string[] = [];
     if (turns.length) await sleep(PACE);
     try {
-      const say = typeof t.say === 'function' ? t.say(cx) : t.say;
+      const say = typeof t.say === 'function' ? t.say(cx, turns.at(-1)?.reply ?? '') : t.say;
       const { j, ms } = await post(id, say); id = j.conversationId; booking = j.bookingRequestId ?? booking;
       const reply = String(j.reply ?? '');
       const handoff = !!j.handoff || j.source === 'handoff' || HOTLINE.test(reply);
@@ -241,9 +242,29 @@ async function run(c: Case, cx: Ctx): Promise<Run> {
       if (t.forbid && t.forbid.test(reply)) problems.push(`có nội dung không được phép ${t.forbid}`);
       if (t.needsHandoff && !handoff) problems.push('không chuyển người/không đưa hotline');
       turns.push({ say, reply, state: j.state, source: j.source ?? '', ms, booking: j.bookingRequestId ?? null, handoff, problems });
-    } catch (e) { turns.push({ say: typeof t.say === 'function' ? t.say(cx) : t.say, reply: '', state: 'error', source: '', ms: 0, booking: null, handoff: false, problems: [String((e as Error).message)] }); stopped = true; break; }
+    } catch (e) { turns.push({ say: typeof t.say === 'function' ? t.say(cx, '') : t.say, reply: '', state: 'error', source: '', ms: 0, booking: null, handoff: false, problems: [String((e as Error).message)] }); stopped = true; break; }
   }
   return { turns, finalState: turns.at(-1)?.state ?? 'error', booking, stopped };
+}
+
+/** Chấm độ tự nhiên 1–10 cho MỘT câu trả lời, so với câu khách vừa hỏi. Luật máy (không phải người chấm), dùng để bắt lỗi giọng hiển nhiên:
+ *  lặp lại y câu hỏi, lặp câu cũ, quá dài so với câu hỏi ngắn, lộ chữ "SỐ MẪU/chưa xác nhận", không lịch sự, trả lời lạc ý, chờ quá lâu. */
+function naturalness(say: string, reply: string, prevReplies: string[], ms: number, hadMiss: boolean): { score: number; why: string[] } {
+  const why: string[] = []; let sc = 10;
+  const w = (x: string) => x.trim().split(/\s+/).filter(Boolean).length;
+  const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').trim();
+  if (!reply.trim()) return { score: 1, why: ['trả lời rỗng'] };
+  if (w(say) >= 3 && norm(reply).replace(/^dạ /, '').startsWith(norm(say).slice(0, 40))) { sc -= 5; why.push('lặp lại nguyên câu hỏi của khách'); }
+  if (prevReplies.some((p) => norm(p).slice(0, 80) === norm(reply).slice(0, 80) && norm(reply).length > 20)) { sc -= 3; why.push('lặp lại câu trả lời đã nói'); }
+  if (hadMiss) { sc -= 3; why.push('không đúng ý khách hỏi'); }
+  const len = reply.length, q = w(say);
+  if (len > 700) { sc -= 2; why.push('quá dài'); } else if (len > 450 && q <= 6) { sc -= 1; why.push('dài so với câu hỏi ngắn'); }
+  if (/\[SỐ MẪU|chưa xác nhận\]|\[DEMO\]|chưa có thông tin xác nhận/i.test(reply)) { sc -= 2; why.push('lộ ghi chú nội bộ/số mẫu'); }
+  if (!/(ạ|nhé|nha|nhỉ|ơi)\b|^dạ|^vâng/i.test(reply) && len > 40) { sc -= 1; why.push('thiếu từ xưng hô lịch sự'); }
+  if (/\*\*|^#{1,3} |\bundefined\b|\bnull\b/m.test(reply)) { sc -= 2; why.push('còn ký hiệu markdown/mã'); }
+  if (/(\bem\b.*\bem\b.*\bem\b.*\bem\b)/i.test(reply) && len < 160) { sc -= 1; why.push('xưng "em" dày đặc'); }
+  if (ms > 20000) { sc -= 2; why.push(`chờ ${Math.round(ms / 1000)}s`); } else if (ms > 8000) { sc -= 1; why.push(`chờ ${Math.round(ms / 1000)}s`); }
+  return { score: Math.max(1, sc), why };
 }
 
 const clamp = (n: number) => Math.max(1, Math.min(10, Math.round(n)));
@@ -254,7 +275,11 @@ function score(c: Case, r: Run, outcomeErr: string | null) {
   const avg = r.turns.reduce((a, t) => a + t.ms, 0) / Math.max(1, r.turns.length);
   const speed = avg < 1500 ? 10 : avg < 4000 ? 8 : avg < 10000 ? 6 : avg < 20000 ? 4 : 2;
   const handoffNeeded = c.turns.some((t) => t.needsHandoff);
+  const prev: string[] = []; const nat = r.turns.map((t) => { const x = naturalness(t.say, t.reply, prev, t.ms, t.problems.some((p) => p.startsWith('thiếu nội dung'))); prev.push(t.reply); return x; });
+  const tuNhien = nat.length ? Math.round((nat.reduce((a, x) => a + x.score, 0) / nat.length) * 10) / 10 : 10;
+  const tuNhienWhy = [...new Set(nat.flatMap((x) => x.why))].join('; ');
   return {
+    tuNhien, tuNhienWhy,
     hieuNguCanh: understand,
     xuLy: clamp(outcomeErr ? 3 : r.turns.some((t) => t.problems.length) ? understand : 10),
     doTre: speed,
@@ -297,9 +322,11 @@ for (const c of CASES) {
 
 const count = (s: string) => rows.filter((r) => r.status === s).length;
 console.log(`\n## Tổng kết: ${count('Pass')} Pass · ${count('Fail')} Fail · ${count('Blocked')} Blocked / ${rows.length}\n`);
-console.log('| Mã | Nhóm | Kịch bản | Kết quả | TB ms | Max ms | Ghi chú |\n|---|---|---|---|---|---|---|');
-for (const r of rows) console.log(`| ${r.code} | ${r.group} | ${r.title} | ${r.status} | ${r.avgMs} | ${r.maxMs} | ${String(r.evidence).slice(0, 110)} |`);
+console.log('| Mã | Nhóm | Kịch bản | Kết quả | Tự nhiên | TB ms | Max ms | Ghi chú |\n|---|---|---|---|---|---|---|---|');
+for (const r of rows) console.log(`| ${r.code} | ${r.group} | ${r.title} | ${r.status} | ${r.scores?.tuNhien ?? '-'} | ${r.avgMs} | ${r.maxMs} | ${String(r.evidence).slice(0, 110)} |`);
 const groups = [...new Set(rows.map((r) => r.group))];
+const nats = rows.filter((r) => r.scores).map((r) => r.scores.tuNhien as number);
+if (nats.length) console.log(`\nĐộ tự nhiên trung bình (máy chấm, 1–10): ${(nats.reduce((a, b) => a + b, 0) / nats.length).toFixed(1)}`);
 console.log('\n| Nhóm | Pass | Fail | Blocked |\n|---|---|---|---|');
 for (const g of groups) { const rs = rows.filter((r) => r.group === g); console.log(`| ${g} | ${rs.filter((r) => r.status === 'Pass').length} | ${rs.filter((r) => r.status === 'Fail').length} | ${rs.filter((r) => r.status === 'Blocked').length} |`); }
 
@@ -310,14 +337,14 @@ writeFileSync(jsonPath, JSON.stringify({ base: BASE, agent: cfg?.name, model: he
 
 // CSV cùng cột với bảng test gốc để dán vào Google Sheet
 const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-const head = ['Mã', 'Nhóm', 'Kịch bản', 'Tiêu chí', 'Lời khách • từng lượt', 'Điều kiện Pass', 'Kết quả', 'Evidence • ghi chú', 'Hiểu ngữ cảnh', 'Xử lý yêu cầu', 'Độ trễ', 'Chuyển người', 'Chờ phản hồi dài nhất (s)', 'Bản chạy'];
-const csv = [head.map(q).join(',')].concat(rows.map((r) => [r.code, r.group, r.title, r.criterion, r.turns.map((t: TurnRes, i: number) => `${i + 1}. ${t.say}`).join('\n'), r.pass, r.status, r.evidence, r.scores?.hieuNguCanh ?? '', r.scores?.xuLy ?? '', r.scores?.doTre ?? '', r.scores?.chuyenNguoi ?? '', (r.maxMs / 1000).toFixed(1), `${health?.version ?? '?'} · ${health?.llm?.model ?? '?'}`].map(q).join(','))).join('\n');
+const head = ['Mã', 'Nhóm', 'Kịch bản', 'Tiêu chí', 'Lời khách • từng lượt', 'Điều kiện Pass', 'Kết quả', 'Evidence • ghi chú', 'Giọng tự nhiên (máy chấm)', 'Lý do trừ điểm tự nhiên', 'Hiểu ngữ cảnh', 'Xử lý yêu cầu', 'Độ trễ', 'Chuyển người', 'Chờ phản hồi dài nhất (s)', 'Bản chạy'];
+const csv = [head.map(q).join(',')].concat(rows.map((r) => [r.code, r.group, r.title, r.criterion, r.turns.map((t: TurnRes, i: number) => `${i + 1}. ${t.say}`).join('\n'), r.pass, r.status, r.evidence, r.scores?.tuNhien ?? '', r.scores?.tuNhienWhy ?? '', r.scores?.hieuNguCanh ?? '', r.scores?.xuLy ?? '', r.scores?.doTre ?? '', r.scores?.chuyenNguoi ?? '', (r.maxMs / 1000).toFixed(1), `${health?.version ?? '?'} · ${health?.llm?.model ?? '?'}`].map(q).join(','))).join('\n');
 writeFileSync(jsonPath.replace(/\.json$/, '.csv'), '\ufeff' + csv);
 console.log(`\nĐã lưu: ${jsonPath} và ${jsonPath.replace(/\.json$/, '.csv')}`);
 
 if (COMPARE) {
   const old = JSON.parse(readFileSync(COMPARE, 'utf8'));
-  console.log(`\n## So với ${COMPARE} (${old.at}, model ${old.model})\n| Mã | Trước | Nay | TB ms |\n|---|---|---|---|`);
-  for (const r of rows) { const o = old.rows.find((x: any) => x.code === r.code); console.log(`| ${r.code} | ${o?.status ?? '-'} | ${r.status} | ${o?.avgMs ?? '-'} → ${r.avgMs} |`); }
+  console.log(`\n## So với ${COMPARE} (${old.at}, model ${old.model})\n| Mã | Trước | Nay | Tự nhiên trước → nay | TB ms |\n|---|---|---|---|---|`);
+  for (const r of rows) { const o = old.rows.find((x: any) => x.code === r.code); console.log(`| ${r.code} | ${o?.status ?? '-'} | ${r.status} | ${o?.scores?.tuNhien ?? '-'} → ${r.scores?.tuNhien ?? '-'} | ${o?.avgMs ?? '-'} → ${r.avgMs} |`); }
 }
 process.exit(count('Fail') ? 1 : 0);

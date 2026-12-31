@@ -122,7 +122,7 @@ const WD = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 
 const wdOf = (iso: string) => WD[new Date(iso + 'T00:00:00Z').getUTCDay()];
 const STATUS_Q = /(da dat (duoc|thanh cong|chua|xong)|dat (thanh cong|duoc|xong) chua|xac nhan chua|chua (duoc )?xac nhan|chot chua|thanh cong chua|co phong chua)/;
 // Khách đã có đơn và muốn đổi / phàn nàn: chuyển chủ nhà, không để AI tự xử lý
-const COMPLAIN_Q = /(complain|khieu nai|phan nan|that vong|khong hai long|te qua|lua dao|buc minh|boi thuong|hoan tien)/;
+const COMPLAIN_Q = /(complain|khieu nai|phan nan|that vong|khong hai long|te qua|lua dao|buc minh|boi thuong|hoan tien|kho chiu|mui am|mui hoi|khong sach|bi hu|hu hong|on ao qua|bi loi)/;
 const CHANGE_Q = /(dat .{0,25}roi|da dat|doi ngay|them ngay|doi phong|doi lich|bot ngay|gia han|(update|cap nhat|sua) (phong|don|lich|ngay))/;
 // Hủy đơn đã đặt (khác với hỏi chính sách hủy)
 const CANCEL_Q = /\bhuy\b/;
@@ -209,14 +209,24 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   if (has(/(\bbot (cho |chut|di|gia|duoc)|giam gia|giam (chut|di|bot)|khuyen mai|uu dai|ma giam)/)) {
     return ans('bargain', `Dạ giá em báo là giá tham khảo, em không có quyền giảm giá hay áp dụng ưu đãi ạ.${owner ? ` Anh/chị trao đổi trực tiếp với chủ homestay qua ${owner} nhé.` : ' Anh/chị trao đổi trực tiếp với chủ homestay nhé.'}`);
   }
+  // Chê đắt / so sánh chỗ khác: đồng cảm, nêu điểm có thật trong dữ liệu, không giảm giá, không nói xấu chỗ khác
+  if (has(/(mac qua|dat qua|hoi dat|re hon|gia cao|qua dat|cho khac)/)) {
+    const pts = h.description.split(/(?<=\.)\s+/).filter((x) => /phòng khách|bếp|giặt|sấy|yên tĩnh|nghỉ ngơi/i.test(x)).slice(0, 2).join(' ');
+    return ans('price_objection', `Dạ em hiểu ạ, giá còn tuỳ nhu cầu của mình. ${pts ? 'Điểm riêng của Here: ' + pts + ' ' : ''}Giá em báo là giá tham khảo, em không tự giảm được${owner ? `; anh/chị cần trao đổi giá thì liên hệ chủ homestay qua ${owner} nhé` : ''}.`.replace(/\s+/g, ' '));
+  }
+  // Khách muốn cân nhắc / hỏi lại người đi cùng: chào lịch sự, không ép, không đẩy sang AI
+  if (has(/(de (minh|toi|em|chi|anh|mk) (suy nghi|xem|coi|tinh|hoi)|suy nghi (them|da|lai)|hoi lai (ban|nguoi|gia dinh|chong|vo|nhom|moi nguoi))/)) {
+    return ans('later', `Dạ vâng ạ, anh/chị cứ thong thả cân nhắc. Cần gì anh/chị cứ nhắn em${owner ? `, hoặc liên hệ chủ homestay qua ${owner}` : ''} nhé.`);
+  }
   // Thuê nguyên căn / nhóm đông: lấy đúng mục FAQ nguyên căn, không đưa bảng giá từng phòng
-  if (has(/nguyen can|(nhom|doan|\b\d{1,2} (nguoi|khach)\b).{0,30}(o duoc|du cho|chua duoc|nhan duoc)/)) {
+  if (has(/nguyen can|(nhom|doan|\b\d{1,2} (nguoi|khach)\b).{0,30}(o duoc|o dc|du cho|chua duoc|nhan duoc)/)) {
     const f = h.faq.find((x) => normalize(x.question + ' ' + x.answer).includes('nguyen can'));
     if (f) return ans('faq', 'Dạ ' + f.answer);
   }
   // Giá cuối tuần / lễ: lấy đúng câu "Giá cuối tuần ..., lễ ..." trong mô tả phòng
-  if (has(/(cuoi tuan|ngay le|dip le|\ble\b|\btet\b)/) && !has(/ngay (nao|may)|thu may|may thang/) && (has(/(gia|bao nhieu|sao|the nao|khac)/) || n.split(' ').length <= 3)) {
+  if (has(/(cuoi tuan|ngay le|dip le|\ble\b|\btet\b)/) && !has(/ngay (nao|may)|thu may|may thang/) && (has(/(\bgia\b(?! dinh)|bao nhieu|nhieu tien|phi)/) || (n.split(' ').length <= 5 && has(/(\bsao\b|the nao|khac)/)) || n.split(' ').length <= 3)) {
     const lines = (room ? [room] : h.rooms).map((r) => ({ r, m: r.description.match(/Giá cuối tuần[^\[]*?(?=\s*(\[|Sức chứa|$))/) })).filter((x) => x.m);
+    if (!lines.length) return ans('price_special', `Dạ em chỉ có giá tham khảo ngày thường (từ ${Math.min(...h.rooms.map((r) => r.priceFromVnd ?? Infinity).filter(Number.isFinite)).toLocaleString('vi-VN')}đ/đêm) ạ. Giá cuối tuần và dịp lễ chủ homestay sẽ báo khi nhận yêu cầu${owner ? `, anh/chị cũng có thể hỏi trực tiếp qua ${owner}` : ''} nhé.`);
     if (lines.length) return ans('price_special', 'Dạ giá tham khảo theo ngày (chủ homestay sẽ xác nhận khi đặt):\n' + lines.map((x) => `• ${x.r.name}: ${x.r.priceFromVnd ? `ngày thường ${x.r.priceFromVnd.toLocaleString('vi-VN')}đ; ` : ''}${x.m![0].replace(/\.$/, '')}`).join('\n'));
   }
   // View biển: chỉ nêu điều dữ liệu có ghi, không khẳng định phòng nào cũng thấy biển
@@ -237,7 +247,7 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   if (has(/\b(tien nghi|tien ich|wifi|dieu hoa|bep|may giat|bon tam)\b/)) {
     return ans('amenities', 'Dạ tiện nghi:\n' + rs.map((r) => `• ${r.name}: ${r.amenities.length ? r.amenities.join(', ') : 'chưa có thông tin xác nhận'}`).join('\n'));
   }
-  if (has(/\b(gia(?! dinh)|bao nhieu|nhieu tien|bn|chi phi|tien phong)\b/) && (room || has(/\b(phong|homestay|dem|dat|khach|nguoi|thue|nguyen can)\b/) || n.split(' ').length <= 3)) {
+  if (has(/\b(gia(?! dinh)|bao nhieu|nhieu tien|bn|chi phi|tien phong)\b/) && !has(/(dat coc|tien coc|\bcoc\b|phu thu|hoan coc|hoan tien|huy phong)/) && (room || has(/\b(phong|homestay|dem|dat|khach|nguoi|thue|nguyen can)\b/) || n.split(' ').length <= 3)) {
     const pIntro = 'Dạ giá tham khảo (chưa phải giá cuối cùng, chủ homestay sẽ xác nhận khi đặt):', pOutro = h.policies.extraGuests ? `Phụ thu khách: ${h.policies.extraGuests}` : undefined;
     return ans('price', pIntro + '\n' + rs.map(roomLine).join('\n') + (pOutro ? `\n${pOutro}` : ''), cardsOf(rs, pIntro, pOutro));
   }
