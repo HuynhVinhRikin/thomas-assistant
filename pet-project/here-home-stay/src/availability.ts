@@ -185,6 +185,8 @@ export async function cancelBooking(db: Db, id: string, phone: string, fetchImpl
 }
 
 /** Đưa giá, sức chứa, tiện nghi từ phòng trong CRM sang dữ liệu chat để chủ sửa ở CRM là chat nói theo. Trả số phòng đã đổi. */
+const field = (v: unknown, max: number): string | null => (typeof v === 'string' ? (/^chưa xác nhận$/i.test(v.trim()) ? '' : v.trim().slice(0, max)) : null);
+
 export function syncRoomsFromCrm(db: Db, crm: CrmEmbed): number {
   const list: any[] = crm.call('list_rooms', {})?.rooms ?? [];
   const h = getHomestay(db);
@@ -199,8 +201,15 @@ export function syncRoomsFromCrm(db: Db, crm: CrmEmbed): number {
       priceHolidayVnd: Number.isInteger(c.price_holiday) && c.price_holiday > 0 ? c.price_holiday : r.priceHolidayVnd ?? null,
       amenities: Array.isArray(c.features) && c.features.length ? c.features.map((f: unknown) => String(f).slice(0, 60)).slice(0, 30) : r.amenities,
       description: typeof c.summary === 'string' && c.summary ? c.summary.slice(0, 600) : r.description,
+      // trường thuộc tính: CRM trả "Chưa xác nhận" khi trống → để trống bên chat
+      bathroom: field(c.bathroom, 60) ?? r.bathroom ?? '',
+      view: field(c.view, 60) ?? r.view ?? '',
+      bed: field(c.bed, 60) ?? r.bed ?? '',
+      unconfirmed: Array.isArray(c.unconfirmed) ? c.unconfirmed.map((x: unknown) => String(x).slice(0, 80)).filter(Boolean).slice(0, 20) : r.unconfirmed ?? [],
+      agentNote: typeof c.agent_note === 'string' ? c.agent_note.slice(0, 400) : r.agentNote ?? '',
     };
-    if (JSON.stringify(next) !== JSON.stringify({ maxGuests: r.maxGuests, priceFromVnd: r.priceFromVnd, priceWeekendVnd: r.priceWeekendVnd ?? null, priceHolidayVnd: r.priceHolidayVnd ?? null, amenities: r.amenities, description: r.description })) { Object.assign(r, next); changed++; }
+    const cur = { maxGuests: r.maxGuests, priceFromVnd: r.priceFromVnd, priceWeekendVnd: r.priceWeekendVnd ?? null, priceHolidayVnd: r.priceHolidayVnd ?? null, amenities: r.amenities, description: r.description, bathroom: r.bathroom ?? '', view: r.view ?? '', bed: r.bed ?? '', unconfirmed: r.unconfirmed ?? [], agentNote: r.agentNote ?? '' };
+    if (JSON.stringify(next) !== JSON.stringify(cur)) { Object.assign(r, next); changed++; }
   }
   if (changed) saveHomestay(db, h);
   return changed;

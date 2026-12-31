@@ -30,6 +30,11 @@ const home = {
     maxGuests: r.max_guests ?? null,
     priceFromVnd: r.price_weekday ?? null,
     amenities: r.features || [],
+    priceWeekendVnd: r.price_weekend ?? null,
+    priceHolidayVnd: r.price_holiday ?? null,
+    // trường thuộc tính: chat trả lời/lọc trên đây, không dò trong mô tả
+    bathroom: r.bathroom || '', view: r.view || '', bed: r.bed || '',
+    unconfirmed: r.unconfirmed || [], agentNote: r.agent_note || '',
     description: [r.summary, r.bed && `Giường: ${r.bed}.`, r.view && `View: ${r.view}.`, r.bathroom && `WC: ${r.bathroom}.`,
       `Giá cuối tuần ${r.price_weekend?.toLocaleString('vi-VN')}đ, lễ ${r.price_holiday?.toLocaleString('vi-VN')}đ${note(prices_confirmed)}.`,
       ''].filter(Boolean).join(' '),

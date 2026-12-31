@@ -1,5 +1,11 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.0
+- Dữ liệu phòng dạng TRƯỜNG: nhà vệ sinh, hướng nhìn, giường, danh sách "chưa xác nhận", ghi chú cho bot. Đồng bộ từ CRM nhúng (trước đây chỉ lấy giá, sức chứa, tiện nghi, đoạn tóm tắt nên mất WC/view/giường).
+- Câu hỏi thuộc tính phòng ("Bãi Dứa wc riêng hả", "phòng nào có máy chiếu", "phòng nào wc riêng", "does bai dua have a private bathroom") trả lời bằng cách đọc/lọc trên các trường đó, không dò chữ trong mô tả và không nhờ AI. Mục chủ nhà chưa xác nhận thì nói rõ "chưa được xác nhận" kèm hotline, không ngầm hiểu là không có. Sửa lỗi AI bịa "Bãi Dứa WC riêng" và lỗi tìm tiện nghi dính chữ đệm ("máy chiếu vậy e").
+- Ngữ cảnh gửi AI ghi rõ nhà vệ sinh, hướng nhìn và mục CHƯA XÁC NHẬN của từng phòng.
+- Thêm `scripts/qa-journeys.ts`: kịch bản dài nhiều lượt trong một cuộc chat.
+
 ## 0.2.9
 - Bộ lọc lạc đề đổi cách làm: chỉ chặn chủ đề chắc chắn ngoài homestay (thời tiết, toán, code, chính trị, giá vàng, bóng đá, quán ăn…). Câu luật chưa hiểu mà không thuộc danh sách đó thì để AI trả lời, không còn từ chối nhầm "nấu mì được không", "dẫn mèo theo được không", "cho tôi nói chuyện với quản lý".
 - Muốn gặp người ("nói chuyện với quản lý", "nối máy cho chủ", "talk to someone") và đang bực ("bực lắm rồi", "chán quá rồi") thì chuyển chủ nhà.

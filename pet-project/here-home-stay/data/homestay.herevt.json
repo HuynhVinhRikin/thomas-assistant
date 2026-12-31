@@ -24,7 +24,18 @@
       "priceFromVnd": 600000,
       "amenities": [],
       "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ.",
-      "photos": []
+      "photos": [],
+      "bathroom": "",
+      "view": "",
+      "bed": "",
+      "unconfirmed": [
+        "Loại giường",
+        "Sức chứa",
+        "Hướng nhìn",
+        "Nhà vệ sinh",
+        "Tiện nghi"
+      ],
+      "agentNote": "Không áp mô tả Bãi Dứa cho phòng này. Khách hỏi chi tiết thì mời khách xem ảnh trên Instagram @here.vt hoặc hỏi Here."
     },
     {
       "id": "BAI_SAU",
@@ -33,7 +44,18 @@
       "priceFromVnd": 600000,
       "amenities": [],
       "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ.",
-      "photos": []
+      "photos": [],
+      "bathroom": "",
+      "view": "",
+      "bed": "",
+      "unconfirmed": [
+        "Loại giường",
+        "Sức chứa",
+        "Hướng nhìn",
+        "Nhà vệ sinh",
+        "Tiện nghi"
+      ],
+      "agentNote": "Không áp mô tả Bãi Dứa cho phòng này. Khách hỏi chi tiết thì mời khách xem ảnh trên Instagram @here.vt hoặc hỏi Here."
     },
     {
       "id": "BAI_DUA",
@@ -49,7 +71,16 @@
         "Gần ban công sân thượng"
       ],
       "description": "Phòng có máy chiếu và bàn làm việc, cửa sổ nhìn ra cây xanh, gần ban công sân thượng. Dùng nhà vệ sinh chung. View: Cây xanh. WC: Dùng chung. Giá cuối tuần 750.000đ, lễ 950.000đ.",
-      "photos": []
+      "photos": [],
+      "bathroom": "Dùng chung",
+      "view": "Cây xanh",
+      "bed": "",
+      "unconfirmed": [
+        "Loại giường",
+        "Sức chứa",
+        "Ban công riêng"
+      ],
+      "agentNote": "Gợi ý khi khách muốn xem phim hoặc cần bàn làm việc. Nói rõ nhà vệ sinh chung trước khi khách chọn. Khách cần WC riêng thì hỏi Here về lựa chọn khác."
     },
     {
       "id": "BAI_DAU",
@@ -58,7 +89,18 @@
       "priceFromVnd": 600000,
       "amenities": [],
       "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ.",
-      "photos": []
+      "photos": [],
+      "bathroom": "",
+      "view": "",
+      "bed": "",
+      "unconfirmed": [
+        "Loại giường",
+        "Sức chứa",
+        "Hướng nhìn",
+        "Nhà vệ sinh",
+        "Tiện nghi"
+      ],
+      "agentNote": "Không áp mô tả Bãi Dứa cho phòng này. Khách hỏi chi tiết thì mời khách xem ảnh trên Instagram @here.vt hoặc hỏi Here."
     }
   ],
   "policies": {

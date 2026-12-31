@@ -15,6 +15,14 @@ export const RoomSchema = z.object({
   priceWeekendVnd: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
   priceHolidayVnd: z.number().int().min(0).max(1_000_000_000).nullable().optional(),
   amenities: z.array(z.string().min(1).max(60)).max(30),
+  // Thuộc tính dạng trường (lấy từ CRM): bot trả lời/lọc trên các trường này, không dò trong đoạn mô tả. Trống = chưa xác nhận.
+  bathroom: text(60).optional(),
+  view: text(60).optional(),
+  bed: text(60).optional(),
+  /** Mục chủ nhà chưa xác nhận ("Nhà vệ sinh", "Tiện nghi"...): khách hỏi thì nói chưa xác nhận, không đoán */
+  unconfirmed: z.array(z.string().min(1).max(80)).max(20).optional(),
+  /** Ghi chú cho bot (không đọc nguyên văn cho khách) */
+  agentNote: text(400).optional(),
   description: text(600),
   photos: z.array(httpUrl).max(10),
 });
@@ -110,7 +118,7 @@ export function buildContext(h: Homestay): string {
     `Hotline: ${v(h.contact.phone)}; Zalo: ${v(h.contact.zaloUrl)}`,
     'Phòng:',
     ...h.rooms.map((r) =>
-      `- ${r.name} (id ${r.id}): tối đa ${r.maxGuests ?? '(trống)'} khách; giá tham khảo từ ${r.priceFromVnd != null ? vnd(r.priceFromVnd) + '/đêm' : '(trống)'}${r.priceWeekendVnd ? `, cuối tuần ${vnd(r.priceWeekendVnd)}` : ''}${r.priceHolidayVnd ? `, lễ ${vnd(r.priceHolidayVnd)}` : ''}; tiện nghi: ${r.amenities.join(', ') || '(trống)'}; ${r.description || ''}`),
+      `- ${r.name} (id ${r.id}): tối đa ${r.maxGuests ?? '(trống)'} khách; giá tham khảo từ ${r.priceFromVnd != null ? vnd(r.priceFromVnd) + '/đêm' : '(trống)'}${r.priceWeekendVnd ? `, cuối tuần ${vnd(r.priceWeekendVnd)}` : ''}${r.priceHolidayVnd ? `, lễ ${vnd(r.priceHolidayVnd)}` : ''}; tiện nghi: ${r.amenities.join(', ') || '(chưa xác nhận)'}; nhà vệ sinh: ${r.bathroom || '(chưa xác nhận)'}; hướng nhìn: ${r.view || '(chưa xác nhận)'}${r.unconfirmed?.length ? `; CHƯA XÁC NHẬN: ${r.unconfirmed.join(', ')}` : ''}; ${r.description || ''}`),
     'Chính sách:',
     `- Hủy phòng: ${v(h.policies.cancellation)}`,
     `- Khách phụ thu: ${v(h.policies.extraGuests)}`,

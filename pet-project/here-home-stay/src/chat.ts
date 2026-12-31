@@ -10,6 +10,7 @@ import { classifySmallTalk, spamReason, wordCount } from './intent.js';
 import { effectiveDailyLimit, getScripts } from './settings.js';
 import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, type AvailResult } from './availability.js';
 import { canon, fixTypos, isOffTopic } from './text.js';
+import { answerRoomFacts } from './facts.js';
 import { classifyRemote } from './intent-remote.js';
 import { traceStore, reportTurn } from './trace.js';
 import { hybridRetrieve } from './kb.js';
@@ -129,7 +130,7 @@ const ABORT = /\b(khoan|chua (muon |dat )?dat|chua chot|chua quyet|khong muon da
 const BOOK_STRONG = /(dat phong|dat them|dat truoc|dat cho|giu phong|\bbook|muon thue|can thue|booking|chot (phong|don|lich)|lay phong|(can|muon|lay) (\d+|mot|hai|ba) phong)/;
 const BOOK_WEAK = /(con phong|phong trong|phong con trong|con trong|muon o)/;
 const INFO_Q = /(gia|bao nhieu|tien nghi|tien ich|chinh sach)/;
-const INFO_MID = /(\bgia\b|bao nhieu|nhieu tien|\bbn\b|tien nghi|tien ich|chinh sach|\bbep\b|may giat|dau xe|o to|nguyen can|nhin ra bien|giam gia|bot (cho |chut|di)|khuyen mai|cuoi tuan|dip le)/;
+const INFO_MID = /(ve sinh|\bwc\b|toilet|\bview\b|nhin ra|giuong|may chieu|ban lam viec|\bgia\b|bao nhieu|nhieu tien|\bbn\b|tien nghi|tien ich|chinh sach|\bbep\b|may giat|dau xe|o to|nguyen can|nhin ra bien|giam gia|bot (cho |chut|di)|khuyen mai|cuoi tuan|dip le)/;
 // "chưa đặt phòng đâu", "không muốn đặt", "chỉ tư vấn thôi": có chữ đặt phòng nhưng KHÔNG phải ý đặt
 const BOOK_NEG = /((chua|khong|ko|chang) (muon |can |co y )?(dat|book|thue))|chi (can |muon )?(tu van|hoi)( thoi)?/;
 const isBookIntent = (n: string) => !BOOK_NEG.test(n) && !/nguyen can/.test(n) && (BOOK_STRONG.test(n) || (BOOK_WEAK.test(n) && !INFO_Q.test(n)));
@@ -220,9 +221,14 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   const has = (re: RegExp) => re.test(n);
   if (has(/(ban la ai|ban la bot|la nguoi hay may|ai dang tra loi)/)) return { kind: 'who', text: `Dạ em là trợ lý ảo của ${h.name}, hỗ trợ anh/chị xem phòng, giá, chính sách và gửi yêu cầu đặt phòng ạ.` };
   const ans = (kind: string, t: string, cards?: RoomCards) => ({ kind, text: t, ...(cards ? { cards } : {}) });
+  const owner = contactLine(h);
+  // Thuộc tính phòng (WC, hướng nhìn, giường, tiện nghi): đọc/lọc trên TRƯỜNG dữ liệu; trường chưa xác nhận thì nói chưa xác nhận
+  if (!has(/(re nhat|dat nhat|gia thap nhat|gia cao nhat)/) && !(has(/\bbien\b/) && !room)) {
+    const f = answerRoomFacts(h, n, room, owner);
+    if (f) return ans('room_facts', f);
+  }
   const rec = recommendRooms(h, n, original);
   if (rec) return ans('recommend', rec);
-  const owner = contactLine(h);
   // "Chủ home là ai / tên gì / ai quản lý": dữ liệu không có tên chủ thì nói thật và đưa kênh liên hệ, không để AI đoán
   if (has(/\b(chu (nha|home|homestay|here)|owner)\b.{0,12}\b(la ai|ten gi|ten la gi|la nguoi nao)|\bai (la chu|quan ly|dieu hanh|lam chu)\b/)) {
     return ans('owner', `Dạ ${h.name} do chủ homestay trực tiếp quản lý ạ. Em chưa có thông tin tên chủ nhà để chia sẻ${owner ? `, anh/chị cần trao đổi trực tiếp thì liên hệ qua ${owner} nhé` : ', anh/chị cần trao đổi trực tiếp thì để lại số điện thoại, chủ homestay sẽ liên hệ lại nhé'}.`);

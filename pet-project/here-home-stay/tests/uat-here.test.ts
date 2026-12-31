@@ -92,3 +92,20 @@ test('"chủ home là ai" giữa lúc đặt phòng: trả bằng dữ liệu (k
   r = await say(ctx, r.conversationId, 'chủ home là ai');
   assert.match(r.reply, /chủ homestay trực tiếp quản lý/); assert.match(r.reply, /đồng ý/);
 });
+
+test('Thuộc tính phòng đọc từ TRƯỜNG dữ liệu: WC, tiện nghi; phòng chưa xác nhận thì nói chưa xác nhận (CONV-01)', async () => {
+  const ctx = ctxHere();
+  const cases: [string, RegExp, RegExp?][] = [
+    ['Bãi Dứa wc riêng hay chung vậy e', /nhà vệ sinh dùng chung/, /riêng/],
+    ['Ủa Bãi Dứa có máy chiếu mà đúng k? wc riêng hả e', /dùng chung, không phải riêng; có máy chiếu/],
+    ['phòng nào có máy chiếu vậy e', /có máy chiếu: Bãi Dứa/, /máy chiếu vậy e/],
+    ['Bãi Dâu có máy chiếu thật hả e?', /chưa được xác nhận/, /có máy chiếu\./],
+    ['phòng nào wc riêng', /chưa có phòng nào được xác nhận có nhà vệ sinh riêng/],
+    ['does bai dua have a private bathroom', /dùng chung/],
+  ];
+  for (const [q, yes, no] of cases) {
+    const r: any = await say(ctx, null, q);
+    assert.equal(r.source, 'data', q); assert.match(r.reply, yes, q);
+    if (no) assert.doesNotMatch(r.reply, no, q);
+  }
+});

@@ -49,8 +49,9 @@ test('FLOW-05 lọc phòng theo nhu cầu: rẻ nhất, có tiện nghi, không 
   assert.match(cheap.reply, /Bãi Dứa/);
   assert.doesNotMatch(cheap.reply, /Bãi Trước/);
   const proj = await say(ctx, null, 'phòng nào có máy chiếu?');
-  assert.match(proj.reply, /Bãi Dứa/);
-  assert.doesNotMatch(proj.reply, /Bãi Sau/);
+  assert.match(proj.reply, /có máy chiếu: Bãi Dứa/);
+  // phòng chưa xác nhận tiện nghi: nói chưa xác nhận, không ngầm hiểu là không có
+  assert.match(proj.reply, /Bãi Sau[^\n]*chưa xác nhận/);
   const none = await say(ctx, null, 'phòng nào có hồ bơi riêng?');
   assert.match(none.reply, /chưa thấy phòng nào ghi/);
 });
