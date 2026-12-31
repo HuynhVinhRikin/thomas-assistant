@@ -186,6 +186,32 @@ async function admin(req, res, pathname) {
     llm.setBackend(b.backend); pipeline.clearCache();
     return json(res, 200, { backend: llm.backend() });
   }
+  // Khung chat trực tiếp với model cho admin: không qua rules/faq/cache, không cần API key, trả kèm số đo tốc độ.
+  if (pathname === '/api/admin/chat' && m === 'POST') {
+    const b = await readJson(req);
+    const backend = b.backend === 'anthropic' ? 'anthropic' : 'ollama';
+    const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((x) => x && ['system', 'user', 'assistant'].includes(x.role) && typeof x.content === 'string' && x.content.trim()).slice(-30).map((x) => ({ role: x.role, content: x.content.slice(0, 8000) }));
+    if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return err(res, 400, 'invalid_messages', 'Message cuối phải là của user và không rỗng');
+    const think = !!b.think, mode = think ? 'thinking' : 'fast', model = llm.modelFor(backend);
+    const opts = { temperature: Math.min(Math.max(+b.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+b.max_tokens || 512, 1), 2048), think };
+    const t0 = Date.now(), ac = new AbortController();
+    res.on('close', () => ac.abort());
+    opts.signal = ac.signal;
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+    const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+    let ttfb = null;
+    opts.onDelta = (d) => { if (ttfb == null) ttfb = Date.now() - t0; send({ delta: d }); };
+    try {
+      const r = await llm.chatWith(backend, msgs, opts);
+      const ms = Date.now() - t0, ct = r.usage?.completion_tokens || 0, pt = r.usage?.prompt_tokens || 0;
+      const dec = r.timing?.decodeMs ? r.timing.decodeMs : ttfb != null && ms - ttfb > 200 ? ms - ttfb : 0;
+      metrics.record({ keyId: 'admin', keyName: 'admin', stage: 'llm', backend, model, mode, ms, ttfb: ttfb ?? undefined, tokens: pt + ct, promptTokens: pt, completionTokens: ct, timing: r.timing, truncated: r.truncated });
+      send({ done: { backend, model, mode, ms, ttfbMs: ttfb, promptTokens: pt, completionTokens: ct, tps: ct && dec ? Math.round((ct / (dec / 1000)) * 10) / 10 : null, prefillMs: r.timing ? Math.round(r.timing.prefillMs) : null, loadMs: r.timing ? Math.round(r.timing.loadMs) : null, truncated: !!r.truncated, text: r.text } });
+    } catch (e) {
+      if (!ac.signal.aborted) { metrics.record({ keyId: 'admin', keyName: 'admin', stage: 'error', model, mode, ms: Date.now() - t0, status: e.status || 500 }); send({ error: { code: e.code || 'internal', message: e.message, ms: Date.now() - t0 } }); }
+    }
+    return res.end();
+  }
   if (pathname === '/api/admin/benchmark' && m === 'GET') return json(res, 200, bench.job);
   if (pathname === '/api/admin/benchmark' && m === 'POST') { const b = await readJson(req); bench.start(b.backend || 'ollama'); return json(res, 202, bench.job); }
   if (pathname === '/api/admin/model/pull' && m === 'POST') return json(res, 202, await ollama.startPull());

@@ -57,11 +57,17 @@
   .ins{display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;font-size:14px}
   .ins.warn{border-color:var(--accent2)}.ins.bad{border-color:var(--bad)}.ins.good{border-color:var(--ok)}
   .hb{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:3px 0}.hb span.l{width:70px;text-align:right}.hb .t{flex:1;height:14px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden}.hb .t i{display:block;height:100%}.hb span.v{width:90px}
+  .tclog{max-height:480px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:2px}
+  .tcm{max-width:88%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;word-break:break-word;border:1px solid var(--line)}
+  .tcm.u{align-self:flex-end;background:var(--accent);color:#0b0d12;border-color:var(--accent)}
+  .tcm.a{align-self:flex-start;background:var(--bg)}
+  .tcs{font-size:12px;color:var(--muted);margin-top:6px;white-space:normal}
+  .tcs b{color:var(--text);font-weight:600}
   footer{margin:60px 0 40px;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><a href="/" class="logo">Thomas<span>.</span> <span style="color:var(--muted);font-weight:500">/ platform</span></a><span><a class="back" href="#monSec">Monitor</a> &nbsp;·&nbsp; <a class="back" href="#anaSec">Phân tích</a> &nbsp;·&nbsp; <a class="back" href="/">← Trang chủ</a> &nbsp;·&nbsp; <a class="back" href="#" id="logout">Đăng xuất</a></span></div></nav>
+<nav><div class="wrap"><a href="/" class="logo">Thomas<span>.</span> <span style="color:var(--muted);font-weight:500">/ platform</span></a><span><a class="back" href="#monSec">Monitor</a> &nbsp;·&nbsp; <a class="back" href="#anaSec">Phân tích</a> &nbsp;·&nbsp; <a class="back" href="#chatSec">Chat thử</a> &nbsp;·&nbsp; <a class="back" href="/">← Trang chủ</a> &nbsp;·&nbsp; <a class="back" href="#" id="logout">Đăng xuất</a></span></div></nav>
 
 <div class="wrap">
   <h1>Thomas <em>Platform</em></h1>
@@ -99,6 +105,23 @@
     </div>
     <div class="grid" id="stats"></div>
     <p class="muted" style="margin-top:10px"><button class="btn" id="clearCache">Xoá cache</button></p>
+  </section>
+
+  <section class="card" id="chatSec">
+    <div class="mon-head">
+      <h2 style="margin:0">Chat thử với model</h2>
+      <div class="row">
+        <select id="tcBackend" class="sel"><option value="ollama">Local (Ollama)</option><option value="anthropic">Anthropic API</option></select>
+        <select id="tcMode" class="sel"><option value="">Chế độ nhanh</option><option value="1">Chế độ suy nghĩ</option></select>
+        <label class="muted" style="display:flex;align-items:center;gap:6px">max token <input id="tcMax" type="number" value="300" min="1" max="2048" style="width:80px;padding:6px 8px"></label>
+        <button class="btn" id="tcClear">Chat mới</button>
+      </div>
+    </div>
+    <p class="muted" style="margin:0 0 10px">Chat thẳng với model, không cần API key, không qua rules/faq/cache nên đo được đúng tốc độ model. Mỗi câu trả lời có kèm thời gian. Lượt chat này vẫn được ghi vào Monitor và Phân tích model (key "admin").</p>
+    <details style="margin-bottom:10px"><summary class="muted" style="cursor:pointer">System prompt (tuỳ chọn)</summary><textarea id="tcSys" rows="3" style="margin-top:8px" placeholder="Ví dụ: Bạn là trợ lý của homestay, trả lời ngắn gọn bằng tiếng Việt."></textarea></details>
+    <div id="tcLog" class="tclog"></div>
+    <div class="row" style="margin-top:10px;align-items:flex-end"><textarea id="tcIn" rows="2" placeholder="Nhập câu hỏi rồi Enter để gửi (Shift+Enter xuống dòng)" style="flex:1"></textarea><button class="btn primary" id="tcSend">Gửi</button><button class="btn" id="tcStop" hidden>Dừng</button></div>
+    <p class="muted" id="tcSum" style="margin-top:8px"></p>
   </section>
 
   <section class="card" id="benchSec">
@@ -519,6 +542,69 @@ async function loadAnalytics() {
 $('anaRange').replaceChildren(...RANGES.map(([k, l]) => { const b = monEl('button', l); b.setAttribute('aria-pressed', String(k === anaRange)); b.onclick = () => { anaRange = k; [...$('anaRange').children].forEach((c) => c.setAttribute('aria-pressed', String(c === b))); loadAnalytics(); }; return b; }));
 ['anaModel', 'anaMode', 'anaKey'].forEach((id) => { $(id).onchange = loadAnalytics; });
 loadAnalytics();
+
+// ---------- Chat thử với model (admin) ----------
+const tc = { hist: [], ctl: null, runs: [] };
+const tcAdd = (cls, text) => { const d = monEl('div', text, 'tcm ' + cls); $('tcLog').append(d); $('tcLog').scrollTop = 1e9; return d; };
+function tcStats(el, d) {
+  const s = monEl('div', null, 'tcs');
+  const part = (k, v) => { const b = monEl('b', v); s.append(k + ' ', b, ' · '); };
+  part('Chữ đầu', d.ttfbMs == null ? '—' : fmtMs(d.ttfbMs));
+  part('Tổng', fmtMs(d.ms));
+  part('Token vào/ra', `${d.promptTokens}/${d.completionTokens}`);
+  part('Sinh chữ', d.tps == null ? '—' : d.tps + ' tok/s');
+  if (d.loadMs > 500) part('Nạp model', fmtMs(d.loadMs));
+  s.append(d.backend === 'anthropic' ? 'Anthropic' : 'Local', ' · ', d.model.replace(/^(anthropic|ollama):/, ''), ' · ', d.mode === 'thinking' ? 'suy nghĩ' : 'nhanh');
+  if (d.truncated) { const w = monEl('b', ' · ⚠ bị cắt cụt vì hết max token'); w.style.color = 'var(--accent2)'; s.append(w); }
+  el.append(s);
+}
+function tcSummary() {
+  const r = tc.runs; if (!r.length) { $('tcSum').textContent = ''; return; }
+  const ms = r.map((x) => x.ms).sort((a, b) => a - b), tps = r.map((x) => x.tps).filter(Boolean);
+  $('tcSum').textContent = `${r.length} lượt: trung bình ${fmtMs(Math.round(ms.reduce((a, b) => a + b, 0) / ms.length))}, nhanh nhất ${fmtMs(ms[0])}, chậm nhất ${fmtMs(ms[ms.length - 1])}` + (tps.length ? `, sinh chữ trung bình ${(tps.reduce((a, b) => a + b, 0) / tps.length).toFixed(1)} tok/s` : '');
+}
+async function tcSend() {
+  const text = $('tcIn').value.trim(); if (!text || tc.ctl) return;
+  $('tcIn').value = ''; tcAdd('u', text);
+  const msgs = [...($('tcSys').value.trim() ? [{ role: 'system', content: $('tcSys').value.trim() }] : []), ...tc.hist, { role: 'user', content: text }];
+  const bubble = tcAdd('a', ''), t0 = performance.now();
+  const tick = setInterval(() => { if (!bubble.firstChild || bubble.dataset.wait) bubble.textContent = '⏳ đang chờ model… ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'; }, 100);
+  bubble.dataset.wait = '1';
+  tc.ctl = new AbortController(); $('tcSend').hidden = true; $('tcStop').hidden = false;
+  let acc = '', done = null, failed = null;
+  try {
+    const r = await fetch('/api/admin/chat', { method: 'POST', credentials: 'same-origin', signal: tc.ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: msgs, backend: $('tcBackend').value, think: !!$('tcMode').value, max_tokens: +$('tcMax').value || 300 }) });
+    if (r.status === 401) location.reload();
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error?.message || r.status);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { value, done: end } = await rd.read(); if (end) break;
+      buf += dec.decode(value, { stream: true }); let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/^data: /, ''); buf = buf.slice(i + 2); if (!line) continue;
+        const j = JSON.parse(line);
+        if (j.delta) { delete bubble.dataset.wait; acc += j.delta; bubble.textContent = acc; $('tcLog').scrollTop = 1e9; }
+        if (j.done) done = j.done;
+        if (j.error) failed = j.error;
+      }
+    }
+  } catch (e) { if (e.name !== 'AbortError') failed = { message: e.message }; else failed = { message: 'Đã dừng', stopped: true }; }
+  clearInterval(tick); delete bubble.dataset.wait;
+  if (done) {
+    const out = done.text || acc || '(model không trả lời gì)'; bubble.textContent = out; tcStats(bubble, done);
+    tc.hist.push({ role: 'user', content: text }, { role: 'assistant', content: out }); tc.runs.push(done); tcSummary();
+  } else {
+    bubble.textContent = (acc ? acc + '\n\n' : '') + (failed?.stopped ? '■ Đã dừng.' : '✗ Lỗi: ' + (failed?.message || 'không rõ') + (failed?.ms ? ` (sau ${fmtMs(failed.ms)})` : ''));
+    if (!failed?.stopped) bubble.style.borderColor = 'var(--bad)';
+  }
+  tc.ctl = null; $('tcSend').hidden = false; $('tcStop').hidden = true; $('tcIn').focus();
+}
+$('tcSend').onclick = tcSend;
+$('tcStop').onclick = () => tc.ctl?.abort();
+$('tcIn').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); tcSend(); } };
+$('tcClear').onclick = () => { tc.ctl?.abort(); tc.hist = []; tc.runs = []; $('tcLog').replaceChildren(); tcSummary(); };
+// mở trang thì chọn sẵn model đang chạy
+api('/api/admin/status').then((s) => { if (s.backend) $('tcBackend').value = s.backend; }).catch(() => {});
 
 // ---------- Đo tốc độ model ----------
 let benchTimer;
