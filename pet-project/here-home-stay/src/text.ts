@@ -91,7 +91,7 @@ const CANON: [RegExp, string][] = [
   [/\b(lien lac|goi|goi dien) (voi |cho |toi )?chu( nha| homestay)?\b/g, 'lien he chu'],
   [/\b(buc (qua|lam|that|minh|thiet)|tuc (qua|lam|that)|ghe qua|chan (qua|lam) roi|qua te|te that)\b/g, 'khieu nai'],
   [/\b(khong|ko|k) (vao|chay|hoat dong|len|mo|bat|xai|su dung|ket noi) (duoc|dc)\b|\b(khong|ko) (chay|len|hoat dong|nong|lanh|mat)( gi| nua| luon)?$|\b(mat|cup) (dien|nuoc|mang)\b|\bnhieu (muoi|kien|gian|chuot)\b|\bco (gian|chuot|ran rep)\b|\bbi (ro|tac|nghet|chap)\b/g, 'bi hu'],
-  [/\b(de sau|luc khac|bua khac|hom khac|(de )?(mai|bua sau|tuan sau) (tinh|tinh tiep|bao|noi)|(de )?tinh sau|ban (lai )?voi (chong|vo|ban|nha|gia dinh|bo me)|hoi (y |lai )?(chong|vo|ban|nha|gia dinh|bo me|ba xa|ong xa|nguoi yeu|nguoi nha|ca nha|may dua|tui no|team|nhom)( (a|anh|em|minh|toi|tui|chi|c|be))?( da| truoc| cai)?|bao (lai )?(e |em |cho em )?sau|roi bao (lai )?(e|em))\b/g, 'de minh suy nghi'],
+  [/\b(de sau|luc khac|bua khac|hom khac|(de )?(mai|bua sau|tuan sau) (tinh|tinh tiep|bao|noi)|(de )?tinh sau|ban (lai )?voi (chong|vo|ban|nha|gia dinh|bo me)|hoi (y |lai )?(chong|vo|ban|nha|gia dinh|bo me|ba xa|ong xa|nguoi yeu|nguoi nha|ca nha|may dua|tui no|team|nhom)( (a|anh|em|minh|toi|tui|chi|c|be))?( da| truoc| cai)?|bao (lai )?(e |em |cho em )?sau|roi bao (lai )?(e|em)|(de|cho) (a|anh|minh|toi|tui|chi|c|em) (tinh|tinh toan|tinh lai|can nhac|coi lai|xem lai)( lai)?( da| truoc)?|nhan (lai )?(e |em |cho em )?sau|nhan lai (e|em) sau)\b/g, 'de minh suy nghi'],
   [/\b(khong|ko|k) can nua\b/g, 'khong dat nua'],
   [/\b(ban qua|do qua|bui qua|hoi qua|mui hoi|hoi thoi)\b/g, 'khong sach'],
   [/\b(hong roi|bi hong|hu roi)\b/g, 'bi hu'],

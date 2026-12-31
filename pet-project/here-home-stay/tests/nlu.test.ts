@@ -325,3 +325,16 @@ test('CONV-04 so sánh phòng: bảng từng mục; câu sau áp cặp phòng; "
   const g: any = await say(c2, null, 'mình muốn hỏi chút về chuyện ở bên đó mùa mưa có ổn không nhỉ bạn ơi');
   assert.equal(g.source, 'llm_guard');
 });
+
+test('CONV-04b: "cuối tuần cái nào rẻ hơn" so theo giá cuối tuần; Agoda 400k không bịa; "để a tính lại rồi nhắn e sau" là hoãn; "tính lại giá giúp a" không phải hoãn', async () => {
+  const { ctx } = ctxWith({});
+  let r: any = await say(ctx, null, 'a đang phân vân Bãi Dứa hay Bãi Dâu, cái nào ok hơn e');
+  r = await say(ctx, r.conversationId, 'cuối tuần cái nào rẻ hơn');
+  assert.match(r.reply, /rẻ hơn 50\.000đ\/đêm \(giá cuối tuần\)/);
+  r = await say(ctx, r.conversationId, 'trên agoda thấy có chỗ 400k à');
+  assert.match(r.reply, /so sánh thoải mái/); assert.doesNotMatch(r.reply, /400/);
+  r = await say(ctx, r.conversationId, 'thôi để a tính lại rồi nhắn e sau nha');
+  assert.match(r.reply, /thong thả cân nhắc/);
+  const { canon } = await import('../src/text.js');
+  assert.doesNotMatch(canon('a doi sang 12/1 den 14/1 nha, tinh lai gia giup a'), /suy nghi/);
+});

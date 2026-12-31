@@ -1,5 +1,10 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.4.3
+Test lại CONV-04 với cách nói khác:
+- "cuối tuần / lễ cái nào rẻ hơn": so theo đúng loại giá khách hỏi (trước đây luôn so giá ngày thường).
+- "để a tính lại rồi nhắn e sau", "cho a cân nhắc đã", "nhắn em sau" là hoãn; "tính lại giá giúp a" vẫn là nhờ tính giá.
+
 ## 0.4.2
 Từ test CONV-04 (khách phân vân, so sánh) trên server (0.4.1), cả 3 lượt đầu sai, lượt 3 AI bịa giá:
 - So sánh phòng ("phân vân giữa Bãi Dứa với Bãi Sau, khác nhau sao"): bảng từng mục từ trường dữ liệu (giá ngày thường/cuối tuần/lễ, sức chứa, nhà vệ sinh, hướng nhìn, tiện nghi), mục chưa xác nhận ghi rõ, nói phòng nào rẻ hơn. Nhớ cặp phòng đang so: "phòng nào rẻ hơn, cuối tuần thì sao" trả giá của đúng hai phòng đó.

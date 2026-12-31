@@ -307,7 +307,12 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
       ]),
     ];
     const priced = rs.filter((r) => r.priceFromVnd != null).sort((a, b) => a.priceFromVnd! - b.priceFromVnd!);
-    const cheap = priced.length >= 2 && priced[0].priceFromVnd! < priced[1].priceFromVnd! ? `${priced[0].name} rẻ hơn ${vnd(priced[1].priceFromVnd! - priced[0].priceFromVnd!)}/đêm (giá ngày thường).` : '';
+    // "cuối tuần / lễ cái nào rẻ hơn": so theo đúng loại giá khách hỏi
+    const kindP = has(/cuoi tuan/) ? 'w' : has(/(ngay le|dip le|\ble\b|\btet\b)/) ? 'l' : 'd';
+    const pOf = (r: (typeof rs)[number]) => (kindP === 'd' ? r.priceFromVnd ?? null : wk(r)[kindP]);
+    const byP = rs.map((r) => ({ r, p: pOf(r) })).filter((x) => x.p != null).sort((a, b) => a.p! - b.p!);
+    const lbl = kindP === 'w' ? 'giá cuối tuần' : kindP === 'l' ? 'giá lễ' : 'giá ngày thường';
+    const cheap = byP.length >= 2 ? (byP[0].p! < byP[1].p! ? `${byP[0].r.name} rẻ hơn ${vnd(byP[1].p! - byP[0].p!)}/đêm (${lbl}).` : `Hai phòng bằng giá (${lbl}).`) : '';
     const anyUnk = rs.some((r) => (r.unconfirmed ?? []).length);
     return ans('compare', `Dạ so sánh ${rs.map((r) => r.name).join(' và ')}:\n${rows.join('\n')}${cheap ? '\n' + cheap : ''}${anyUnk && !priceOnly && owner ? `\nMục "chưa xác nhận" anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
   }
