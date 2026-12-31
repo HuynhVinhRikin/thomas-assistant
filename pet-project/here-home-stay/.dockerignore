@@ -2,6 +2,9 @@ node_modules
 dist
 .env
 data/*.sqlite*
-here-vt-crm
+here-vt-crm/data
+here-vt-crm/node_modules
+here-vt-crm/.env
+here-vt-crm/server.pid
 *.log
 .DS_Store

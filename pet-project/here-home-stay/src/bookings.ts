@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
+import type { CrmEmbed } from './crm.js';
 import { getHomestay } from './knowledge.js';
 import { HttpError, nowISO, todayISO, type Clock } from './util.js';
 
@@ -67,7 +68,7 @@ export const rowToBooking = (r: any): Booking => ({
   updatedAt: r.updated_at,
 });
 
-export interface BookingCtx { cfg: Config; db: Db; clock: Clock; fetchImpl?: typeof fetch; sheets?: { kick(): void } | null }
+export interface BookingCtx { cfg: Config; db: Db; clock: Clock; fetchImpl?: typeof fetch; sheets?: { kick(): void } | null; crm?: CrmEmbed | null }
 
 /** Kiểm tra nghiệp vụ dùng chung cho chat và API. Ném HttpError 400 nếu sai. */
 export function validateBookingFields(ctx: BookingCtx, v: { checkIn: string; checkOut: string; guestCount: number; roomId?: string | null }): void {
@@ -115,7 +116,22 @@ export function createBooking(ctx: BookingCtx, raw: unknown): { booking: Booking
   const booking = rowToBooking(ctx.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id));
   void sendWebhook(ctx, 'booking.created', booking);
   ctx.sheets?.kick();
+  pushToCrm(ctx, booking);
   return { booking, created: true };
+}
+
+/** Đưa yêu cầu từ chat sang CRM để chủ nhà thấy trên lịch và danh sách đơn. Lỗi ở đây không được làm hỏng việc ghi nhận của chat. */
+function pushToCrm(ctx: BookingCtx, b: Booking): void {
+  const crm = ctx.crm;
+  if (!crm || !/^\+?\d+$/.test(b.contact)) return; // CRM định danh khách bằng số điện thoại; liên hệ là email thì chỉ nằm ở bản chat
+  const base = { customer_name: b.customerName, customer_phone: b.contact };
+  const asRequest = (why: string) => crm.call('gui_yeu_cau_cho_here', { ...base, topic: 'Đặt phòng / giá',
+    question: `Khách đặt qua chat (${b.id}): ${b.checkIn} → ${b.checkOut}, ${b.guestCount} khách${b.roomId ? `, phòng ${b.roomId}` : ', chưa chọn phòng'}. ${why}` });
+  try {
+    if (!b.roomId) return void asRequest('Cần chủ nhà chọn phòng và báo giá.');
+    try { crm.call('create_booking', { ...base, room: b.roomId, check_in: b.checkIn, check_out: b.checkOut, guests: b.guestCount, note: `Từ chat, mã ${b.id}` }); }
+    catch (e) { asRequest(`Không tự tạo được đơn trên lịch: ${(e as Error).message}`); }
+  } catch (e) { console.warn(`[crm] không đưa được ${b.id} sang CRM: ${(e as Error).message}`); }
 }
 
 export function listBookings(db: Db, status?: string): Booking[] {

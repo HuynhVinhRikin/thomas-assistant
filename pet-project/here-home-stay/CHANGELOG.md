@@ -1,5 +1,10 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## Chưa phát hành
+- Admin gộp CRM Here VT: /admin.html là lịch phòng, đơn, khách, yêu cầu, phòng & giá, báo cáo, nhật ký (giao diện CRM); Hội thoại và cài đặt AI chuyển sang /chat-admin.html. Một domain, một mật khẩu.
+- Yêu cầu đặt phòng từ chat tự vào CRM (đơn "Chờ xác nhận" trên lịch; nếu phòng đã kín, thiếu phòng hoặc không tạo được thì thành "Yêu cầu của khách"). Liên hệ là email thì chỉ nằm ở danh sách chat.
+- /mcp/<MCP_TOKEN> của CRM cũng chạy trên domain chat. Dữ liệu CRM nằm ở crm-db.json cạnh file SQLite.
+
 ## 0.2.0 (2026-12-31)
 - Chat nhanh hơn trên model chạy CPU: chỉ đưa cho AI vài đoạn dữ liệu liên quan tới câu hỏi (tìm từ khóa ngay tại máy khi chưa có gói knowledge base hoặc platform chậm/lỗi). Prompt giảm từ khoảng 1.240 xuống khoảng 600–750 token.
 - Tìm kết hợp: vector (hiểu ý) + từ khóa tại máy (khớp đúng tên phòng, con số), trộn bằng reciprocal rank fusion; vector lỗi thì vẫn còn từ khóa.

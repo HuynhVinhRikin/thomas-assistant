@@ -599,7 +599,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-module.exports = { tools, server, load: () => { if (fs.existsSync(DB_FILE)) db = JSON.parse(fs.readFileSync(DB_FILE, "utf8")); else seed(); } };
+module.exports = { tools, server, runTool, load: () => { if (fs.existsSync(DB_FILE)) db = JSON.parse(fs.readFileSync(DB_FILE, "utf8")); else seed(); } };
 if (require.main === module) {
   module.exports.load();
   server.listen(PORT, "127.0.0.1", () => log(`CRM Here Vũng Tàu chạy ở http://127.0.0.1:${PORT}${DEMO_NOW ? ` (giờ demo ${DEMO_NOW})` : ""}`));

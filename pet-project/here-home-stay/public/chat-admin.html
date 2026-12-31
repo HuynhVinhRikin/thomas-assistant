@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quản lý homestay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<section id="login" hidden>
+  <form id="loginForm">
+    <div class="logo"><b id="loginBrand">Homestay</b></div>
+    <h2>Quản lý homestay</h2>
+    <p>Đăng nhập để chỉnh thông tin và xem yêu cầu đặt phòng.</p>
+    <input id="pw" type="password" placeholder="Mật khẩu quản trị" autocomplete="current-password" required>
+    <button class="btn main">Đăng nhập</button>
+    <p id="loginErr" class="err"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <aside>
+    <div class="logo side-logo"><b id="brand">Homestay</b><small>Quản lý chat &amp; đặt phòng</small></div>
+    <nav id="nav"></nav>
+    <a class="btn sm" href="/admin.html" style="margin:8px 14px;text-align:center">← Lịch &amp; đơn đặt phòng</a>
+    <div class="side-ft">
+      <div id="modeNote"></div>
+      <div id="ver" class="hint"></div>
+      <div class="ft-btns">
+        <button id="syncBtn" class="btn sm" hidden>Đồng bộ Sheet</button>
+        <button id="logout" class="btn sm">Đăng xuất</button>
+      </div>
+    </div>
+  </aside>
+  <main>
+    <div class="ph">
+      <div><h1 id="pt"></h1><p id="pd"></p></div>
+      <div class="acts" id="acts"></div>
+    </div>
+    <p id="msg" role="status"></p>
+    <div id="tab"></div>
+  </main>
+</div>
+<script src="/admin.js"></script>
+<script src="/version.js" defer></script>
+</body>
+</html>

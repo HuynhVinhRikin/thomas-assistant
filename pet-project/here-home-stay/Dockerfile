@@ -12,5 +12,6 @@ COPY docker-entrypoint.sh /usr/local/bin/homestay-entrypoint
 RUN chmod +x /usr/local/bin/homestay-entrypoint
 ENV NODE_ENV=production PORT=3200 DATABASE_PATH=/data/homestay.sqlite
 COPY public ./public
+COPY here-vt-crm ./here-vt-crm
 EXPOSE 3200
 ENTRYPOINT ["homestay-entrypoint"]

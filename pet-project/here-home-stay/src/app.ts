@@ -14,6 +14,7 @@ import { VERSION } from './version.js';
 import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
 import { CrmSchema, LimitsSchema, LlmSettingsSchema, PRESETS, getLlmSettings, saveLlmSettings, parseExtraBody, ScriptsSchema, effectiveDailyLimit, getCrm, getLimits, getScripts, saveCrm, saveLimits, saveScripts } from './settings.js';
 import { assertSafeCrmUrl, checkAvailability, testCrm } from './availability.js';
+import { loadCrm } from './crm.js';
 import { dumpKnowledge, homestayDocs, kbChunks, kbQuota, kbStale, kbStatus, platformBase } from './kb.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
@@ -48,6 +49,15 @@ export function createApp(ctx: ChatCtx) {
   });
 
   // ---- CORS + kiểm tra Origin cho /api ----
+  // ---- CRM Here VT nhúng cùng tiến trình: /crm/api/* cần đăng nhập admin; /img và /mcp/<token> tự kiểm tra bên trong CRM ----
+  const crm = loadCrm(cfg);
+  ctx.crm = crm;
+  if (crm) {
+    app.use('/crm', (req, res, next) => adminSession(req) ? crm.handle(req, res, true) : next(new HttpError(401, 'unauthorized', 'Cần đăng nhập')));
+    app.get('/img/*splat', (req, res) => crm.handle(req, res, false));
+    app.all(['/mcp', '/mcp/*splat'], (req, res) => crm.handle(req, res, false));
+  }
+
   app.use('/api', (req, res, next) => {
     const origin = req.headers.origin;
     const keyOk = hasApiKey(req);
