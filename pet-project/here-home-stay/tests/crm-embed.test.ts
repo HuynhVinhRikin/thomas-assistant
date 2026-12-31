@@ -73,3 +73,13 @@ test('CRMX-06 số điện thoại chưa có đơn: trả rỗng, không báo l�
   const l = await lookupBookings(ctx.db, '0999999999', fetch, crm);
   assert.deepEqual(l.found, []); assert.equal(l.error, undefined);
 });
+
+test('CRMX-07 mỗi câu trả lời lưu thời gian từng chặng; admin xem được từng câu và trung bình', async () => {
+  const r = await say(ctx, null, 'ngày 15/03/2027 đến 17/03/2027 còn phòng không');
+  const d = await admin('GET', `/api/admin/conversations/${r.conversationId}`);
+  const m = d.json.messages.find((x: any) => x.role === 'assistant');
+  assert.ok(m.timings, 'có timings'); assert.ok('code' in m.timings && 'crm' in m.timings);
+  assert.ok(m.timings.code + m.timings.crm >= 0);
+  const s = await admin('GET', '/api/admin/chat-stats?days=1');
+  assert.ok(s.json.stages.all.n >= 1); assert.ok('crm' in s.json.stages.all.stages);
+});

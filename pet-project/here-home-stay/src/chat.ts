@@ -413,6 +413,9 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
   bumpUsage(db, cfg, clock, 0, 0, 1);
 
   const t0 = Date.now();
+  // Đo từng chặng để admin thấy chậm ở đâu: crm (lịch/đơn), retrieve (tìm đoạn liên quan, gồm embedding), llm (model), còn lại là code
+  const tm: Record<string, number> = {};
+  const T = async <X>(k: string, fn: () => Promise<X>): Promise<X> => { const a = Date.now(); try { return await fn(); } finally { tm[k] = (tm[k] ?? 0) + (Date.now() - a); } };
   const scripts = getScripts(db);
   let cards: RoomCards | undefined;
   let source = 'llm'; // tầng đã trả lời câu này
@@ -468,11 +471,11 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       const dateNote = /(hom nay|ngay mai|tuan|thang|cuoi tuan|le |tet)/.test(n) ? `\n\nNgày hôm nay: ${today}` : '';
       // Chỉ đưa vài đoạn liên quan tới câu hỏi (prompt ngắn: model nhỏ đỡ rối, chạy CPU đọc nhanh hơn).
       // Tìm kết hợp: vector (hiểu ý) + từ khóa tại máy (khớp đúng tên, con số), trộn bằng RRF; không có kết quả nào mới đưa toàn bộ dữ liệu.
-      const hits = await hybridRetrieve(cfg, db, h, message, 4, fetchImpl);
+      const hits = await T('retrieve', () => hybridRetrieve(cfg, db, h, message, 4, fetchImpl));
       const system = hits.length
         ? composeSystem({ notes: scripts.llmNotes, core: coreContext(h), related: hits.map((x) => x.text), draftNote, dateNote })
         : composeSystem({ notes: scripts.llmNotes, core: buildContext(h), draftNote, dateNote });
-      const r = await ctx.llm.generate(system, hist);
+      const r = await T('llm', () => ctx.llm!.generate(system, hist));
       bumpUsage(db, cfg, clock, r.inputTokens, r.outputTokens);
       const bare = /^chua co thong tin( xac nhan)?[.! ]*$/.test(normalize(r.text ?? '')); // model nhỏ hay chỉ lặp đúng cụm này
       const safe = r.text && !bare ? guardReply(r.text) : null;
@@ -495,7 +498,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
     if (ds.length < 2 || !AVAIL_Q.test(n) || BOOK_STRONG.test(n)) return null;
     const g = extractGuests(message, false);
     let av: AvailResult;
-    try { av = await checkAvailability(db, ds[0], ds[1], g, fetchImpl, ctx.crm); } catch { return null; }
+    try { av = await T('crm', () => checkAvailability(db, ds[0], ds[1], g, fetchImpl, ctx.crm)); } catch { return null; }
     source = av.source === 'crm' ? 'crm' : 'avail_local';
     draft.checkIn = ds[0]; draft.checkOut = ds[1]; if (g) draft.guests = g; // nếu khách đặt tiếp thì khỏi hỏi lại
     const lines = av.rooms.map((r) => `• ${r.name}: ` + (!r.available ? 'đã kín' : r.fitsGuests === false ? `trống nhưng chỉ nhận tối đa ${r.maxGuests} khách` : `còn trống${money(r)}`));
@@ -515,7 +518,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       return 'Dạ để tra đơn, anh/chị cho em xin số điện thoại đã dùng khi đặt phòng ạ?';
     }
     delete draft.lookup;
-    const r = await lookupBookings(db, phone, fetchImpl, ctx.crm);
+    const r = await T('crm', () => lookupBookings(db, phone, fetchImpl, ctx.crm));
     source = r.source === 'crm' ? 'lookup_crm' : 'lookup_local';
     if (r.error) { handoff = true; return `Dạ hiện em chưa tra được đơn trên hệ thống ạ. Anh/chị liên hệ chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} để được kiểm tra giúp nhé.`; }
     if (!r.found.length) { handoff = true; return `Dạ em không thấy đơn nào với số ${phone} ạ. Anh/chị kiểm tra lại số đã dùng khi đặt, hoặc liên hệ chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} nhé.`; }
@@ -537,7 +540,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
     const stop = () => { delete draft.cancel; };
     if (c.step === 'confirm') {
       if (YES.test(n) || /^huy( di| luon| nhe| nha)?$/.test(n)) {
-        const res = await cancelBooking(db, c.id!, c.phone!, fetchImpl, ctx.crm); stop();
+        const res = await T('crm', () => cancelBooking(db, c.id!, c.phone!, fetchImpl, ctx.crm)); stop();
         if (res.ok) return `Dạ em đã hủy đơn ${c.id} cho anh/chị rồi ạ.${res.note ? ' ' + res.note : ''} Cảm ơn anh/chị đã báo sớm ạ.`;
         handoff = true; return `Dạ em chưa hủy được đơn ${c.id} trên hệ thống ạ${res.note ? ` (${res.note})` : ''}. Anh/chị liên hệ chủ homestay${contactHint()} để được hỗ trợ nhé.`;
       }
@@ -551,7 +554,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       if (NO.test(n) || c.tries > 3 || wordCount(message) > 8) { stop(); return c.tries > 3 ? `Dạ em chưa nhận được số điện thoại hợp lệ ạ. Anh/chị liên hệ chủ homestay${contactHint()} để hủy đơn nhé.` : null; }
       return 'Dạ anh/chị cho em xin số điện thoại đã dùng khi đặt phòng để em tìm đơn ạ?';
     }
-    const r = await lookupBookings(db, phone, fetchImpl, ctx.crm);
+    const r = await T('crm', () => lookupBookings(db, phone, fetchImpl, ctx.crm));
     if (r.error) { stop(); handoff = true; return `Dạ hiện em chưa tra được đơn trên hệ thống ạ. Anh/chị liên hệ chủ homestay${contactHint()} để hủy đơn nhé.`; }
     const ok = r.found.filter(isCancellable);
     const line = (b: typeof r.found[number]) => `• ${b.id}${b.room ? ` – ${b.room}` : ''}, ${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)} – ${b.status}`;
@@ -638,7 +641,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
       if (draft.active && draft.awaiting === 'consent' && !draft.availNoted && draft.checkIn && draft.checkOut && draft.guests && (ctx.crm || crmConfigured(db))) {
         draft.availNoted = true;
         try {
-          const av = await checkAvailability(db, draft.checkIn, draft.checkOut, draft.guests, ctx.fetchImpl ?? fetch, ctx.crm);
+          const av = await T('crm', () => checkAvailability(db, draft.checkIn!, draft.checkOut!, draft.guests!, ctx.fetchImpl ?? fetch, ctx.crm));
           if (av.source === 'crm') {
             const free = av.rooms.filter((r) => r.available && r.fitsGuests !== false).map((r) => r.name);
             reply = (free.length
@@ -655,7 +658,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput): Promise<ChatRe
   if (!draft.active && state === 'collecting_booking') state = lastBooking ? 'booking_requested' : 'chatting';
   const ts2 = nowISO(clock);
   const ms = Date.now() - t0;
-  db.prepare('INSERT INTO messages(conversation_id, role, content, created_at, source, ms) VALUES(?,?,?,?,?,?)').run(convId, 'assistant', reply, ts2, source, ms);
+  db.prepare('INSERT INTO messages(conversation_id, role, content, created_at, source, ms, timings) VALUES(?,?,?,?,?,?,?)').run(convId, 'assistant', reply, ts2, source, ms, JSON.stringify({ ...tm, code: Math.max(0, ms - Object.values(tm).reduce((a, b) => a + b, 0)) }));
   db.prepare('UPDATE conversations SET state = ?, draft = ?, last_booking_id = ?, msg_count = msg_count + 2, updated_at = ? WHERE id = ?')
     .run(state, JSON.stringify(draft), lastBooking, ts2, convId);
   if (humanRequested) db.prepare('UPDATE conversations SET human_requested_at = ? WHERE id = ?').run(ts2, convId);

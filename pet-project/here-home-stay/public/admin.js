@@ -135,6 +135,18 @@
       const SRC = { smalltalk: 'Chào hỏi (code)', spam: 'Spam (code)', offtopic: 'Ngoài phạm vi (code)', cancel: 'Hủy đơn (code)', lookup: 'Tra đơn (code)', lookup_crm: 'Tra đơn từ CRM', lookup_local: 'Tra đơn (dữ liệu chat)', crm: 'Phòng trống từ CRM', avail_local: 'Phòng trống (dữ liệu chat)', label: 'Nút gợi ý (dữ liệu)', data: 'Câu ngắn (dữ liệu)', booking: 'Luồng đặt phòng (code)', handoff: 'Chuyển chủ nhà (code)', status: 'Hỏi tình trạng (code)', secret: 'Chặn hỏi bí mật (code)', mock: 'Demo (dữ liệu)', llm: 'AI', llm_error: 'AI bị lỗi', llm_guard: 'AI bị chặn', 'cũ': 'Tin cũ (chưa ghi tầng)' };
       const isLlm = (k) => k === 'llm' || k === 'llm_error' || k === 'llm_guard';
       const kp = el('div', { class: 'kpis' }, ...[['Câu trả lời 7 ngày', st.total], ['Phải gọi AI', st.llm], ['Tiết kiệm được', st.savedPercent == null ? '—' : st.savedPercent + '%']].map(([l, v]) => el('div', { class: 'kpi' }, el('span', {}, l), el('b', {}, String(v)))));
+      // Thanh "chậm ở đâu": mỗi chặng của một câu trả lời chiếm bao nhiêu mili giây
+      const STAGES = [['code', 'Code (lọc, định tuyến, lưu)', '#94a3b8'], ['crm', 'CRM (lịch, đơn)', '#f59e0b'], ['retrieve', 'Tìm đoạn liên quan (embedding)', '#8b5cf6'], ['llm', 'Model AI', '#0f766e']];
+      const stageBar = (stages, avgMs, mini) => {
+        const tot = STAGES.reduce((a, [k]) => a + (stages[k] || 0), 0) || 1;
+        const bar = el('div', { class: 'sbar' + (mini ? ' mini' : '') }, ...STAGES.filter(([k]) => stages[k] > 0).map(([k, l, c]) => el('span', { style: `width:${Math.max(2, (stages[k] / tot) * 100)}%;background:${c}`, title: `${l}: ${stages[k]} ms` })));
+        if (mini) return bar;
+        const worst = STAGES.reduce((b, x) => ((stages[x[0]] || 0) > (stages[b[0]] || 0) ? x : b), STAGES[0]);
+        return el('div', {}, bar, el('div', { class: 'slegend' }, ...STAGES.map(([k, l, c]) => el('span', {}, el('i', { style: 'background:' + c }), `${l}: `, el('b', {}, (stages[k] || 0) + ' ms'), ` (${Math.round(((stages[k] || 0) / tot) * 100)}%)`))),
+          el('p', { class: 'hint' }, `Trung bình ${avgMs} ms/câu. Chặng chiếm nhiều nhất: `, el('b', {}, worst[1]), '.'));
+      };
+      const stagePanel = (title, g) => g && g.n ? el('div', { class: 'stg' }, el('h4', {}, `${title} (${g.n} câu)`), stageBar(g.stages, g.avgMs)) : el('p', { class: 'muted' }, `${title}: chưa có số liệu (chỉ đo các câu trả lời từ bản này trở đi).`);
+      const slowBox = el('div', {}, stagePanel('Câu phải gọi AI', st.stages?.llm), stagePanel('Câu code tự trả lời', st.stages?.code));
       const byTbl = el('table', {}, el('tr', {}, ...['Tầng trả lời', 'Số câu', 'TB', 'Chậm nhất'].map((h) => el('th', {}, h))),
         ...st.bySource.map((r) => el('tr', {}, el('td', {}, SRC[r.source] || r.source), el('td', {}, String(r.n)), el('td', {}, r.avgMs == null ? '—' : r.avgMs + ' ms'), el('td', {}, r.maxMs == null ? '—' : r.maxMs + ' ms'))));
       const top = st.topLlm.length ? el('table', {}, el('tr', {}, el('th', {}, 'Câu khách hỏi mà phải gọi AI'), el('th', {}, 'Lần')), ...st.topLlm.map((q) => el('tr', {}, el('td', {}, q.question), el('td', {}, String(q.n)))))
@@ -171,10 +183,12 @@
           const mine = m.role === 'assistant';
           const meta = [clock(m.createdAt)];
           if (mine && m.ms != null) meta.push(m.ms + ' ms');
+          const sb = mine && m.timings ? stageBar(m.timings, m.ms, true) : null;
           body.append(el('div', { class: 'brow ' + (mine ? 'bot' : 'cus') },
             mine ? '' : avatar(id, 'K', 'sm'),
             el('div', { class: 'bcol' },
               el('div', { class: 'bubble' }, m.content),
+              sb || '',
               el('div', { class: 'bmeta' }, meta.join(' · '), mine && m.source ? el('span', { class: 'pill ' + (isLlm(m.source) ? 's-pending' : 's-closed') }, SRC[m.source] || m.source) : ''))));
         }
         const iss = issuesBox(c.issues);
@@ -211,7 +225,7 @@
         catch (e) { flash(e.message, false); }
         reBtn.disabled = false; reBtn.textContent = 'Phân tích lại';
       } }, 'Phân tích lại');
-      tab.replaceChildren(kp,
+      tab.replaceChildren(kp, card('Hệ thống đang chậm ở đâu? (trung bình 7 ngày)', null, slowBox),
         card('Lịch sử chat', reBtn, chips, inbox, el('p', { class: 'hint' }, 'Mọi cuộc chat được lưu lại. "Phân tích lại" đọc lại toàn bộ chat để đánh dấu khách đi đến đâu (đặt phòng, bỏ dở, im lặng…) và tìm lỗi. Bấm một cuộc chat bên trái để xem toàn bộ tin nhắn.')),
         card('Tầng nào đang trả lời khách (7 ngày)', null, byTbl, el('p', { class: 'hint' }, 'Tầng "code/dữ liệu" trả lời trong vài mili giây và không tốn AI. Càng nhiều càng nhanh, càng rẻ.')),
         card('Câu hỏi hay phải gọi AI nhất', null, top, el('p', { class: 'hint' }, 'Nếu thấy một câu lặp lại nhiều, hãy thêm vào "Câu hỏi thường gặp" để lần sau trả lời ngay.')));

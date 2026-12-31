@@ -5,6 +5,8 @@
 - Tra đơn và hủy đơn qua chat cũng đi qua CRM nhúng.
 - Chủ sửa phòng ở CRM (giá, sức chứa, tiện nghi, mô tả) thì chat đổi theo ngay, kể cả kiểm tra số khách khi đặt. Chưa có tạo hoặc xóa phòng: CRM vẫn cố định 4 phòng.
 - Admin "Kiểm tra kết nối CRM" kiểm tra CRM nhúng khi có.
+- Admin > Hội thoại: thanh "Hệ thống đang chậm ở đâu?" (trung bình 7 ngày, tách câu gọi AI và câu code tự trả lời) và thanh nhỏ dưới từng câu trả lời, chia theo chặng: code, CRM, tìm đoạn liên quan (embedding), model AI. Chỉ có số liệu từ các câu trả lời sau bản này.
+- Chat hiểu "cuối tuần này", "ngày mai", "ngày mốt" khi đặt phòng; trả lời "cuối tuần này là ngày nào" bằng ngày thật; sửa lỗi gõ telex dư phím dấu.
 
 ## Chưa phát hành
 - Admin: nhóm "Trợ lý AI" nằm ngay trong giao diện CRM Here (Hội thoại, Kịch bản, Chế độ AI, Knowledge base, Giao diện chat, Câu hỏi thường gặp, Nhúng & tích hợp), không còn nhảy sang trang khác. /chat-admin.html chỉ nhúng được trong cùng domain.

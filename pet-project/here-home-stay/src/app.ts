@@ -237,7 +237,7 @@ export function createApp(ctx: ChatCtx) {
     const id = String(req.params.id);
     const c = db.prepare('SELECT id, created_at createdAt, state, outcome, outcome_note outcomeNote, issues FROM conversations WHERE id = ?').get(id) as any;
     if (!c) throw new HttpError(404, 'conversation_not_found', 'Không có cuộc trò chuyện này');
-    const messages = db.prepare('SELECT role, content, created_at createdAt, source, ms FROM messages WHERE conversation_id = ? ORDER BY id').all(id);
+    const messages = db.prepare('SELECT role, content, created_at createdAt, source, ms, timings FROM messages WHERE conversation_id = ? ORDER BY id').all(id).map((m: any) => ({ ...m, timings: m.timings ? JSON.parse(m.timings) : null }));
     c.issues = JSON.parse(c.issues || '[]');
     res.json({ conversation: c, messages, labels: OUTCOME_LABEL });
   }));
@@ -252,7 +252,16 @@ export function createApp(ctx: ChatCtx) {
       SELECT u.content question, COUNT(*) n FROM messages a
       JOIN messages u ON u.conversation_id = a.conversation_id AND u.id = (SELECT MAX(id) FROM messages WHERE conversation_id = a.conversation_id AND role = 'user' AND id < a.id)
       WHERE a.role = 'assistant' AND a.source IN ('llm','llm_error','llm_guard') AND a.created_at >= ? GROUP BY lower(u.content) ORDER BY n DESC LIMIT 15`).all(since);
-    res.json({ days, total, llm, savedPercent: total ? Math.round(((total - llm) / total) * 100) : null, bySource, topLlm });
+    // Thời gian trung bình mỗi chặng: toàn bộ câu trả lời, và riêng các câu phải gọi AI
+    const stageAvg = (rows: { timings: string; ms: number }[]) => {
+      const sum: Record<string, number> = {}; let ms = 0;
+      for (const r of rows) { ms += r.ms ?? 0; for (const [k, v] of Object.entries(JSON.parse(r.timings) as Record<string, number>)) sum[k] = (sum[k] ?? 0) + v; }
+      const n = rows.length;
+      return { n, avgMs: n ? Math.round(ms / n) : null, stages: Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, Math.round(v / n)])) };
+    };
+    const tRows = db.prepare(`SELECT timings, ms, source FROM messages WHERE role = 'assistant' AND timings IS NOT NULL AND created_at >= ? ORDER BY id DESC LIMIT 3000`).all(since) as any[];
+    const stages = { all: stageAvg(tRows), llm: stageAvg(tRows.filter((r) => ['llm', 'llm_error', 'llm_guard'].includes(r.source))), code: stageAvg(tRows.filter((r) => !['llm', 'llm_error', 'llm_guard'].includes(r.source))) };
+    res.json({ days, total, llm, stages, savedPercent: total ? Math.round(((total - llm) / total) * 100) : null, bySource, topLlm });
   }));
 
   // ---- Kết nối CRM + kiểm tra phòng trống ----
