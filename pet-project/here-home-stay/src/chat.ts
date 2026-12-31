@@ -771,6 +771,16 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       if (!draft.checkIn) draft.availAsk = true;
       return `Dạ em ghi nhận số ${gaveContact}${draft.guests ? ` và ${draft.guests} khách` : ''} ạ. Khi anh/chị muốn đặt, em sẽ hỏi trước rồi mới dùng số này, anh/chị khỏi nhập lại. ${draft.checkIn ? 'Anh/chị muốn đặt phòng nào ạ?' : 'Anh/chị dự định đi ngày nào để em kiểm tra phòng trống ạ?'}`;
     }
+    // Khách chỉ kể số người ("nhà a 2 vợ chồng với 1 bé, tính đi Vũng Tàu"): ghi nhận, báo sức chứa nếu vượt, hỏi ngày. Không để AI đoán
+    const gSaid = extractGuests(message, false);
+    if (gSaid && !draft.active && !/\?/.test(message) && !/\b(k|ko|khong|hong|khg|chua|nao|sao|gi|nhi|ha|dc|duoc)( e| em| a| ah| nhe)?$/.test(n) && !/co phong|phong nao|con cho|du (phong|cho)/.test(n) && !INFO_MID.test(n) && !AVAIL_Q.test(n) && !isBookIntent(n) && !extractDates(message, today, true).length && wordCount(message) <= 20) {
+      source = 'guests_noted';
+      const cap = Math.max(0, ...h.rooms.map((r) => r.maxGuests ?? 0));
+      const kid = CHILD.test(normalize(message)) || /\b(be|chau)\b(?! boi)/.test(n);
+      const capNote = cap && gSaid > cap ? ` Mỗi phòng bên em đang ghi tối đa ${cap} khách nên nhà mình có thể cần ${Math.ceil(gSaid / cap)} phòng${kid ? `, còn bé ở chung được không thì anh/chị hỏi chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} giúp em` : ''} ạ.` : '';
+      if (!draft.checkIn) draft.availAsk = true;
+      return `Dạ em ghi nhận nhà mình ${gSaid} người${kid ? ' (tính cả bé)' : ''} ạ.${capNote} Anh/chị dự định đi ngày nào để em kiểm tra phòng trống nhé?`;
+    }
     // Chưa đặt gì mà khách nói "chưa đồng ý / chỉ xem giá thôi / không đặt nữa": trấn an bằng câu có sẵn, không gọi AI
     if (!draft.active && !lastBooking && !/\?/.test(message) && wordCount(message) <= 12 && (PAUSE.test(n) || BOOK_NEG.test(n) || /\b(khong|ko|thoi|chua) (dat|book)( nua)?\b|\bthoi (khong|ko) dat\b/.test(n))) {
       source = 'not_booking';
@@ -854,7 +864,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
 
   // Hỏi phòng trống/giá theo ngày: tra CRM (hoặc dữ liệu chat nếu chưa nối CRM) rồi trả thẳng, không nhờ AI đoán
   const availAnswer = async (): Promise<string | null> => {
-    let ds = extractDates(message, today, !!draft.availAsk);
+    let ds = extractDates(message, today, !!draft.availAsk || AVAIL_ONLY.test(n));
     if (!ds.length && draft.availAsk && draft.availIn) { const o = checkoutFrom(message, draft.availIn); if (o) ds = [draft.availIn, o]; }
     if (ds.length === 1 && draft.availAsk && draft.availIn && ds[0] <= draft.availIn && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(message)) {
       const alt = draft.availIn.slice(0, 4) + ds[0].slice(4); // "10/1" sau "8/1/2027": cùng năm với ngày nhận
@@ -1034,7 +1044,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     if (!wasActive && (isBookIntent(n) || (/\b(dat|chot|lay)\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || pickAfterAvail || extractDates(message, today).length)) {
       draft.active = true; startedNow = true;
     }
-    const dsNow = extractDates(message, today);
+    const dsNow = extractDates(message, today, AVAIL_ONLY.test(n));
     if (startedNow && AVAIL_ONLY.test(n) && !BOOK_STRONG.test(n) && !/\bdat\b|giu phong/.test(n) && (!/muon (o|thue)/.test(n) || /\?/.test(message) || /\b(khong|ko|k|hong|chua|ko a|khong a)$/.test(n)) && dsNow.length < 2) {
       // "Hỏi phòng trống", "còn phòng 20/2 không": tra lịch chứ chưa phải đặt → chỉ hỏi phần CÒN THIẾU, KHÔNG mở luồng đặt
       draft.active = false; startedNow = false; draft.availAsk = true; source = 'avail_ask';
@@ -1042,7 +1052,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       if (room) draft.roomId = room.id;
       const what = room ? room.name : 'phòng trống';
       if (dsNow.length === 1) { draft.availIn = dsNow[0]; reply = `Dạ em ghi nhận nhận phòng ${fmtDate(dsNow[0])} ạ. Anh/chị trả phòng ngày nào${draft.guests ? '' : ' và đi mấy khách'} để em kiểm tra ${what} nhé?`; }
-      else reply = `Dạ anh/chị cho em xin ngày nhận phòng, ngày trả phòng và số khách để em kiểm tra ${what} nhé (ví dụ: 15/6 đến 17/6, 2 khách).`;
+      else reply = draft.guests ? `Dạ anh/chị cho em xin ngày nhận phòng và ngày trả phòng để em kiểm tra ${what} cho ${draft.guests} khách nhé (ví dụ: 15/6 đến 17/6).` : `Dạ anh/chị cho em xin ngày nhận phòng, ngày trả phòng và số khách để em kiểm tra ${what} nhé (ví dụ: 15/6 đến 17/6, 2 khách).`;
     } else if (!draft.active && !(reply = await answerQuestion(), nluBook)) {
       // đã trả lời ở answerQuestion
     } else {

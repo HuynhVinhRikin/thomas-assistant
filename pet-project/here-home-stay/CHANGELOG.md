@@ -1,5 +1,10 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.3.9
+Từ test trên server sau khi deploy 0.3.8:
+- Khách chỉ kể số người ("nhà a 2 vợ chồng với 1 bé, tính đi Vũng Tàu"): code ghi nhận, báo cần mấy phòng nếu vượt sức chứa, hỏi ngày. Trước đây rơi xuống AI (30 giây, câu vô nghĩa).
+- Hỏi lịch lần đầu hiểu thứ trong tuần ("thứ 7 này tới chủ nhật còn phòng không") và tra luôn; đã biết số khách thì không hỏi lại.
+
 ## 0.3.8
 Theo dõi thông tin khách bot đang nhớ:
 - Trang Hội thoại (CRM): khung "Thông tin khách bot đang nhớ" trên mỗi cuộc chat (số khách, ngày, phòng, tên, SĐT/email, đã đồng ý liên hệ chưa, bot đang hỏi bước nào); danh sách cuộc chat có dòng tóm tắt.

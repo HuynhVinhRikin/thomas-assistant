@@ -255,3 +255,12 @@ test('Thông tin khách: admin xem được (cả tên/SĐT), Monitor nhận b�
   assert.match(sys.at(-1)!, /Thông tin khách đã cho trong cuộc chat \(dùng lại, KHÔNG hỏi lại\): 2 khách · có SĐT/);
   assert.doesNotMatch(sys.at(-1)!, /0912345678/);
 });
+
+test('Live 0.3.8: câu kể số người không rơi xuống AI; "thứ 7 này tới chủ nhật còn phòng không" tra lịch luôn, không hỏi lại số khách', async () => {
+  const { ctx, writer } = ctxWith({});
+  let r: any = await say(ctx, null, 'nhà a 2 vợ chồng với 1 bé, tính đi Vũng Tàu');
+  assert.equal(r.source, 'guests_noted'); assert.match(r.reply, /3 người \(tính cả bé\)/); assert.match(r.reply, /cần 2 phòng/);
+  r = await say(ctx, r.conversationId, 'Bãi Dứa thứ 7 này tới chủ nhật còn phòng không e?');
+  assert.match(r.reply, /→/); assert.match(r.reply, /3 khách/); assert.doesNotMatch(r.reply, /số khách/);
+  assert.equal(writer.length, 0);
+});
