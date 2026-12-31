@@ -3,6 +3,17 @@
 ## 0.3.7
 - Thẻ phòng trong widget có ảnh phòng như landing (Bãi Trước, Bãi Sau, Bãi Dứa, Bãi Dâu): lấy từ CRM nhúng khi đồng bộ phòng, ảnh phục vụ ngay trên domain chat (/img/...). Phòng CRM ghi ảnh minh họa thì thẻ có nhãn "Ảnh minh họa". Ảnh chủ nhà nhập riêng (photos) vẫn được ưu tiên.
 
+## 0.3.7
+Từ test CONV-02 (gia đình có bé) và bug anh gửi từ admin:
+- Bỏ câu "(chưa phải giá cuối cùng, chủ homestay sẽ xác nhận khi đặt)" ở bảng giá.
+- Gia đình có bé: đếm cả bé ("2 vợ chồng với 1 bé" = 3 khách, "2 lớn 2 trẻ em" = 4); hỏi ở chung/phụ thu trả sức chứa + chính sách trẻ em từ dữ liệu, mục chưa có nói rõ. "bể bơi" không bị hiểu là "bé".
+- Đoàn đông hơn sức chứa 1 phòng ("6 người đủ phòng k"): nói cần ít nhất mấy phòng, liệt kê phòng, nhắc thuê nguyên căn nếu có (trước đây ra danh sách rỗng).
+- Ngày tương đối khi đang hỏi lịch: "mai thứ 2 tuần sau a trả", "thứ 7 này tới chủ nhật".
+- Gõ bậy ("dábdklajsbnd"): hỏi lại, không đoán thành hỏi giá.
+- Câu AI viết mà xưng "tôi/bạn" bị chặn, thay bằng câu chuyển chủ nhà (model nhỏ chép prompt, xưng sai vai).
+- Hỏi diện tích/phòng rộng nhất: nói chưa có dữ liệu. Câu dài nhiều ý (rộng nhất + bồn tắm + tủ lạnh) tách ý trả đủ, câu "hỏi chủ homestay qua hotline" chỉ một lần; tên phòng ở ý trước áp cho ý sau.
+- Hỏi ngày đi chỉ hỏi một lần, không lặp ở mỗi câu trả lời.
+
 ## 0.3.6
 Thông tin chuyến đi luôn giữ, thông tin liên hệ chỉ giữ khi khách muốn:
 - Ngày nhận, ngày trả, phòng, số khách khách đã nói được giữ cả khi dừng hay hủy luồng đặt; khách quay lại "đặt phòng đi" thì không hỏi lại.

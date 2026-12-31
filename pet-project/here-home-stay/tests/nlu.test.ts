@@ -206,3 +206,34 @@ test('Giữ chuyến đi, tôn trọng quyền riêng tư: từ chối để l�
   r = await go('đặt thêm Bãi Sau 20/01/2099 đến 21/01/2099');
   assert.doesNotMatch(r.reply, /dùng lại|0987654321|Lan/); assert.match(r.reply, /đồng ý để lại tên/);
 });
+
+test('CONV-02 gia đình có bé: đếm cả bé, trả sức chứa + chính sách trẻ em từ dữ liệu, không lặp danh sách; "bể bơi" không phải trẻ em', async () => {
+  const { extractGuests, CHILD } = await import('../src/chat.js');
+  assert.equal(extractGuests('nhà c có 2 vợ chồng với 1 bé 5 tuổi', false), 3);
+  assert.equal(extractGuests('2 lớn 2 trẻ em', false), 4);
+  assert.equal(extractGuests('4 người gồm 2 lớn 2 bé', false), 4);
+  assert.equal(extractGuests('còn 2 phòng không', false), null);
+  assert.equal(CHILD.test('co be boi khong'), false);
+  const { ctx } = ctxWith({ 'hi e, nhà c có 2 vợ chồng với 1 bé 5 tuổi, ở chung 1 phòng đc ko': { y: ['hoi_gia', 'hoi_phong_cho_so_nguoi'], so_khach: 2 } });
+  const r: any = await say(ctx, null, 'hi e, nhà c có 2 vợ chồng với 1 bé 5 tuổi, ở chung 1 phòng đc ko');
+  assert.match(r.reply, /tối đa 2 khách/); assert.match(r.reply, /3 người tính cả bé/); assert.match(r.reply, /Bé ở chung phòng/);
+  assert.equal((r.reply.match(/Bãi Dứa/g) ?? []).length <= 1, true);
+});
+
+test('Bug admin 01/01/2027: gõ bậy hỏi lại; "mai thứ 2 tuần sau a trả" là ngày; 6 người cần 3 phòng; AI xưng tôi/bạn bị chặn; bảng giá không còn câu "chưa phải giá cuối cùng"', async () => {
+  const { extractDates, isGibberish, guardReply } = await import('../src/chat.js');
+  assert.equal(isGibberish('dábdklajsbnd'), true);
+  for (const ok of ['xem phòng', 'homestay', 'Bãi Dứa', 'ok', 'checkin']) assert.equal(isGibberish(ok), false, ok);
+  assert.deepEqual(extractDates('mai thứ 2 tuần sau a trả', '2027-01-01', true), ['2027-01-02', '2027-01-04']);
+  assert.equal(guardReply('Chào anh/chị! Tôi đang chờ nhận phòng. Nếu bạn có câu hỏi…'), null);
+  const { ctx } = ctxWith({ 'dábdklajsbnd': { y: ['hoi_gia'] } });
+  let r: any = await say(ctx, null, 'dábdklajsbnd');
+  assert.equal(r.source, 'gibberish');
+  r = await say(ctx, null, 'Hỏi phòng trống');
+  r = await say(ctx, r.conversationId, 'mai thứ 2 tuần sau a trả');
+  assert.match(r.reply, /còn trống/);
+  r = await say(ctx, null, 'anh đi 6 người đủ phòng k em');
+  assert.match(r.reply, /cần ít nhất 3 phòng/);
+  r = await say(ctx, null, 'giá phòng bao nhiêu');
+  assert.doesNotMatch(r.reply, /chưa phải giá cuối cùng/);
+});
