@@ -68,3 +68,23 @@ test('QA-09 "bữa mốt là thứ mấy": trả đúng thứ của ngày kia', 
   assert.match(a.reply, /thứ|chủ nhật/i);
   assert.match(a.reply, /\d{2}\/\d{2}\/\d{4}/);
 });
+
+test('QA-10 phủ định kép / câu dài ở bước xin đồng ý: không tự huỷ, hỏi lại', async () => {
+  for (const m of ['không thể không đồng ý', 'không phải là mình không muốn đặt đâu', 'chưa đặt phòng bao giờ, đặt giúp mình nhé', 'khoan, cho mình hỏi giá đã']) {
+    const ctx = makeCtx();
+    const a = await say(ctx, null, 'đặt phòng Phòng Mây 20/02/2099 đến 22/02/2099 2 khách');
+    const b = await say(ctx, a.conversationId, m);
+    assert.equal(b.state, 'collecting_booking', m);
+    assert.match(b.reply, /chưa chắc ý|đồng ý/i, m);
+  }
+});
+
+test('QA-11 từ chối ngắn, rõ ràng vẫn dừng ngay', async () => {
+  for (const m of ['không', 'thôi', 'không đồng ý', 'chưa đặt đâu', 'khoan, mình chưa đặt đâu']) {
+    const ctx = makeCtx();
+    const a = await say(ctx, null, 'đặt phòng Phòng Mây 20/02/2099 đến 22/02/2099 2 khách');
+    const b = await say(ctx, a.conversationId, m);
+    assert.notEqual(b.state, 'collecting_booking', m);
+    assert.ok(!b.bookingRequestId, m);
+  }
+});

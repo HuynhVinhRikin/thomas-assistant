@@ -335,12 +335,20 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   let consumed = false;
   const before = JSON.stringify(d);
 
+  // Chỉ coi là từ chối khi câu NGẮN, có đúng 0–1 từ phủ định, không phải câu hỏi. Câu dài, phủ định kép
+  // ("không thể không đồng ý") hay vừa từ chối vừa hỏi thêm thì KHÔNG tự quyết, hỏi lại khách.
+  const negs = (n.match(/\b(khong|ko|chua|chang|dung|dau co)\b/g) ?? []).length;
+  const clearStop = wordCount(text) <= 6 && negs <= 1 && !/\?/.test(text) && !/\b(hoi|gia|bao nhieu|nhung|the nao|nua)\b/.test(n);
   if (d.awaiting === 'consent') {
-    if (NO.test(n) || ABORT.test(n)) {
+    const stopWord = NO.test(n) || ABORT.test(n);
+    if (negs >= 2 || (stopWord && !clearStop)) {
+      return { consumed: true, errors, prompt: 'Dạ em chưa chắc ý anh/chị ạ: anh/chị đồng ý để lại tên và số điện thoại/Zalo để chủ homestay liên hệ không? (trả lời "đồng ý" hoặc "không")', ready: false };
+    }
+    if (stopWord) {
       return { consumed: true, errors, prompt: '', ready: false, cancelled: 'Dạ không sao ạ, em sẽ không lưu thông tin liên hệ và chưa tạo yêu cầu nào. Cần gì anh/chị cứ hỏi em, hoặc liên hệ trực tiếp chủ homestay nhé.' };
     }
     if (YES.test(n)) { d.consent = clock.now().toISOString(); consumed = true; }
-  } else if ((CANCEL.test(n) && !POLICY_Q.test(n)) || ABORT.test(n)) {
+  } else if ((CANCEL.test(n) && !POLICY_Q.test(n)) || (ABORT.test(n) && clearStop)) {
     return { consumed: true, errors, prompt: '', ready: false, cancelled: 'Dạ vâng, em đã dừng việc đặt phòng. Khi cần anh/chị cứ nhắn em nhé.' };
   }
 
