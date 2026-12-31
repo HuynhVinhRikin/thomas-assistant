@@ -1,5 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
@@ -285,6 +286,16 @@ export function createApp(ctx: ChatCtx) {
   // ---- Static ----
   app.get('/chat', (_req, res) => res.redirect('/chat.html'));
   app.get('/admin', (_req, res) => res.redirect('/admin.html'));
+  // Cloudflare giữ .js/.css ở trình duyệt khách tới 4 giờ dù origin trả maxAge 0, nên sau deploy khách vẫn chạy mã cũ.
+  // Trang HTML luôn mới (no-cache) và gắn ?v=<băm nội dung> vào mọi .js/.css nội bộ: mã đổi thì địa chỉ đổi, không phải chờ hết hạn cache.
+  const fileOf = (name: string) => [PUBLIC_DIR, PUBLIC_DIR_DEV].map((d) => join(d, name)).find((f) => existsSync(f));
+  const hashes = new Map<string, string>();
+  const vOf = (asset: string) => { const f = fileOf(asset); if (!f) return null; const h = createHash('sha1').update(readFileSync(f)).digest('hex').slice(0, 10); hashes.set(asset, h); return h; };
+  app.get(['/chat.html', '/admin.html', '/chat-admin.html', '/privacy.html'], (req, res, next) => {
+    const f = fileOf(req.path.slice(1)); if (!f) return next();
+    const html = readFileSync(f, 'utf8').replace(/((?:src|href)=")(\/[\w.\-]+\.(?:js|css))(")/g, (m, a1, path, a3) => { const v = vOf(path.slice(1)); return v ? `${a1}${path}?v=${v}${a3}` : m; });
+    res.setHeader('Cache-Control', 'no-cache'); res.type('html').send(html);
+  });
   const staticOpts = { extensions: ['html'], maxAge: 0 };
   app.use(express.static(PUBLIC_DIR, staticOpts));
   app.use(express.static(PUBLIC_DIR_DEV, staticOpts));

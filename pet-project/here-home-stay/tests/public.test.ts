@@ -55,3 +55,17 @@ test('chat-admin.html chỉ nhúng được trong cùng domain (khung Trợ lý 
     assert.match(await csp('/admin.html'), /frame-ancestors 'none'/);
   } finally { srv.close(); }
 });
+
+test('trang HTML gắn ?v=<băm> vào .js/.css để sau deploy không bị cache cũ giữ lại, và không cache chính trang HTML', async () => {
+  const { startServer, makeCtx } = await import('./helpers.js');
+  const srv = await startServer(makeCtx());
+  try {
+    for (const [page, asset] of [['/chat.html', '/chat.js'], ['/chat.html', '/chat.css'], ['/chat-admin.html', '/admin.js'], ['/admin.html', '/admin-app.js']] as const) {
+      const r = await fetch(srv.base + page);
+      assert.equal(r.headers.get('cache-control'), 'no-cache');
+      assert.match(await r.text(), new RegExp(`${asset.replace('.', '\\.')}\\?v=[0-9a-f]{10}"`), `${page} phải gắn version cho ${asset}`);
+    }
+    const a = await (await fetch(srv.base + '/chat.html')).text(), b = await (await fetch(srv.base + '/chat.html')).text();
+    assert.equal(a, b); // cùng nội dung thì cùng version, không đổi mỗi lần
+  } finally { srv.close(); }
+});
