@@ -161,6 +161,8 @@ export function createApp(ctx: ChatCtx) {
     const rows = db.prepare(`
       SELECT c.id, c.created_at createdAt, c.updated_at updatedAt, c.state, c.msg_count msgCount, c.outcome, c.outcome_note outcomeNote, c.issues, c.analyzed_at analyzedAt,
         (SELECT content FROM messages m WHERE m.conversation_id = c.id AND m.role = 'user' ORDER BY m.id LIMIT 1) firstUser,
+        (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) lastMsg,
+        (SELECT role FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) lastRole,
         (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.source IN ('llm','llm_error','llm_guard')) llmCount
       FROM conversations c ORDER BY c.updated_at DESC LIMIT ?`).all(limit) as any[];
     const conversations = rows.map((r) => ({ ...r, issues: JSON.parse(r.issues || '[]') }));

@@ -1,0 +1,22 @@
+# Cài (1 lần): sudo cp deploy/homestay-chat.service /etc/systemd/system/ && sudo systemctl enable --now homestay-chat
+# Sửa User / WorkingDirectory / đường dẫn node cho đúng server. Cần Node >= 24 (node:sqlite).
+# Cho phép user deploy restart không cần mật khẩu: sudoers  thomas ALL=(root) NOPASSWD: /bin/systemctl restart homestay-chat
+[Unit]
+Description=Homestay chat agent
+After=network.target thomas.service
+
+[Service]
+User=thomas
+WorkingDirectory=/opt/thomas/pet-project/here-home-stay
+ExecStart=/usr/bin/node dist/src/server.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+EnvironmentFile=-/opt/thomas/pet-project/here-home-stay/.env
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/thomas/pet-project/here-home-stay/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

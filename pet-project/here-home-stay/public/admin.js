@@ -136,45 +136,80 @@
         ...st.bySource.map((r) => el('tr', {}, el('td', {}, SRC[r.source] || r.source), el('td', {}, String(r.n)), el('td', {}, r.avgMs == null ? '—' : r.avgMs + ' ms'), el('td', {}, r.maxMs == null ? '—' : r.maxMs + ' ms'))));
       const top = st.topLlm.length ? el('table', {}, el('tr', {}, el('th', {}, 'Câu khách hỏi mà phải gọi AI'), el('th', {}, 'Lần')), ...st.topLlm.map((q) => el('tr', {}, el('td', {}, q.question), el('td', {}, String(q.n)))))
         : el('p', { class: 'muted' }, 'Chưa có câu nào phải gọi AI.');
-      const detail = el('div', { class: 'card', hidden: true });
       const BAD = new Set(['booking_abandoned', 'unanswered', 'complaint', 'dissatisfied']);
       const OK = new Set(['booked', 'thanked']);
-      const pillOf = (o, labels) => el('span', { class: 'pill ' + (BAD.has(o) ? 's-bad' : OK.has(o) ? 's-closed' : 's-pending') }, labels[o] || o || '—');
-      const issuesBox = (issues) => issues.length ? el('ul', { class: 'issues' }, ...issues.map((i) => el('li', {}, el('b', {}, i.text), i.sample ? el('span', { class: 'muted' }, ' — khách hỏi: "' + i.sample.slice(0, 80) + '"') : ''))) : el('p', { class: 'muted' }, 'Không thấy lỗi nào.');
+      const tone = (o) => (BAD.has(o) ? 's-bad' : OK.has(o) ? 's-closed' : 's-pending');
+      const pillOf = (o, labels) => el('span', { class: 'pill ' + tone(o) }, labels[o] || o || '—');
+      const issuesBox = (issues) => issues.length ? el('ul', { class: 'issues' }, ...issues.map((i) => el('li', {}, el('b', {}, i.text), i.sample ? el('span', { class: 'muted' }, ' — khách hỏi: "' + i.sample.slice(0, 80) + '"') : ''))) : null;
+      const AV = ['#e8a87c', '#85cdca', '#c38d9e', '#41b3a3', '#8e8dbe', '#e27d60', '#7aa5d2', '#9bc27c'];
+      const colorOf = (id) => AV[[...String(id)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AV.length];
+      const avatar = (id, label, size) => el('span', { class: 'av' + (size ? ' ' + size : ''), style: 'background:' + colorOf(id) }, (label || 'K').trim().charAt(0).toUpperCase());
+      const ago = (iso) => {
+        const d = new Date(iso), diff = (Date.now() - d.getTime()) / 60000;
+        if (diff < 1) return 'vừa xong'; if (diff < 60) return Math.floor(diff) + ' phút';
+        if (diff < 1440 && d.getDate() === new Date().getDate()) return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        if (diff < 10080) return d.toLocaleDateString('vi-VN', { weekday: 'short' });
+        return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+      };
+      const clock = (iso) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      const dayLabel = (iso) => new Date(iso).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+      const thread = el('div', { class: 'thread empty' }, el('p', { class: 'muted' }, 'Chọn một cuộc chat ở bên trái để xem.'));
+      const inbox = el('div', { class: 'inbox' });
+      let activeId = null;
       async function openConv(id) {
+        activeId = id; inbox.classList.add('open'); drawList();
         const d = await api('/admin/conversations/' + encodeURIComponent(id));
-        detail.hidden = false;
-        detail.replaceChildren(el('div', { class: 'hd' }, el('h3', {}, 'Cuộc trò chuyện'), el('span', { class: 'r' }, new Date(d.conversation.createdAt).toLocaleString('vi-VN'))),
-          el('div', { class: 'bd' },
-            el('div', { class: 'verdict' }, pillOf(d.conversation.outcome, d.labels), el('span', {}, d.conversation.outcomeNote || 'Chưa phân tích: bấm "Phân tích lại".')),
-            issuesBox(d.conversation.issues),
-            ...d.messages.map((m) => el('div', { class: 'msgrow ' + m.role },
-              el('div', { class: 'who' }, m.role === 'user' ? 'Khách' : 'Trợ lý', m.role === 'assistant' && m.source ? el('span', { class: 'pill ' + (isLlm(m.source) ? 's-pending' : 's-closed') }, SRC[m.source] || m.source) : '', m.ms != null ? el('span', { class: 'ms' }, m.ms + ' ms') : ''),
-              el('div', { class: 'txt' }, m.content)))));
-        detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const c = d.conversation;
+        const body = el('div', { class: 'tbody' });
+        let lastDay = '';
+        for (const m of d.messages) {
+          const day = dayLabel(m.createdAt);
+          if (day !== lastDay) { body.append(el('div', { class: 'daysep' }, el('span', {}, day))); lastDay = day; }
+          const mine = m.role === 'assistant';
+          const meta = [clock(m.createdAt)];
+          if (mine && m.ms != null) meta.push(m.ms + ' ms');
+          body.append(el('div', { class: 'brow ' + (mine ? 'bot' : 'cus') },
+            mine ? '' : avatar(id, 'K', 'sm'),
+            el('div', { class: 'bcol' },
+              el('div', { class: 'bubble' }, m.content),
+              el('div', { class: 'bmeta' }, meta.join(' · '), mine && m.source ? el('span', { class: 'pill ' + (isLlm(m.source) ? 's-pending' : 's-closed') }, SRC[m.source] || m.source) : ''))));
+        }
+        const iss = issuesBox(c.issues);
+        thread.className = 'thread';
+        thread.replaceChildren(
+          el('div', { class: 'thead' },
+            el('button', { class: 'back', onclick: () => { inbox.classList.remove('open'); } }, '‹'),
+            avatar(id, 'K'),
+            el('div', { class: 'tt' }, el('b', {}, 'Khách #' + String(id).slice(0, 6)), el('span', { class: 'muted' }, 'Bắt đầu ' + new Date(c.createdAt).toLocaleString('vi-VN'))),
+            pillOf(c.outcome, d.labels)),
+          (c.outcomeNote || iss) ? el('div', { class: 'tnote' }, c.outcomeNote || '', iss || '') : '',
+          body);
+        body.scrollTop = body.scrollHeight;
       }
       let only = 'all';
       const chips = el('div', { class: 'chips' });
-      const tableHolder = el('div', {});
+      const listEl = el('div', { class: 'clist' });
+      inbox.append(listEl, thread);
       const drawList = () => {
         const L = list.labels;
         chips.replaceChildren(...[['all', 'Tất cả (' + list.conversations.length + ')'], ['bad', 'Cần xem lại'], ...Object.keys(L).map((k) => [k, L[k] + (list.summary[k] ? ' (' + list.summary[k] + ')' : '')])].map(([k, l]) => el('button', { class: 'chip', 'aria-pressed': String(only === k), onclick: () => { only = k; drawList(); } }, l)));
         const rows = list.conversations.filter((c) => only === 'all' || (only === 'bad' ? BAD.has(c.outcome) || c.issues.length : c.outcome === only));
-        tableHolder.replaceChildren(rows.length ? el('div', { class: 'tw' }, el('table', {}, el('tr', {}, ...['Cập nhật', 'Câu đầu tiên', 'Lượt', 'Qua AI', 'Kết cục cuối', 'Lỗi'].map((h) => el('th', {}, h))),
-          ...rows.map((c) => el('tr', { class: 'click', onclick: () => openConv(c.id) },
-            el('td', {}, new Date(c.updatedAt).toLocaleString('vi-VN')), el('td', {}, (c.firstUser || '').slice(0, 60)), el('td', {}, String(Math.floor(c.msgCount / 2))), el('td', {}, String(c.llmCount)),
-            el('td', {}, pillOf(c.outcome, L)), el('td', {}, c.issues.length ? String(c.issues.length) : ''))))) : el('p', { class: 'muted' }, 'Không có cuộc chat nào ở mục này.'));
+        listEl.replaceChildren(...(rows.length ? rows.map((c) => el('button', { class: 'citem' + (c.id === activeId ? ' on' : ''), onclick: () => openConv(c.id) },
+          avatar(c.id, 'K'),
+          el('span', { class: 'cmid' },
+            el('span', { class: 'crow1' }, el('b', {}, 'Khách #' + String(c.id).slice(0, 6)), el('span', { class: 'ctime' }, ago(c.updatedAt))),
+            el('span', { class: 'cprev' }, (c.lastRole === 'assistant' ? 'Trợ lý: ' : '') + (c.lastMsg || c.firstUser || '').replace(/\s+/g, ' ').slice(0, 80)),
+            el('span', { class: 'ctags' }, el('span', { class: 'dot ' + tone(c.outcome) }), el('span', { class: 'muted' }, L[c.outcome] || 'Chưa phân tích'), c.llmCount ? el('span', { class: 'muted' }, ' · AI ' + c.llmCount) : '', c.issues.length ? el('span', { class: 'cbad' }, ' · ' + c.issues.length + ' lỗi') : '')))) : [el('p', { class: 'muted pad' }, 'Không có cuộc chat nào ở mục này.')]));
       };
       drawList();
       const reBtn = el('button', { class: 'btn main', onclick: async () => {
         reBtn.disabled = true; reBtn.textContent = 'Đang phân tích…';
-        try { const r = await api('/admin/conversations/analyze', 'POST'); list = await api('/admin/conversations?limit=200'); drawList(); detail.hidden = true; flash('Đã phân tích lại ' + r.analyzed + ' cuộc chat'); }
+        try { const r = await api('/admin/conversations/analyze', 'POST'); list = await api('/admin/conversations?limit=200'); drawList(); thread.className = 'thread empty'; thread.replaceChildren(el('p', { class: 'muted' }, 'Chọn một cuộc chat ở bên trái để xem.')); activeId = null; inbox.classList.remove('open'); flash('Đã phân tích lại ' + r.analyzed + ' cuộc chat'); }
         catch (e) { flash(e.message, false); }
         reBtn.disabled = false; reBtn.textContent = 'Phân tích lại';
       } }, 'Phân tích lại');
       tab.replaceChildren(kp,
-        card('Lịch sử chat', reBtn, chips, tableHolder, el('p', { class: 'hint' }, 'Mọi cuộc chat được lưu lại. "Phân tích lại" đọc lại toàn bộ chat để đánh dấu khách đi đến đâu (đặt phòng, bỏ dở, im lặng…) và tìm lỗi (bot không biết, AI lỗi, khách hỏi lại, trả lời chậm). Bấm một dòng để xem chi tiết.')),
-        detail,
+        card('Lịch sử chat', reBtn, chips, inbox, el('p', { class: 'hint' }, 'Mọi cuộc chat được lưu lại. "Phân tích lại" đọc lại toàn bộ chat để đánh dấu khách đi đến đâu (đặt phòng, bỏ dở, im lặng…) và tìm lỗi. Bấm một cuộc chat bên trái để xem toàn bộ tin nhắn.')),
         card('Tầng nào đang trả lời khách (7 ngày)', null, byTbl, el('p', { class: 'hint' }, 'Tầng "code/dữ liệu" trả lời trong vài mili giây và không tốn AI. Càng nhiều càng nhanh, càng rẻ.')),
         card('Câu hỏi hay phải gọi AI nhất', null, top, el('p', { class: 'hint' }, 'Nếu thấy một câu lặp lại nhiều, hãy thêm vào "Câu hỏi thường gặp" để lần sau trả lời ngay.')));
     },
