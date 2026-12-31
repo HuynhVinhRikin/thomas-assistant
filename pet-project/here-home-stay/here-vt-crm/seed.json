@@ -1,0 +1,296 @@
+{
+  "settings": {
+    "prices_confirmed": false,
+    "capacity_confirmed": false,
+    "holidays": [
+      "2026-12-31",
+      "2027-01-01",
+      "2027-02-05",
+      "2027-02-06",
+      "2027-02-07",
+      "2027-02-08",
+      "2027-02-09",
+      "2027-04-30",
+      "2027-05-01"
+    ],
+    "info": {
+      "address": "444/67 Trần Phú, Vũng Tàu. Lối vào nằm trên con dốc trong hẻm 444 Trần Phú.",
+      "map_url": "https://maps.app.goo.gl/Us3QjnUqMscichWF7?g_st=ic",
+      "directions": "Xem mục “way home” trên Instagram @here.vt để tham khảo đường đi. Đi ô tô thì hỏi Here về lối vào và chỗ đậu trước khi đến.",
+      "space": "Nhà nằm giữa khu dân cư xóm chài, phía sau là núi, phía trước hướng ra biển. Nội thất tông gỗ, ánh sáng ấm, ít đồ trang trí. Hợp với khách thích nghỉ ngơi, đọc sách, xem phim, đi dạo. Hướng nhà không đảm bảo phòng nào cũng nhìn thấy biển. Phòng khách rộng cho nhóm bạn tụ tập, có bếp, máy giặt và máy sấy dùng miễn phí.",
+      "nearby": "Đi bộ tới Trạm Bình Minh hoặc Bụi Retreat uống cà phê, ngắm hoàng hôn. Có thể tìm hiểu Bãi Dâu, Bãi Dứa, Núi Lớn. Chưa có số đo khoảng cách tới bãi tắm.",
+      "travel_from_hcm": "Here ước tính khoảng 2 giờ từ TP.HCM; thực tế tùy điểm xuất phát và giao thông.",
+      "naming_note": "Tên phòng trùng tên bãi biển (Bãi Trước, Bãi Sau, Bãi Dứa, Bãi Dâu). Dựa vào ngữ cảnh để biết khách nói phòng hay địa điểm."
+    },
+    "policy_labels": {
+      "check_in_out": "Giờ nhận và trả phòng",
+      "deposit": "Đặt cọc",
+      "cancel": "Đổi và hủy",
+      "parking": "Đậu ô tô",
+      "whole_house": "Thuê nguyên căn",
+      "children": "Trẻ em",
+      "pets": "Thú cưng",
+      "kitchen": "Bếp",
+      "breakfast": "Ăn sáng",
+      "extra_fee": "Phụ thu thêm người"
+    },
+    "policies": {
+      "check_in_out": "",
+      "deposit": "",
+      "cancel": "",
+      "parking": "Có chỗ để ô tô và xe máy. Đường vào có đoạn dốc: đi ô tô thì gọi 0326 088 399 trước để được chỉ lối vào và chỗ đậu.",
+      "whole_house": "Nhà có 4 phòng ngủ, phòng khách và bếp, ở tối đa 10 người. Giá thuê nguyên căn: hỏi Here.",
+      "children": "",
+      "pets": "",
+      "kitchen": "Có bếp, khách tự nấu nướng được.",
+      "breakfast": "",
+      "extra_fee": ""
+    }
+  },
+  "rooms": [
+    {
+      "id": "BAI_TRUOC",
+      "name": "Bãi Trước",
+      "image": "photo-bai-truoc.jpg",
+      "aliases": [
+        "bai truoc",
+        "truoc"
+      ],
+      "summary": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận.",
+      "features": [],
+      "bathroom": "",
+      "view": "",
+      "bed": "",
+      "max_guests": 2,
+      "max_guests_confirmed": false,
+      "unconfirmed": [
+        "Loại giường",
+        "Sức chứa",
+        "Hướng nhìn",
+        "Nhà vệ sinh",
+        "Tiện nghi"
+      ],
+      "agent_note": "Không áp mô tả Bãi Dứa cho phòng này. Khách hỏi chi tiết thì mời khách xem ảnh trên Instagram @here.vt hoặc hỏi Here.",
+      "price_weekday": 600000,
+      "price_weekend": 800000,
+      "price_holiday": 1000000,
+      "image_note": "Ảnh minh họa, chưa phải ảnh thật của phòng này. Khi gửi cho khách phải nói là ảnh minh họa, ảnh thật xem trên Instagram @here.vt."
+    },
+    {
+      "id": "BAI_SAU",
+      "name": "Bãi Sau",
+      "image": "photo-bai-sau.jpg",
+      "aliases": [
+        "bai sau",
+        "sau"
+      ],
+      "summary": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận.",
+      "features": [],
+      "bathroom": "",
+      "view": "",
+      "bed": "",
+      "max_guests": 2,
+      "max_guests_confirmed": false,
+      "unconfirmed": [
+        "Loại giường",
+        "Sức chứa",
+        "Hướng nhìn",
+        "Nhà vệ sinh",
+        "Tiện nghi"
+      ],
+      "agent_note": "Không áp mô tả Bãi Dứa cho phòng này. Khách hỏi chi tiết thì mời khách xem ảnh trên Instagram @here.vt hoặc hỏi Here.",
+      "price_weekday": 600000,
+      "price_weekend": 800000,
+      "price_holiday": 1000000,
+      "image_note": "Ảnh minh họa, chưa phải ảnh thật của phòng này. Khi gửi cho khách phải nói là ảnh minh họa, ảnh thật xem trên Instagram @here.vt."
+    },
+    {
+      "id": "BAI_DUA",
+      "name": "Bãi Dứa",
+      "image": "photo-bai-dua-desk.jpg",
+      "aliases": [
+        "bai dua",
+        "dua",
+        "may chieu",
+        "xem phim"
+      ],
+      "summary": "Phòng có máy chiếu và bàn làm việc, cửa sổ nhìn ra cây xanh, gần ban công sân thượng. Dùng nhà vệ sinh chung.",
+      "features": [
+        "Máy chiếu",
+        "Bàn làm việc",
+        "Cửa sổ nhìn ra cây xanh",
+        "Giặt sấy miễn phí",
+        "Được dùng phòng khách",
+        "Gần ban công sân thượng"
+      ],
+      "bathroom": "Dùng chung",
+      "view": "Cây xanh",
+      "bed": "",
+      "max_guests": 2,
+      "max_guests_confirmed": false,
+      "unconfirmed": [
+        "Loại giường",
+        "Sức chứa",
+        "Ban công riêng"
+      ],
+      "agent_note": "Gợi ý khi khách muốn xem phim hoặc cần bàn làm việc. Nói rõ nhà vệ sinh chung trước khi khách chọn. Khách cần WC riêng thì hỏi Here về lựa chọn khác.",
+      "price_weekday": 550000,
+      "price_weekend": 750000,
+      "price_holiday": 950000,
+      "image_note": ""
+    },
+    {
+      "id": "BAI_DAU",
+      "name": "Bãi Dâu",
+      "image": "photo-bai-dau.jpg",
+      "aliases": [
+        "bai dau",
+        "dau"
+      ],
+      "summary": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận.",
+      "features": [],
+      "bathroom": "",
+      "view": "",
+      "bed": "",
+      "max_guests": 2,
+      "max_guests_confirmed": false,
+      "unconfirmed": [
+        "Loại giường",
+        "Sức chứa",
+        "Hướng nhìn",
+        "Nhà vệ sinh",
+        "Tiện nghi"
+      ],
+      "agent_note": "Không áp mô tả Bãi Dứa cho phòng này. Khách hỏi chi tiết thì mời khách xem ảnh trên Instagram @here.vt hoặc hỏi Here.",
+      "price_weekday": 600000,
+      "price_weekend": 800000,
+      "price_holiday": 1000000,
+      "image_note": "Ảnh minh họa, chưa phải ảnh thật của phòng này. Khi gửi cho khách phải nói là ảnh minh họa, ảnh thật xem trên Instagram @here.vt."
+    }
+  ],
+  "bookings": [
+    {
+      "id": "HR1001",
+      "customer_name": "Trần Minh Anh",
+      "customer_phone": "0901234567",
+      "room": "BAI_DUA",
+      "in_days": -1,
+      "nights": 2,
+      "guests": 2,
+      "status": "checked_in",
+      "price_confirmed": true,
+      "paid": 0.5,
+      "arrival_time": "15:00",
+      "vehicle": "Xe máy",
+      "note": "Muốn mượn máy chiếu xem phim tối"
+    },
+    {
+      "id": "HR1002",
+      "customer_name": "Lê Hoàng Nam",
+      "customer_phone": "0912345678",
+      "room": "BAI_TRUOC",
+      "in_days": 2,
+      "nights": 2,
+      "guests": 2,
+      "status": "confirmed",
+      "price_confirmed": true,
+      "paid": 0.5,
+      "arrival_time": "",
+      "vehicle": "Ô tô",
+      "note": "Đi ô tô 4 chỗ, cần hỏi chỗ đậu"
+    },
+    {
+      "id": "HR1003",
+      "customer_name": "Phạm Thu Hà",
+      "customer_phone": "0987654321",
+      "room": "BAI_SAU",
+      "in_days": 2,
+      "nights": 2,
+      "guests": 2,
+      "status": "pending",
+      "price_confirmed": false,
+      "paid": 0,
+      "arrival_time": "",
+      "vehicle": "",
+      "note": "Đi cùng bạn dịp năm mới"
+    },
+    {
+      "id": "HR1004",
+      "customer_name": "Nguyễn Gia Bảo",
+      "customer_phone": "0933111222",
+      "room": "BAI_DAU",
+      "in_days": 9,
+      "nights": 1,
+      "guests": 1,
+      "status": "confirmed",
+      "price_confirmed": true,
+      "paid": 0.5,
+      "arrival_time": "17:30",
+      "vehicle": "Xe khách",
+      "note": ""
+    },
+    {
+      "id": "HR1005",
+      "customer_name": "Võ Ngọc Lan",
+      "customer_phone": "0977888999",
+      "room": "BAI_DUA",
+      "in_days": 16,
+      "nights": 3,
+      "guests": 1,
+      "status": "pending",
+      "price_confirmed": false,
+      "paid": 0,
+      "arrival_time": "",
+      "vehicle": "",
+      "note": "Làm việc từ xa, cần wifi ổn định"
+    },
+    {
+      "id": "HR1006",
+      "customer_name": "Đỗ Quang Huy",
+      "customer_phone": "0909555666",
+      "room": "BAI_TRUOC",
+      "in_days": -5,
+      "nights": 2,
+      "guests": 2,
+      "status": "checked_out",
+      "price_confirmed": true,
+      "paid": 1,
+      "arrival_time": "",
+      "vehicle": "",
+      "note": ""
+    }
+  ],
+  "blocks": [
+    {
+      "id": "K1",
+      "room": "BAI_DAU",
+      "in_days": 5,
+      "nights": 2,
+      "reason": "Sửa máy lạnh"
+    }
+  ],
+  "requests": [
+    {
+      "id": "YC501",
+      "customer_name": "Lê Hoàng Nam",
+      "customer_phone": "0912345678",
+      "topic": "Đậu ô tô / đường vào",
+      "question": "Xe 4 chỗ có vào được hẻm không, đậu ở đâu?",
+      "booking_id": "HR1002",
+      "status": "new",
+      "answer": "",
+      "source": "agent"
+    },
+    {
+      "id": "YC502",
+      "customer_name": "Hồ Mỹ Linh",
+      "customer_phone": "0944777333",
+      "topic": "Thuê nguyên căn",
+      "question": "Nhóm 7 người muốn thuê nguyên căn cuối tuần giữa tháng 1, giá bao nhiêu?",
+      "booking_id": "",
+      "status": "contacted",
+      "answer": "Đã gọi, chờ khách chốt ngày",
+      "source": "agent"
+    }
+  ]
+}

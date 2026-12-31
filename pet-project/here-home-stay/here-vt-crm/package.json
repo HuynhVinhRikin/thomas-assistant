@@ -1,0 +1,6 @@
+{
+  "name": "here-vt-crm",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "start": "./start.sh", "stop": "./stop.sh", "test": "node test.js http://127.0.0.1:3114" }
+}

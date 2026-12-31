@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadConfig } from '../src/config.js';
+import { CircuitBreaker, createLlmClient, describeLlm } from '../src/llm.js';
+import { makeCtx, say, startServer } from './helpers.js';
+
+const liveEnv = { LLM_MODE: 'live', LLM_PROVIDER: 'openai', LLM_MODEL: 'main', LLM_API_KEY: 'k' };
+const ok = (text: string) => new Response(JSON.stringify({ choices: [{ message: { content: text } }], usage: { prompt_tokens: 5, completion_tokens: 2 } }));
+const cfgOf = (env: Record<string, string> = {}) => loadConfig({ ...liveEnv, ...env });
+const hi = [{ role: 'user' as const, content: 'hi' }];
+
+function fakeFetch(handler: (body: any, n: number) => Response | Promise<Response>) {
+  const calls: any[] = [];
+  const f = (async (_url: any, init: any) => { const body = JSON.parse(init.body); calls.push(body); return handler(body, calls.length); }) as typeof fetch;
+  return { f, calls };
+}
+
+test('thử lại 1 lần khi lỗi tạm (503) rồi thành công', async () => {
+  const { f, calls } = fakeFetch((_b, n) => (n === 1 ? new Response('', { status: 503 }) : ok('xin chào')));
+  const r = await createLlmClient(cfgOf(), f)!.generate('sys', hi);
+  assert.equal(r.text, 'xin chào');
+  assert.equal(calls.length, 2);
+});
+
+test('không thử lại khi lỗi 401, và báo lỗi nếu không có dự phòng', async () => {
+  const { f, calls } = fakeFetch(() => new Response('', { status: 401 }));
+  await assert.rejects(createLlmClient(cfgOf(), f)!.generate('s', hi), /401/);
+  assert.equal(calls.length, 1);
+});
+
+test('trả rỗng thì thử lại 1 lần', async () => {
+  const { f, calls } = fakeFetch((_b, n) => (n === 1 ? ok('') : ok('có rồi')));
+  const r = await createLlmClient(cfgOf(), f)!.generate('s', hi);
+  assert.equal(r.text, 'có rồi');
+  assert.equal(calls.length, 2);
+});
+
+test('model chính hỏng hẳn thì sang model dự phòng', async () => {
+  const { f, calls } = fakeFetch((b) => (b.model === 'main' ? new Response('', { status: 500 }) : ok('từ dự phòng')));
+  const cfg = cfgOf({ LLM_FALLBACK_PROVIDER: 'openai', LLM_FALLBACK_MODEL: 'backup' });
+  const r = await createLlmClient(cfg, f)!.generate('s', hi);
+  assert.equal(r.text, 'từ dự phòng');
+  assert.deepEqual(calls.map((c) => c.model), ['main', 'main', 'backup']);
+});
+
+test('circuit breaker: model chính lỗi liên tục thì bị bỏ qua, đi thẳng dự phòng', async () => {
+  const { f, calls } = fakeFetch((b) => (b.model === 'main' ? new Response('', { status: 500 }) : ok('dự phòng')));
+  const cfg = cfgOf({ LLM_FALLBACK_PROVIDER: 'openai', LLM_FALLBACK_MODEL: 'backup' });
+  const client = createLlmClient(cfg, f, new CircuitBreaker(5, 60_000, 120_000))!;
+  for (let i = 0; i < 3; i++) await client.generate('s', hi); // 2+2+1 lần main lỗi = 5, breaker mở
+  calls.length = 0;
+  await client.generate('s', hi);
+  assert.deepEqual(calls.map((c) => c.model), ['backup']);
+});
+
+test('trần thời gian của cả lượt', async () => {
+  // fetch giả biết hủy theo AbortSignal như fetch thật
+  const slow = ((_u: any, init: any) => new Promise<Response>((res, rej) => {
+    const t = setTimeout(() => res(ok('quá muộn')), 5000);
+    init.signal.addEventListener('abort', () => { clearTimeout(t); rej(new Error('aborted')); });
+  })) as typeof fetch;
+  const cfg = cfgOf({ LLM_TIMEOUT_MS: '100', LLM_TURN_DEADLINE_MS: '250' });
+  const t0 = Date.now();
+  await assert.rejects(createLlmClient(cfg, slow)!.generate('s', hi));
+  assert.ok(Date.now() - t0 < 1000, 'phải dừng trong trần thời gian của lượt');
+});
+
+test('cấu hình dự phòng thiếu một nửa thì báo lỗi khi khởi động', () => {
+  assert.throws(() => cfgOf({ LLM_FALLBACK_MODEL: 'x' }), /dự phòng/);
+});
+
+test('/api/health mô tả LLM, không lộ khóa', async () => {
+  const ctx = makeCtx({ ...liveEnv, LLM_API_KEY: 'sk-bi-mat' }, { generate: async () => ({ text: 'x', inputTokens: 0, outputTokens: 0 }) });
+  const s = await startServer(ctx);
+  try {
+    const t = await (await fetch(s.base + '/api/health')).text();
+    assert.doesNotMatch(t, /sk-bi-mat/);
+    assert.equal(JSON.parse(t).llm.model, 'main');
+    assert.deepEqual(describeLlm(makeCtx().cfg), { mode: 'mock' });
+  } finally { s.close(); }
+});
+
+test('quickReplies theo bước đặt phòng', async () => {
+  const ctx = makeCtx();
+  let r = await say(ctx, null, 'Mình muốn đặt phòng');
+  assert.deepEqual(r.quickReplies, ['Hủy đặt phòng']);
+  r = await say(ctx, r.conversationId, '15/6 đến 17/6');
+  assert.equal(r.quickReplies[0], '1 khách');
+  r = await say(ctx, r.conversationId, '2 khách');
+  assert.deepEqual(r.quickReplies, ['Đồng ý', 'Không']);
+  r = await say(ctx, r.conversationId, 'Không');
+  assert.deepEqual(r.quickReplies, []);
+  const plain = await say(ctx, null, 'giá phòng Mây');
+  assert.deepEqual(plain.quickReplies, []);
+});

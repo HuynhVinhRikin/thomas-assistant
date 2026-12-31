@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice">
+<rect width="800" height="560" fill="#eadcc6"/>
+<rect y="400" width="800" height="160" fill="#b98d60"/>
+<g stroke="#00000014" stroke-width="2"><path d="M0 440h800M0 480h800M0 520h800"/></g>
+<rect x="430" y="90" width="270" height="220" rx="6" fill="#7a4e32"/>
+<rect x="444" y="104" width="242" height="192" fill="#bcd3d0"/>
+<rect x="444" y="215" width="242" height="81" fill="#5f8f8c"/><path d="M444 215 C500 190 560 200 686 186 V215Z" fill="#8a9b7f"/>
+<path d="M565 104v192M444 200h242" stroke="#7a4e32" stroke-width="8"/>
+<rect x="60" y="330" width="320" height="90" rx="10" fill="#efe3d0"/><rect x="60" y="300" width="70" height="50" rx="10" fill="#fff8ec"/><rect x="70" y="390" width="300" height="40" fill="#a47148"/>
+<rect x="80" y="210" width="110" height="80" rx="6" fill="#c9a27a" opacity=".85"/>
+<circle cx="740" cy="390" r="0"/>
+<g transform="translate(690 330)"><rect x="-18" y="40" width="36" height="50" rx="4" fill="#a47148"/><circle cy="20" r="34" fill="#5f7a5a"/></g>
+<text x="40" y="520" font-family="Georgia,serif" font-style="italic" font-size="40" fill="#5d4a3a" opacity=".8">Bãi Sau</text>
+</svg>

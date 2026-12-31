@@ -6,3 +6,14 @@ data/*
 node_modules/
 # hồ sơ cá nhân, không public
 thông-tin
+
+# pet-project: chỉ cho phép source, chặn mọi thứ nhạy cảm/sinh ra khi chạy
+pet-project/**/node_modules/
+pet-project/**/.env
+pet-project/**/data/*.sqlite*
+pet-project/**/data/db.json
+pet-project/**/dist/
+pet-project/**/*.log
+pet-project/**/*.pid
+pet-project/**/.DS_Store
+.demo/

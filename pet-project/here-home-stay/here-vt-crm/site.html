@@ -1,0 +1,172 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<title>Here' Vũng Tàu · homestay trên dốc, hướng ra biển</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--bg2:#f3f3f1;--ink:#111;--mute:#6f6f6f;--line:#e4e4e2;--dark:#111}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.7 Raleway,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:inherit;text-decoration:none}:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.wrap{width:min(1240px,90vw);margin:0 auto}
+.up{text-transform:uppercase;letter-spacing:.14em}
+.it{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:400}
+h1,h2{font-weight:300;text-transform:uppercase;letter-spacing:.03em;color:var(--ink);margin:0;line-height:1.15}
+h2{font-size:clamp(34px,4.4vw,58px)}
+.btn{display:inline-block;background:var(--dark);color:#fff;border:0;border-radius:99px;padding:15px 30px;font:600 14px Raleway,sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.btn:hover{background:#333}.btn.line{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.btn.line:hover{background:var(--ink);color:#fff}
+.demo{background:var(--dark);color:#cfcfcf;font-size:12.5px;text-align:center;padding:6px 12px;letter-spacing:.02em}
+/* đầu trang */
+header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid transparent;transition:border-color .2s}
+header.scr{border-color:var(--line)}
+.row1{display:flex;align-items:center;gap:24px;padding:24px 0 16px}
+.logo{display:flex;align-items:center;gap:12px;color:var(--ink)}.logo svg{width:46px;height:46px}
+.logo b{font-weight:500;font-size:32px;letter-spacing:.04em;line-height:1}.logo small{display:block;font-size:11px;letter-spacing:.32em;color:var(--mute);margin-top:4px}
+.row1 .hot{margin-left:auto;font-weight:600;letter-spacing:.1em;font-size:14px}
+nav{display:flex;justify-content:space-between;gap:20px;padding:6px 0 20px;font-weight:600;font-size:14.5px;letter-spacing:.16em;text-transform:uppercase}
+nav a:hover{color:var(--mute)}
+/* hero */
+.hero{position:relative;border-radius:14px;overflow:hidden;height:min(74vh,680px);background:url(/img/photo-bai-dua-desk.jpg) center 40%/cover;display:flex;align-items:flex-end}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 30%,#000c)}
+.hero div{position:relative;padding:0 56px 60px;color:#fff;max-width:880px}
+.hero h1{color:#fff;font-size:clamp(36px,5vw,64px)}.hero p{font-size:18px;margin:14px 0 0;opacity:.9;max-width:620px}
+/* tìm phòng */
+.search{position:relative;margin:-46px auto 0;width:min(1060px,86vw);background:#fff;border-radius:14px;box-shadow:0 18px 50px #0000001f;display:grid;grid-template-columns:1fr 1fr .7fr auto;z-index:2}
+.search label{display:block;padding:16px 24px;border-right:1px solid var(--line);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.search input{display:block;width:100%;border:0;background:none;font:500 17px Raleway,sans-serif;color:var(--ink);padding:4px 0 0;letter-spacing:0}
+.search .btn{margin:12px;border-radius:10px}
+#result{width:min(1060px,86vw);margin:14px auto 0;font-size:15px;min-height:24px;text-align:center}
+#result.err{color:#a5452f}
+section{padding:110px 0 30px}
+.head{display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:start;margin-bottom:56px}
+.head p{margin:0;color:var(--mute);font-size:17.5px;max-width:520px;justify-self:end}
+/* phòng */
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:48px 44px}
+.card .ph{border-radius:12px;aspect-ratio:4/3;background-size:cover;background-position:center;overflow:hidden;position:relative}
+.card .ph span{position:absolute;left:18px;top:18px;background:#fffffff0;color:var(--ink);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:600;letter-spacing:.04em}
+.card .ph span.out{background:var(--dark);color:#fff}
+.card .ph em{position:absolute;right:16px;bottom:16px;background:#000a;color:#fff;font-style:normal;border-radius:99px;padding:3px 12px;font-size:12px;letter-spacing:.04em}
+.card h3{font-size:clamp(30px,2.6vw,42px);margin:22px 0 4px}
+.card p{margin:0;color:var(--mute)}.card .pn{margin-top:4px;font-size:13.5px;line-height:1.5}.card .pr{margin-top:10px;color:var(--ink);font-weight:600;letter-spacing:.04em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips span{border:1px solid var(--line);border-radius:99px;padding:2px 11px;font-size:13px}
+.chips .warn{background:var(--dark);color:#fff;border-color:var(--dark)}
+/* không gian */
+.gal{display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:270px 270px;gap:18px}.gal div{border-radius:12px;background-size:cover;background-position:center}.gal div:first-child{grid-row:span 2}
+.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 44px;margin-top:52px}
+.feat h3{font-size:30px;margin:0 0 4px}.feat p{margin:0;color:var(--mute)}
+.split{display:grid;grid-template-columns:1.1fr 1fr;gap:64px;align-items:center}
+.split .ph{border-radius:12px;aspect-ratio:1/1;background:url(/img/photo-exterior.jpg) center/cover}
+.list{margin:28px 0 32px;border-top:1px solid var(--line)}.list div{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--line)}
+.list .it{font-size:23px}.list b{font-weight:500;color:var(--mute);font-size:14.5px;text-align:right}
+.band{background:var(--bg2);margin-top:110px;padding:100px 0}
+.pol{display:grid;grid-template-columns:repeat(3,1fr);gap:40px 44px}.pol h3{font-size:30px;margin:0 0 8px}.pol p{margin:0;color:var(--mute)}.pol .ask{font-style:italic}
+.chat{position:relative;border-radius:14px;overflow:hidden;background:url(/img/photo-living.jpg) center/cover;color:#fff;text-align:center;padding:96px 30px;margin:110px auto 0}
+.chat:before{content:"";position:absolute;inset:0;background:#000000d0}.chat>*{position:relative}
+.chat h2{color:#fff}.chat p{max-width:640px;margin:16px auto 30px;opacity:.9;font-size:17.5px}.chat .btn{background:#fff;color:#111}
+footer{margin-top:110px;background:var(--dark);color:#bdbdbd;font-size:15px}
+footer .wrap{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:40px;padding:64px 0 34px}footer .logo{color:#fff}footer .logo small{color:#9a9a9a}
+footer h4{margin:0 0 12px;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#fff}footer a{display:block;margin-bottom:6px}footer a:hover{color:#fff}
+.fine{border-top:1px solid #ffffff1f;padding:18px 0 28px;font-size:13px;opacity:.7}
+@media (max-width:960px){nav{overflow-x:auto;justify-content:flex-start;gap:28px}.row1 .hot{display:none}.head,.split{grid-template-columns:1fr}.head p{justify-self:start}.cards{grid-template-columns:1fr}.search{grid-template-columns:1fr 1fr}.search label:nth-child(2){border-right:0}.search .btn{grid-column:span 2}.feat,.pol{grid-template-columns:1fr}.gal{grid-template-columns:1fr 1fr;grid-template-rows:200px 200px 200px}.gal div:first-child{grid-column:span 2;grid-row:auto}.hero div{padding:0 24px 70px}footer .wrap{grid-template-columns:1fr}}
+</style>
+<div class="demo">Trang thử nghiệm trợ lý tư vấn cho Here' Vũng Tàu, không phải trang chính thức. Giá hiển thị là giá tham khảo.</div>
+<header id="hd"><div class="wrap">
+  <div class="row1">
+    <a class="logo" href="#" aria-label="Here' Vũng Tàu, về đầu trang"><svg viewBox="0 0 50 50" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 27 L25 15 L37 27"/><path d="M17 24v9h16v-9"/><path d="M6 39c4 0 5-3 9.5-3s5.5 3 9.5 3 5-3 9.5-3 5.5 3 9.5 3"/></svg>
+      <span><b>here'</b><small>HOMESTAY · VŨNG TÀU</small></span></a>
+    <a class="hot" href="tel:0326088399">0326 088 399</a>
+    <a class="btn" href="#tim-phong">Xem phòng trống</a>
+  </div>
+  <nav aria-label="Mục chính"><a href="#luu-tru">Lưu trú</a><a href="#khong-gian">Không gian</a><a href="#xung-quanh">Xung quanh</a><a href="#chinh-sach">Chính sách</a><a href="#tro-ly">Trợ lý Here</a><a href="#lien-he">Liên hệ</a></nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero" role="img" aria-label="Góc bàn làm việc bên cửa sổ nhìn ra cây xanh"><div>
+    <span class="up" style="font-size:13px;font-weight:600;color:#ddd">444/67 Trần Phú · cách TP.HCM khoảng 2 giờ</span>
+    <h1>Một ngôi nhà nhỏ trên dốc,<br>trước biển, sau núi</h1>
+    <p>Bốn phòng ngủ tông gỗ giữa xóm chài Vũng Tàu, để nghỉ ngơi, đọc sách, xem phim và đi dạo.</p>
+  </div></div>
+</main>
+<form class="search" id="tim-phong" aria-label="Tìm phòng trống">
+  <label>Nhận phòng<input type="date" id="ci" required></label>
+  <label>Trả phòng<input type="date" id="co" required></label>
+  <label>Số khách<input type="number" id="g" min="1" max="10" value="2"></label>
+  <button class="btn">Xem phòng trống</button>
+</form>
+<p id="result" role="status"></p>
+
+<section id="luu-tru"><div class="wrap">
+  <div class="head"><h2>Lưu trú</h2><p>Bốn phòng, mỗi phòng mang tên một bãi biển Vũng Tàu. Cả nhà ở tối đa 10 người. Phòng nào ghi “chờ cập nhật”, Here sẽ bổ sung chi tiết sớm.</p></div>
+  <div class="cards" id="cards"></div>
+</div></section>
+
+<section id="khong-gian"><div class="wrap">
+  <div class="head"><h2>Không gian</h2><p>Tông gỗ, ánh đèn ấm, ít đồ trang trí. Như ở nhà mình, chỉ yên hơn một chút.</p></div>
+  <div class="gal"><div style="background-image:url(/img/photo-bai-truoc.jpg)" role="img" aria-label="Góc phòng ngủ với kệ gỗ và chậu cây"></div><div style="background-image:url(/img/photo-living.jpg)" role="img" aria-label="Phòng khách"></div><div style="background-image:url(/img/photo-kitchen.jpg)" role="img" aria-label="Bếp"></div><div style="background-image:url(/img/photo-laundry.jpg)" role="img" aria-label="Góc giặt sấy"></div><div style="background-image:url(/img/photo-window.jpg)" role="img" aria-label="Góc ghế bên cửa sổ"></div></div>
+  <div class="feat">
+    <div><h3 class="it">Phòng khách</h3><p>Rộng rãi, cho nhóm bạn tụ tập, chuyện trò.</p></div>
+    <div><h3 class="it">Bếp</h3><p>Thoải mái tự nấu nướng.</p></div>
+    <div><h3 class="it">Giặt sấy miễn phí</h3><p>Có sẵn máy giặt và máy sấy.</p></div>
+    <div><h3 class="it">Chỗ để xe</h3><p>Có chỗ cho ô tô và xe máy. Đường vào có dốc, gọi Here trước khi đến.</p></div>
+    <div><h3 class="it">Máy chiếu</h3><p>Ở phòng Bãi Dứa, cho những tối xem phim.</p></div>
+    <div><h3 class="it">4 phòng · 10 người</h3><p>Hợp nhóm bạn hay gia đình muốn ở cùng nhau.</p></div>
+  </div>
+</div></section>
+
+<section id="xung-quanh"><div class="wrap split">
+  <div class="ph" role="img" aria-label="Mặt tiền Here trong hẻm 444 Trần Phú"></div>
+  <div><h2>Xung quanh</h2><p class="it" style="font-size:34px;margin:6px 0 0">Đi bộ, cà phê và hoàng hôn</p>
+    <p style="color:var(--mute);margin:12px 0 0">Nhà nằm giữa xóm chài, phía sau là núi, phía trước hướng ra biển. Hướng nhà không đảm bảo phòng nào cũng thấy biển.</p>
+    <div class="list"><div><span class="it">Trạm Bình Minh</span><b>đi bộ · cà phê, hoàng hôn</b></div><div><span class="it">Bụi Retreat</span><b>đi bộ · cà phê</b></div><div><span class="it">Bãi Dâu · Bãi Dứa</span><b>bãi biển gần nhà</b></div><div><span class="it">Núi Lớn</span><b>phía sau nhà</b></div><div><span class="it">TP.HCM</span><b>khoảng 2 giờ</b></div></div>
+    <a class="btn line" href="https://maps.app.goo.gl/Us3QjnUqMscichWF7?g_st=ic" target="_blank" rel="noopener">Mở Google Maps</a></div>
+</div></section>
+
+<div class="band" id="chinh-sach"><div class="wrap">
+  <div class="head" style="margin-bottom:44px"><h2>Chính sách</h2><p>Mục nào Here chưa công bố, anh chị nhắn @here.vt hoặc gọi 0326 088 399 để được trả lời.</p></div>
+  <div class="pol" id="pol"></div>
+</div></div>
+
+<div class="wrap"><div class="chat" id="tro-ly">
+  <span class="up" style="font-size:13px;font-weight:600;color:#ccc">Trả lời ngay</span>
+  <h2 style="margin-top:10px">Trợ lý Here</h2>
+  <p>Trợ lý xem phòng trống từng đêm, báo giá tham khảo, gửi yêu cầu đặt phòng và chuyển câu hỏi cho chủ nhà. Bấm khung chat ở góc màn hình, hoặc gọi Here.</p>
+  <a class="btn" href="tel:0326088399">Gọi 0326 088 399</a>
+</div></div>
+
+<footer id="lien-he"><div class="wrap">
+  <div><span class="logo"><svg viewBox="0 0 50 50" width="42" height="42" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 27 L25 15 L37 27"/><path d="M17 24v9h16v-9"/><path d="M6 39c4 0 5-3 9.5-3s5.5 3 9.5 3 5-3 9.5-3 5.5 3 9.5 3"/></svg><span><b style="font-size:26px">here'</b><small>HOMESTAY · VŨNG TÀU</small></span></span>
+    <p style="margin:18px 0 0">444/67 Trần Phú, Vũng Tàu. Lối vào trên con dốc trong hẻm 444.<br>0326 088 399 · Instagram @here.vt</p></div>
+  <div><h4>Liên hệ</h4><a href="tel:0326088399">Gọi 0326 088 399</a><a href="https://www.instagram.com/here.vt/" target="_blank" rel="noopener">Instagram @here.vt</a><a href="https://maps.app.goo.gl/Us3QjnUqMscichWF7?g_st=ic" target="_blank" rel="noopener">Google Maps</a></div>
+  <div><h4>Chủ nhà</h4><a href="/crm">Đăng nhập trang quản lý</a></div>
+</div><div class="wrap fine">Website thử nghiệm của Orchexa, không phải trang chính thức của Here. Giá và lịch phòng là dữ liệu demo.</div></footer>
+
+<script>
+const $=i=>document.getElementById(i),vnd=n=>n.toLocaleString("vi-VN")+"đ";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+const dm=s=>s.slice(8,10)+"/"+s.slice(5,7);
+let ROOMS=[];
+function cards(av,nights){
+  $("cards").innerHTML=ROOMS.map(r=>{const a=av?.[r.room_id],img=r.image_url.replace(/^https?:\/\/[^/]+/,"");
+    const badge=a?`<span class="${a.available?"":"out"}">${a.available?"Còn trống":"Đã kín các đêm này"}</span>`:"";
+    const price=a?`<p class="pr">${vnd(a.total)} cho ${nights} đêm · giá tham khảo</p>${a.fits_guests?"":`<p class="pn">Tối đa ${a.max_guests} khách mỗi phòng</p>`}`
+      :`<p class="pr">Từ ${vnd(r.price_weekday)} / đêm · giá tham khảo</p><p class="pn">Ngày thường ${vnd(r.price_weekday)} · Cuối tuần ${vnd(r.price_weekend)} · Lễ ${vnd(r.price_holiday)}</p>`;
+    const body=r.features.length?`<p>${esc(r.summary)}</p><div class="chips">${r.features.map(f=>`<span>${esc(f)}</span>`).join("")}${r.bathroom==="Dùng chung"?`<span class="warn">Nhà vệ sinh dùng chung</span>`:""}</div>`
+      :`<p>Chi tiết phòng chờ cập nhật: ${esc(r.unconfirmed.join(", ").toLowerCase())}.</p>`;
+    return `<article class="card"><div class="ph" style="background-image:url(${esc(img)})" role="img" aria-label="${r.image_note?"Ảnh minh họa":"Ảnh"} phòng ${esc(r.room_name)}">${badge}${r.image_note?"<em>Ảnh minh họa</em>":""}</div><h3 class="it">${esc(r.room_name)}</h3>${body}${price}</article>`}).join("");
+}
+const vn=(n=0)=>new Date(Date.now()+7*36e5+n*864e5).toISOString().slice(0,10);
+{const d=new Date(Date.now()+7*36e5),add=((5-d.getUTCDay()+7)%7)||7;$("ci").value=vn(add);$("co").value=vn(add+1);$("ci").min=$("co").min=vn()}
+$("ci").onchange=()=>{if($("co").value<=$("ci").value){const d=new Date($("ci").value);d.setUTCDate(d.getUTCDate()+1);$("co").value=d.toISOString().slice(0,10)}};
+$("tim-phong").onsubmit=async e=>{e.preventDefault();const r=$("result");r.className="";r.textContent="Đang xem lịch phòng…";
+  try{const res=await fetch(`/public/availability?check_in=${$("ci").value}&check_out=${$("co").value}&guests=${$("g").value}`),d=await res.json();
+    if(!res.ok){r.className="err";r.textContent=(d.error?.message||"Chưa xem được lịch").replace(/ Nói với khách.*$/,"");cards();return}
+    const av=Object.fromEntries(d.results.map(x=>[x.room_id,x])),ok=d.results.filter(x=>x.available).length;
+    r.textContent=ok?`${ok} phòng còn trống cho ${d.nights} đêm (${dm(d.check_in)} → ${dm(d.check_out)}). Lịch chỉ để tham khảo, nhắn trợ lý Here để gửi yêu cầu đặt.`:"Cả 4 phòng đều kín các đêm này. Thử ngày khác hoặc hỏi trợ lý Here.";
+    cards(av,d.nights);$("luu-tru").scrollIntoView({behavior:"smooth"});
+  }catch{r.className="err";r.textContent="Mất kết nối, vui lòng thử lại."}};
+addEventListener("scroll",()=>$("hd").classList.toggle("scr",scrollY>10),{passive:true});
+fetch("/public/rooms").then(r=>r.json()).then(d=>{ROOMS=d.rooms;cards();
+  $("pol").innerHTML=Object.values(d.policies).map(p=>`<div><h3 class="it">${esc(p.label)}</h3>${p.confirmed?`<p>${esc(p.value)}</p>`:`<p class="ask">Here đang cập nhật. Nhắn @here.vt hoặc gọi 0326 088 399.</p>`}</div>`).join("");
+}).catch(()=>{});
+</script>
+<!-- ORCHEXA_WIDGET -->
+</html>

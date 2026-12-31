@@ -1,0 +1,15 @@
+{
+  "name": "[Tên homestay]",
+  "address": null,
+  "description": "",
+  "greeting": "Xin chào! Em là trợ lý của homestay. Anh/chị cần hỏi về phòng, giá hay đặt phòng ạ?",
+  "brandColor": "#0f766e",
+  "contact": { "phone": null, "zaloUrl": null },
+  "checkInTime": null,
+  "checkOutTime": null,
+  "rooms": [
+    { "id": "room-01", "name": "[Tên phòng 1]", "maxGuests": null, "priceFromVnd": null, "amenities": [], "description": "", "photos": [] }
+  ],
+  "policies": { "cancellation": "", "extraGuests": "", "children": "", "pets": "", "deposit": "" },
+  "faq": []
+}

@@ -3,100 +3,131 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Thomas — Nguyễn Huỳnh Vinh · Engineer · Product Builder · AI Enthusiast</title>
-<meta name="description" content="Thomas (Nguyễn Huỳnh Vinh) — Engineer, Product Builder, AI Enthusiast. Hơn 7 năm làm phần mềm, hiện xây dựng sản phẩm AI tại Orchexa.">
+<title>Thomas — Nguyễn Huỳnh Vinh · Product Builder · AI cho doanh nghiệp</title>
+<meta name="description" content="Thomas (Nguyễn Huỳnh Vinh) — hơn 7 năm làm phần mềm, hiện xây dựng sản phẩm AI giúp doanh nghiệp tại Orchexa.">
 <meta property="og:title" content="Thomas — Nguyễn Huỳnh Vinh">
-<meta property="og:description" content="Engineer · Product Builder · AI Enthusiast">
+<meta property="og:description" content="Product Builder · AI cho doanh nghiệp">
 <meta property="og:image" content="assets/thomas-orchexa.jpg">
 <style>
-  :root{--bg:#0f1115;--card:#171a21;--line:#262a33;--text:#eceef2;--muted:#9aa1ae;--accent:#7c9cff;--accent2:#ffb86b}
+  :root{
+    --bg:#ffffff;--soft:#f5f8fc;--warm:#fff7ec;
+    --ink:#14233b;--text:#3d4b63;--muted:#6b778c;
+    --line:#e3e9f2;
+    --brand:#1f6feb;--brand-dark:#1757c0;--brand-soft:#e8f0fe;
+    --sun:#f59e0b;--sun-soft:#fff1d6;
+    --shadow:0 10px 30px -12px rgba(20,35,59,.18);
+  }
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.65}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;-webkit-font-smoothing:antialiased}
   a{color:inherit;text-decoration:none}
   img{display:block;max-width:100%}
-  .wrap{max-width:1000px;margin:0 auto;padding:0 24px}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+  h1,h2,h3{color:var(--ink)}
 
-  nav{position:sticky;top:0;z-index:10;background:rgba(15,17,21,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-  nav .wrap{display:flex;justify-content:space-between;align-items:center;height:60px}
-  .logo{font-weight:700;letter-spacing:.3px}
-  .logo span{color:var(--accent)}
-  nav ul{display:flex;gap:24px;list-style:none;font-size:15px;color:var(--muted)}
-  nav ul a:hover{color:var(--text)}
+  /* Nav */
+  nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;justify-content:space-between;align-items:center;height:68px}
+  .logo{font-weight:800;font-size:20px;color:var(--ink);letter-spacing:-.3px}
+  .logo span{color:var(--brand)}
+  nav ul{display:flex;gap:28px;list-style:none;font-size:15px;color:var(--muted);align-items:center}
+  nav ul a:hover{color:var(--brand)}
+  nav .nav-cta{background:var(--brand);color:#fff;padding:9px 20px;border-radius:999px;font-weight:600}
+  nav ul a.nav-cta:hover{color:#fff;background:var(--brand-dark)}
 
-  .hero{padding:90px 0 80px;display:grid;grid-template-columns:1.3fr 1fr;gap:56px;align-items:center}
-  .hello{color:var(--accent2);font-weight:600;margin-bottom:12px}
-  h1{font-size:clamp(38px,6.5vw,64px);line-height:1.08;letter-spacing:-1.5px}
-  h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .role{margin-top:14px;font-size:18px;color:var(--accent);font-weight:600}
-  .lead{margin-top:18px;color:var(--muted);font-size:18px;max-width:540px}
-  .cta{margin-top:30px;display:flex;gap:12px;flex-wrap:wrap}
-  .btn{padding:12px 22px;border-radius:999px;font-weight:600;border:1px solid var(--line);transition:.2s}
-  .btn.primary{background:var(--accent);color:#0b0d12;border-color:var(--accent)}
-  .btn:hover{transform:translateY(-2px)}
-  .portrait{border-radius:28px;overflow:hidden;border:1px solid var(--line);aspect-ratio:4/5;box-shadow:0 30px 80px -30px rgba(124,156,255,.35)}
+  /* Buttons */
+  .cta{margin-top:32px;display:flex;gap:12px;flex-wrap:wrap}
+  .btn{padding:13px 26px;border-radius:999px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);transition:.2s}
+  .btn:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+  .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .btn.primary:hover{background:var(--brand-dark)}
+
+  /* Hero */
+  .hero-bg{background:linear-gradient(180deg,var(--brand-soft) 0%,#fff 100%)}
+  .hero{padding:84px 0 72px;display:grid;grid-template-columns:1.25fr 1fr;gap:56px;align-items:center}
+  .badge{display:inline-block;background:#fff;border:1px solid var(--line);color:var(--brand);font-weight:600;font-size:14px;padding:6px 14px;border-radius:999px;margin-bottom:20px}
+  h1{font-size:clamp(34px,5.6vw,56px);line-height:1.12;letter-spacing:-1.2px}
+  h1 em{font-style:normal;color:var(--brand)}
+  .lead{margin-top:20px;font-size:19px;color:var(--text);max-width:540px}
+  .portrait{border-radius:28px;overflow:hidden;aspect-ratio:4/5;box-shadow:0 30px 60px -25px rgba(31,111,235,.4);border:6px solid #fff}
   .portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;padding-bottom:72px}
-  .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;text-align:center}
-  .stat b{display:block;font-size:30px;letter-spacing:-.5px;color:var(--accent2)}
+  /* Stats */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;padding:8px 0 72px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center;box-shadow:var(--shadow)}
+  .stat b{display:block;font-size:32px;color:var(--brand);letter-spacing:-.5px}
   .stat span{color:var(--muted);font-size:14px}
 
-  section{padding:76px 0;border-top:1px solid var(--line)}
-  h2{font-size:32px;letter-spacing:-.5px;margin-bottom:8px}
-  .sub{color:var(--muted);margin-bottom:36px;max-width:620px}
-  p.body{max-width:700px;color:#c9cdd6;margin-bottom:14px}
+  /* Sections */
+  section{padding:84px 0}
+  section.alt{background:var(--soft)}
+  .eyebrow{color:var(--sun);font-weight:700;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px}
+  h2{font-size:clamp(28px,4vw,38px);letter-spacing:-.6px;margin-bottom:12px;line-height:1.2}
+  .sub{color:var(--muted);font-size:17px;margin-bottom:44px;max-width:640px}
 
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
-  .card h3{font-size:18px;margin-bottom:6px}
-  .card p{color:var(--muted);font-size:15px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:var(--shadow)}
+  .card h3{font-size:19px;margin-bottom:8px}
+  .card p{color:var(--text);font-size:15.5px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+  .ico{width:48px;height:48px;border-radius:14px;background:var(--brand-soft);display:grid;place-items:center;font-size:24px;margin-bottom:16px}
+  .ico.sun{background:var(--sun-soft)}
 
-  .timeline{position:relative;max-width:720px;border-left:2px solid var(--line);margin-left:8px}
-  .step{position:relative;padding:0 0 30px 28px}
+  /* About */
+  .about{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+  .about p{margin-bottom:16px;font-size:17px}
+
+  /* Timeline */
+  .timeline{position:relative;max-width:760px;border-left:2px solid var(--line);margin-left:8px}
+  .step{position:relative;padding:0 0 34px 32px}
   .step:last-child{padding-bottom:0}
-  .step::before{content:"";position:absolute;left:-7px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--bg)}
-  .step.now::before{background:var(--accent2)}
-  .step small{color:var(--accent2);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:1px}
-  .step h3{font-size:19px;margin:2px 0 4px}
-  .step p{color:var(--muted);font-size:15px}
+  .step::before{content:"";position:absolute;left:-9px;top:6px;width:16px;height:16px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 5px var(--brand-soft)}
+  .step.now::before{background:var(--sun);box-shadow:0 0 0 5px var(--sun-soft)}
+  .step small{color:var(--brand);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+  .step.now small{color:var(--sun)}
+  .step h3{font-size:20px;margin:2px 0 6px}
+  .step p{color:var(--text);font-size:16px}
 
-  .skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-  .skills .card small{display:block;color:var(--accent);font-weight:700;margin-bottom:10px;font-size:13px;text-transform:uppercase;letter-spacing:1px}
-  .tags{display:flex;flex-wrap:wrap;gap:8px}
-  .tag{padding:5px 12px;border:1px solid var(--line);border-radius:999px;font-size:14px;color:#d5d9e2}
-
-  .milestones{display:grid;grid-template-columns:1.1fr 1fr;gap:32px;align-items:center}
+  /* Milestones */
+  .milestones{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center}
   .milestones ul{list-style:none}
-  .milestones li{padding:10px 0 10px 28px;position:relative;color:#c9cdd6;border-bottom:1px solid var(--line)}
+  .milestones li{padding:12px 0 12px 34px;position:relative;border-bottom:1px solid var(--line)}
   .milestones li:last-child{border:0}
-  .milestones li::before{content:"✦";position:absolute;left:0;color:var(--accent2)}
-  .cert{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#fff}
-  .cert figcaption{background:var(--card);color:var(--muted);font-size:13px;padding:10px 14px}
+  .milestones li::before{content:"✓";position:absolute;left:0;top:12px;width:22px;height:22px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-size:13px;font-weight:700;display:grid;place-items:center}
+  .cert{border-radius:20px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+  .cert figcaption{color:var(--muted);font-size:13px;padding:12px 16px}
 
-  .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:8px}
-  .gallery figure{border-radius:16px;overflow:hidden;border:1px solid var(--line);position:relative;aspect-ratio:1}
+  /* Gallery */
+  .gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
+  .gallery figure{border-radius:20px;overflow:hidden;position:relative;aspect-ratio:1;box-shadow:var(--shadow)}
   .gallery img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
   .gallery figure:hover img{transform:scale(1.05)}
-  .gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:24px 12px 10px;font-size:13px;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+  .gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 12px;font-size:13px;color:#fff;background:linear-gradient(transparent,rgba(20,35,59,.7))}
 
-  .interests{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:32px}
-  .interests .icon{font-size:26px;margin-bottom:8px}
+  /* Quotes */
+  .quotes{display:grid;gap:20px;max-width:780px}
+  blockquote{font-size:clamp(19px,2.6vw,24px);line-height:1.5;letter-spacing:-.2px;padding:6px 0 6px 22px;border-left:4px solid var(--sun);color:var(--ink)}
 
-  .quotes{display:grid;gap:18px;max-width:760px}
-  blockquote{font-size:clamp(20px,3vw,26px);line-height:1.4;letter-spacing:-.3px;padding-left:20px;border-left:3px solid var(--accent2);color:var(--text)}
+  /* Contact */
+  .contact{background:linear-gradient(135deg,var(--brand) 0%,#4a90ff 100%);text-align:center;color:#fff}
+  .contact h2{color:#fff}
+  .contact .sub{margin:0 auto 8px;color:rgba(255,255,255,.9)}
+  .contact .cta{justify-content:center}
+  .contact .btn{border-color:transparent}
+  .contact .btn.primary{background:#fff;color:var(--brand)}
+  .contact .btn.primary:hover{background:var(--soft)}
+  .contact .btn.ghost{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.5)}
 
-  .contact{text-align:center}
-  .contact .sub{margin:0 auto 28px}
-  footer{padding:32px 0;text-align:center;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+  footer{padding:28px 0;text-align:center;color:var(--muted);font-size:14px}
+  footer a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 
-  @media(max-width:760px){
-    .hero{grid-template-columns:1fr;padding-top:50px;gap:36px}
-    .portrait{max-width:340px;aspect-ratio:4/5}
-    .milestones{grid-template-columns:1fr}
+  @media(max-width:800px){
+    .hero,.about,.milestones{grid-template-columns:1fr}
+    .hero{padding-top:44px;gap:36px}
+    .portrait{max-width:340px}
     .gallery{grid-template-columns:repeat(2,1fr)}
-    nav ul{gap:14px;font-size:13px}
-    nav ul li:nth-child(n+5){display:none}
+    nav ul{gap:16px;font-size:14px}
+    nav ul li:nth-child(n+4):not(:last-child){display:none}
+    section{padding:60px 0}
   }
 </style>
 </head>
@@ -106,94 +137,110 @@
   <div class="wrap">
     <a href="#top" class="logo">Thomas<span>.</span></a>
     <ul>
+      <li><a href="#about">Giới thiệu</a></li>
+      <li><a href="#help">Mình giúp được gì</a></li>
       <li><a href="#journey">Hành trình</a></li>
-      <li><a href="#skills">Chuyên môn</a></li>
-      <li><a href="#milestones">Dấu mốc</a></li>
       <li><a href="#life">Ngoài công việc</a></li>
-      <li><a href="#contact">Liên hệ</a></li>
-      <li><a href="/platform">Platform</a></li>
+      <li><a href="#contact" class="nav-cta">Liên hệ</a></li>
     </ul>
   </div>
 </nav>
 
-<header class="wrap hero" id="top">
-  <div>
-    <p class="hello">👋 Xin chào, mình là</p>
-    <h1><em>Thomas</em><br>Nguyễn Huỳnh Vinh</h1>
-    <p class="role">Engineer · Product Builder · AI Enthusiast</p>
-    <p class="lead">Hơn 7 năm làm phần mềm, từ Backend đến Product. Hiện mình đang xây dựng sản phẩm AI tại Orchexa. Ngoài giờ làm việc, mình chạy bộ, tập gym và thích kể chuyện.</p>
-    <div class="cta">
-      <a class="btn primary" href="#journey">Xem hành trình</a>
-      <a class="btn" href="#contact">Kết nối</a>
+<div class="hero-bg">
+  <header class="wrap hero" id="top">
+    <div>
+      <span class="badge">Product Builder · AI cho doanh nghiệp</span>
+      <h1>Biến ý tưởng thành <em>sản phẩm AI</em> doanh nghiệp dùng được</h1>
+      <p class="lead">Mình là Thomas (Nguyễn Huỳnh Vinh). Hơn 7 năm làm phần mềm, từ xây hệ thống đến định hình sản phẩm. Hiện mình đang phát triển các giải pháp AI giúp doanh nghiệp chăm sóc khách hàng tốt hơn tại Orchexa.</p>
+      <div class="cta">
+        <a class="btn primary" href="#contact">Kết nối với mình</a>
+        <a class="btn" href="#journey">Xem hành trình</a>
+      </div>
     </div>
-  </div>
-  <div class="portrait"><img src="assets/thomas-orchexa.jpg" alt="Thomas tại gian hàng Orchexa"></div>
-</header>
+    <div class="portrait"><img src="assets/thomas-orchexa.jpg" alt="Thomas tại gian hàng Orchexa"></div>
+  </header>
+</div>
 
 <div class="wrap stats">
   <div class="stat"><b>7+</b><span>năm làm phần mềm</span></div>
-  <div class="stat"><b>4</b><span>vai trò: Dev · PM · PO · AI</span></div>
+  <div class="stat"><b>4</b><span>lĩnh vực: giáo dục, y tế, bán lẻ, AI</span></div>
+  <div class="stat"><b>10/2026</b><span>báo cáo tại hội thảo quốc tế</span></div>
   <div class="stat"><b>21 km</b><span>Half Marathon</span></div>
-  <div class="stat"><b>2026</b><span>báo cáo hội thảo quốc tế</span></div>
 </div>
 
 <main>
-  <section id="journey">
-    <div class="wrap">
-      <h2>Hành trình</h2>
-      <p class="sub">Từ viết code đến định hình sản phẩm: mỗi bước đều đưa mình lại gần hơn với việc tạo ra giá trị thực.</p>
-      <div class="timeline">
-        <div class="step">
-          <small>Nền tảng</small>
-          <h3>Backend Engineer</h3>
-          <p>Phát triển phần mềm, xây dựng API, thiết kế kiến trúc hệ thống, xử lý dữ liệu và tích hợp hệ thống. Bắt đầu từ năm thứ ba đại học với startup và Full-stack.</p>
-        </div>
-        <div class="step">
-          <small>Mở rộng</small>
-          <h3>AI Engineering</h3>
-          <p>Nghiên cứu và ứng dụng LLM, RAG, AI Agent, Vector Search và Automation vào bài toán thực tế.</p>
-        </div>
-        <div class="step">
-          <small>Chuyển hướng</small>
-          <h3>Product Owner / Product Management</h3>
-          <p>Từ trực tiếp xây dựng kỹ thuật sang phân tích nghiệp vụ, định hình sản phẩm, quản lý triển khai và kiểm chứng chất lượng. Các dự án thuộc giáo dục, y tế, bán lẻ và AI.</p>
-        </div>
-        <div class="step now">
-          <small>Hiện tại</small>
-          <h3>Product &amp; Business tại Orchexa</h3>
-          <p>Phát triển sản phẩm AI cho doanh nghiệp, tìm kiếm khách hàng, đối tác và giải pháp thương mại hóa sản phẩm.</p>
-        </div>
+  <section id="about" class="alt">
+    <div class="wrap about">
+      <div>
+        <p class="eyebrow">Giới thiệu</p>
+        <h2>Người làm sản phẩm hiểu cả kỹ thuật lẫn kinh doanh</h2>
+      </div>
+      <div>
+        <p>Mình bắt đầu bằng việc viết phần mềm, rồi dần chuyển sang lắng nghe doanh nghiệp: họ cần gì, vướng ở đâu, và công nghệ nào thật sự đáng dùng.</p>
+        <p>Nhờ đi qua nhiều vai trò, mình nói được cả ngôn ngữ của đội kỹ thuật lẫn của chủ doanh nghiệp, và giúp hai bên hiểu nhau.</p>
       </div>
     </div>
   </section>
 
-  <section id="skills">
+  <section id="help">
     <div class="wrap">
-      <h2>Chuyên môn</h2>
-      <p class="sub">Một bộ công cụ trải từ hạ tầng đến trải nghiệm khách hàng.</p>
-      <div class="skills">
-        <div class="card"><small>Backend</small><div class="tags"><span class="tag">Node.js</span><span class="tag">TypeScript</span><span class="tag">Express</span><span class="tag">NestJS</span></div></div>
-        <div class="card"><small>Database</small><div class="tags"><span class="tag">MySQL</span><span class="tag">PostgreSQL</span><span class="tag">MongoDB</span><span class="tag">Redis</span><span class="tag">Elasticsearch</span></div></div>
-        <div class="card"><small>System</small><div class="tags"><span class="tag">REST API</span><span class="tag">WebSocket</span><span class="tag">Kafka</span><span class="tag">RabbitMQ</span><span class="tag">Docker</span></div></div>
-        <div class="card"><small>Artificial Intelligence</small><div class="tags"><span class="tag">LLM</span><span class="tag">RAG</span><span class="tag">AI Agent</span><span class="tag">Voice AI</span><span class="tag">Embedding</span><span class="tag">Vector Search</span><span class="tag">MCP</span></div></div>
-        <div class="card"><small>Product</small><div class="tags"><span class="tag">Product Discovery</span><span class="tag">Roadmap</span><span class="tag">Business Analysis</span><span class="tag">UAT</span><span class="tag">UI/UX</span></div></div>
-        <div class="card"><small>Business</small><div class="tags"><span class="tag">Customer Journey</span><span class="tag">CRM</span><span class="tag">Automation</span><span class="tag">Tư vấn giải pháp</span><span class="tag">Phát triển đối tác</span></div></div>
+      <p class="eyebrow">Mình giúp được gì</p>
+      <h2>Từ ý tưởng đến sản phẩm chạy thật</h2>
+      <p class="sub">Những việc mình làm tốt nhất, nói bằng ngôn ngữ của doanh nghiệp.</p>
+      <div class="grid">
+        <div class="card"><div class="ico">🤖</div><h3>Giải pháp AI cho doanh nghiệp</h3><p>Trợ lý ảo trả lời khách hàng, tự động hóa việc lặp lại, giúp đội ngũ tập trung vào việc quan trọng hơn.</p></div>
+        <div class="card"><div class="ico sun">🧭</div><h3>Định hình sản phẩm</h3><p>Tìm đúng bài toán của khách hàng, vạch lộ trình phát triển và kiểm chứng chất lượng trước khi ra mắt.</p></div>
+        <div class="card"><div class="ico">🤝</div><h3>Tư vấn &amp; hợp tác</h3><p>Đồng hành cùng doanh nghiệp chọn giải pháp phù hợp, xây dựng quan hệ đối tác và đưa sản phẩm ra thị trường.</p></div>
+        <div class="card"><div class="ico sun">🛠️</div><h3>Nền tảng kỹ thuật vững</h3><p>Hơn 7 năm xây dựng hệ thống, nên mình biết điều gì làm được, điều gì tốn kém và điều gì nên tránh.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DỰ ÁN: chờ anh gửi link, sẽ thêm section id="projects" ở đây -->
+
+  <section id="journey" class="alt">
+    <div class="wrap">
+      <p class="eyebrow">Hành trình</p>
+      <h2>Từ viết code đến định hình sản phẩm</h2>
+      <p class="sub">Mỗi bước đều đưa mình lại gần hơn với việc tạo ra giá trị thực cho khách hàng.</p>
+      <div class="timeline">
+        <div class="step">
+          <small>Nền tảng</small>
+          <h3>Kỹ sư phần mềm</h3>
+          <p>Xây dựng hệ thống, kết nối dữ liệu và dịch vụ cho nhiều loại sản phẩm. Bắt đầu từ năm thứ ba đại học với startup.</p>
+        </div>
+        <div class="step">
+          <small>Mở rộng</small>
+          <h3>Ứng dụng AI vào bài toán thực tế</h3>
+          <p>Nghiên cứu và đưa các công nghệ AI mới vào công việc hằng ngày của doanh nghiệp.</p>
+        </div>
+        <div class="step">
+          <small>Chuyển hướng</small>
+          <h3>Quản lý sản phẩm</h3>
+          <p>Chuyển từ trực tiếp làm kỹ thuật sang phân tích nhu cầu, định hình sản phẩm và quản lý triển khai, trong các dự án giáo dục, y tế, bán lẻ và AI.</p>
+        </div>
+        <div class="step now">
+          <small>Hiện tại</small>
+          <h3>Sản phẩm &amp; kinh doanh tại Orchexa</h3>
+          <p>Phát triển sản phẩm AI cho doanh nghiệp, tìm kiếm khách hàng, đối tác và hướng thương mại hóa.</p>
+        </div>
       </div>
     </div>
   </section>
 
   <section id="milestones">
     <div class="wrap">
-      <h2>Dấu mốc</h2>
-      <p class="sub">Vài cột mốc trên đường đi, nhỏ thôi nhưng mình nhớ.</p>
+      <p class="eyebrow">Dấu mốc</p>
+      <h2>Vài cột mốc trên đường đi</h2>
+      <p class="sub">Nhỏ thôi, nhưng mình nhớ.</p>
       <div class="milestones">
         <ul>
           <li>Năm hai đại học: đạt giải Ba trong một cuộc thi.</li>
-          <li>Năm ba: bắt đầu tham gia startup và phát triển Full-stack.</li>
-          <li>Từng đảm nhận Developer, Backend Engineer, Project Manager và Product Owner.</li>
+          <li>Năm ba: bắt đầu tham gia startup.</li>
+          <li>Từng đảm nhận nhiều vai trò: lập trình viên, kỹ sư, quản lý dự án và quản lý sản phẩm.</li>
           <li>Tham gia các dự án giáo dục, y tế, bán lẻ và AI.</li>
           <li>10/2026: báo cáo tại hội thảo quốc tế <i>Bridging Chemistry and Physics for Innovation</i> (Hà Nội).</li>
-          <li>Hiện xây dựng và phát triển sản phẩm AI tại Orchexa.</li>
+          <li>Hiện phát triển sản phẩm AI tại Orchexa.</li>
         </ul>
         <figure class="cert">
           <img src="assets/certificate.jpg" alt="Giấy chứng nhận báo cáo tại hội thảo quốc tế Bridging Chemistry and Physics for Innovation" loading="lazy">
@@ -203,29 +250,31 @@
     </div>
   </section>
 
-  <section id="life">
+  <section id="life" class="alt">
     <div class="wrap">
-      <h2>Ngoài công việc</h2>
-      <p class="sub">Kỷ luật trên đường chạy, sự tò mò với công nghệ, và một chút lãng mạn với câu chữ.</p>
+      <p class="eyebrow">Ngoài công việc</p>
+      <h2>Kỷ luật trên đường chạy, tò mò với cuộc sống</h2>
+      <p class="sub">Những điều giúp mình giữ năng lượng và góc nhìn cân bằng.</p>
       <div class="gallery">
         <figure><img src="assets/trail-1.jpg" alt="Thomas chạy trail" loading="lazy"><figcaption>Trail running</figcaption></figure>
         <figure><img src="assets/trail-2.jpg" alt="Thomas chạy trên đồi cỏ" loading="lazy"><figcaption>Trên đỉnh đồi</figcaption></figure>
         <figure><img src="assets/danang.jpg" alt="Thomas tại giải Swim Bike Run Đà Nẵng" loading="lazy"><figcaption>Đà Nẵng 2025</figcaption></figure>
         <figure><img src="assets/triathlon.jpg" alt="Thomas thi ba môn phối hợp" loading="lazy"><figcaption>Triathlon</figcaption></figure>
       </div>
-      <div class="interests">
-        <div class="card"><div class="icon">🏃</div><h3>Chạy bộ &amp; Gym</h3><p>Tập thể hình, theo dõi sự thay đổi của cơ thể và rèn tính kỷ luật. Từng đăng ký các giải chạy, gồm Half Marathon 21 km.</p></div>
-        <div class="card"><div class="icon">🤖</div><h3>Công nghệ &amp; nghiên cứu AI</h3><p>Thích khám phá công nghệ mới, nghiên cứu khoa học và xây giải pháp ứng dụng cho doanh nghiệp.</p></div>
-        <div class="card"><div class="icon">🎬</div><h3>Anime &amp; kể chuyện</h3><p>Quan tâm hoạt hình, làm phim bằng AI và kể chuyện. Đang ấp ủ một kênh kể chuyện mang tên <b>Tủn</b>.</p></div>
-        <div class="card"><div class="icon">✍️</div><h3>Thơ ca &amp; chiêm nghiệm</h3><p>Thích những câu chữ có chiều sâu, suy ngẫm về cuộc sống, tình cảm và thực hành mindfulness.</p></div>
+      <div class="grid">
+        <div class="card"><div class="ico">🏃</div><h3>Chạy bộ &amp; Gym</h3><p>Rèn thể lực và tính kỷ luật. Từng tham gia các giải chạy, gồm Half Marathon 21 km.</p></div>
+        <div class="card"><div class="ico sun">💡</div><h3>Công nghệ &amp; nghiên cứu</h3><p>Thích khám phá điều mới và biến nó thành giải pháp hữu ích cho doanh nghiệp.</p></div>
+        <div class="card"><div class="ico">🎬</div><h3>Anime &amp; kể chuyện</h3><p>Quan tâm hoạt hình, làm phim bằng AI. Đang ấp ủ một kênh kể chuyện mang tên <b>Tủn</b>.</p></div>
+        <div class="card"><div class="ico sun">✍️</div><h3>Thơ ca &amp; chiêm nghiệm</h3><p>Thích những câu chữ có chiều sâu, suy ngẫm về cuộc sống và thực hành mindfulness.</p></div>
       </div>
     </div>
   </section>
 
   <section id="values">
     <div class="wrap">
-      <h2>Điều mình tin</h2>
-      <p class="sub">Vài câu mình hay nghĩ đến.</p>
+      <p class="eyebrow">Điều mình tin</p>
+      <h2>Vài câu mình hay nghĩ đến</h2>
+      <p class="sub"></p>
       <div class="quotes">
         <blockquote>Không chỉ xây dựng công nghệ, mà còn xây dựng giá trị.</blockquote>
         <blockquote>Trưởng thành không chỉ là đi xa hơn, mà còn là hiểu rõ mình là ai.</blockquote>
@@ -236,18 +285,18 @@
 
   <section id="contact" class="contact">
     <div class="wrap">
-      <h2>Kết nối với mình</h2>
-      <p class="sub">Nếu bạn quan tâm đến AI, sản phẩm hay muốn hợp tác, mình rất vui được trò chuyện.</p>
-      <div class="cta" style="justify-content:center">
+      <h2>Cùng trò chuyện nhé</h2>
+      <p class="sub">Nếu bạn quan tâm đến AI cho doanh nghiệp, sản phẩm hay muốn hợp tác, mình rất vui được kết nối.</p>
+      <div class="cta">
         <a class="btn primary" href="https://www.linkedin.com/in/nguyen-huynh-vinh-2500441ab/" target="_blank" rel="noopener">LinkedIn</a>
-        <a class="btn" href="https://www.facebook.com/vinhvp.huynh/" target="_blank" rel="noopener">Facebook</a>
-        <a class="btn" href="https://orchexa.io" target="_blank" rel="noopener">Khám phá Orchexa</a>
+        <a class="btn ghost" href="https://www.facebook.com/vinhvp.huynh/" target="_blank" rel="noopener">Facebook</a>
+        <a class="btn ghost" href="https://orchexa.io" target="_blank" rel="noopener">Khám phá Orchexa</a>
       </div>
     </div>
   </section>
 </main>
 
-<footer>© <span id="y"></span> Nguyễn Huỳnh Vinh (Thomas) · TP. Hồ Chí Minh</footer>
+<footer>© <span id="y"></span> Nguyễn Huỳnh Vinh (Thomas) · TP. Hồ Chí Minh · <a href="/platform">Dành cho nhà phát triển</a></footer>
 <script>document.getElementById('y').textContent=new Date().getFullYear()</script>
 </body>
 </html>

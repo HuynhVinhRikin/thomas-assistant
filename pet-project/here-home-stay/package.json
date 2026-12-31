@@ -1,0 +1,29 @@
+{
+  "name": "homestay-chat-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Chat agent tối giản cho homestay nhỏ: trang chat, widget nhúng, REST API, admin.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "db:init": "tsx scripts/db-init.ts",
+    "hash-password": "tsx scripts/hash-password.ts",
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  }
+}

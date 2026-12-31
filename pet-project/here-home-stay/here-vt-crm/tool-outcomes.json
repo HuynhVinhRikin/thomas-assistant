@@ -1,0 +1,7 @@
+{
+  "tool_outcomes": {
+    "create_booking": { "event": "appointment.booked", "id": "booking_id", "success": "booking_id", "at": ["result.check_in_at"], "phone": "customer_phone", "name": "customer_name" },
+    "reschedule_booking": { "event": "appointment.rescheduled", "id": "booking_id", "success": "booking_id", "at": ["result.check_in_at"], "phone": "customer_phone", "name": "customer_name" },
+    "cancel_booking": { "event": "appointment.cancelled", "id": "booking_id", "success": "booking_id", "at": ["result.check_in_at"], "phone": "customer_phone", "name": "customer_name" }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "Homestay Demo (DỮ LIỆU MẪU)",
+  "address": "[DEMO] 12 Đường Mẫu, Phường Thử Nghiệm",
+  "description": "[DEMO] Homestay nhỏ 4 phòng, dữ liệu giả dùng để chạy thử. Không phải thông tin thật.",
+  "greeting": "Xin chào! Đây là bản DEMO. Em có thể giúp anh/chị xem phòng, giá và gửi yêu cầu đặt phòng ạ.",
+  "brandColor": "#0f766e",
+  "contact": { "phone": "0900000000", "zaloUrl": "https://zalo.me/0900000000" },
+  "checkInTime": "14:00",
+  "checkOutTime": "12:00",
+  "rooms": [
+    { "id": "room-01", "name": "Phòng Mây", "maxGuests": 2, "priceFromVnd": 500000, "amenities": ["Điều hòa", "Wifi", "Ban công"], "description": "[DEMO] Phòng đôi nhỏ, view vườn.", "photos": [] },
+    { "id": "room-02", "name": "Phòng Gió", "maxGuests": 3, "priceFromVnd": 650000, "amenities": ["Điều hòa", "Wifi", "Bồn tắm"], "description": "[DEMO] Phòng 3 khách, có bồn tắm.", "photos": [] },
+    { "id": "room-03", "name": "Phòng Nắng", "maxGuests": 4, "priceFromVnd": 850000, "amenities": ["Điều hòa", "Wifi", "Bếp nhỏ"], "description": "[DEMO] Phòng gia đình, có bếp nhỏ.", "photos": [] },
+    { "id": "room-04", "name": "Phòng Sao", "maxGuests": 2, "priceFromVnd": null, "amenities": ["Wifi"], "description": "[DEMO] Phòng chưa niêm yết giá.", "photos": [] }
+  ],
+  "policies": {
+    "cancellation": "[DEMO] Hủy trước 3 ngày được hoàn cọc.",
+    "extraGuests": "[DEMO] Phụ thu 100.000đ/khách vượt sức chứa, tùy phòng.",
+    "children": "[DEMO] Trẻ dưới 6 tuổi miễn phí.",
+    "pets": "",
+    "deposit": "[DEMO] Cọc 30% khi chủ xác nhận."
+  },
+  "faq": [
+    { "question": "Homestay có chỗ đậu xe không?", "answer": "[DEMO] Có chỗ đậu xe máy miễn phí, ô tô vui lòng liên hệ chủ nhà." },
+    { "question": "Có bữa sáng không?", "answer": "[DEMO] Có bữa sáng nhẹ, 50.000đ/người." }
+  ]
+}

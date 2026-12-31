@@ -33,3 +33,25 @@ cd /opt/thomas && sudo -u thomas npm run admin:set && sudo -u thomas npm run mod
 
 Chưa có `DEPLOY_HOST` thì job deploy tự bỏ qua, CI vẫn chạy bình thường.
 Nên đặt HTTPS (Cloudflare Tunnel / nginx) trước server vì có đăng nhập bằng password.
+
+## Demo homestay trên server (landing + agent + platform)
+
+**DNS (Cloudflare)** — 3 bản ghi **A**, Target = IP server, Proxied bật:
+
+| Name | Target |
+|---|---|
+| `herevt-demo` | `<IP_SERVER>` |
+| `herevt-chat` | `<IP_SERVER>` |
+| `api` | `<IP_SERVER>` |
+
+Cloudflare → SSL/TLS → **Full (strict)**. Trên server cài Caddy rồi dùng [deploy/Caddyfile](deploy/Caddyfile) (chia tên miền về đúng cổng).
+
+**Biến môi trường trên server:**
+
+| Dịch vụ | Biến |
+|---|---|
+| Platform `.env` | `TRUST_PROXY=1` |
+| Homestay agent `.env` | `APP_ORIGIN=https://herevt-chat.v-servia.id.vn`<br>`WIDGET_ALLOWED_ORIGINS=https://herevt-demo.v-servia.id.vn`<br>`LLM_BASE_URL=http://127.0.0.1:3000/v1` (gọi nội bộ, không ra internet)<br>`TRUST_PROXY=true`, `SECURE_COOKIES=true`, `PORT=3200` |
+| Landing `here-vt-crm/.env` | `PORT=3314`, `PUBLIC_URL=https://herevt-demo.v-servia.id.vn`, `WIDGET_ORIGIN=https://herevt-chat.v-servia.id.vn` |
+
+Link gửi khách: `https://herevt-demo.v-servia.id.vn`. Khi bán API cho khách ngoài: `https://api.v-servia.id.vn/v1` + key riêng.

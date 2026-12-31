@@ -27,8 +27,9 @@ async function readJson(req) {
 const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
 const safeEq = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const isAdmin = (req) => { if (auth.hasSession(req)) return true; const t = bearer(req); return !!t && safeEq(t, config.adminToken); };
-const ip = (req) => req.socket.remoteAddress || '?';
-const secure = (req) => req.headers['x-forwarded-proto'] === 'https';
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const ip = (req) => (TRUST_PROXY && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())) || req.socket.remoteAddress || '?';
+const secure = (req) => TRUST_PROXY && req.headers['x-forwarded-proto'] === 'https';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 
@@ -155,7 +156,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(config.port, () => {
+server.listen(config.port, process.env.HOST || '0.0.0.0', () => {
   console.log(`Thomas platform  → http://localhost:${config.port}/platform`);
   console.log(`Model: ${config.model}  |  Ollama: ${config.ollamaUrl}`);
   console.log(auth.isConfigured() ? 'Đăng nhập /platform: đã cấu hình tài khoản.' : '⚠ Chưa có tài khoản — chạy: npm run admin:set (trang /platform sẽ không đăng nhập được)');

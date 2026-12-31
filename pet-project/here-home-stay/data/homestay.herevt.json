@@ -1,0 +1,97 @@
+{
+  "name": "Here Vũng Tàu",
+  "address": "444/67 Trần Phú, Vũng Tàu. Lối vào nằm trên con dốc trong hẻm 444 Trần Phú.",
+  "description": "Nhà nằm giữa khu dân cư xóm chài, phía sau là núi, phía trước hướng ra biển. Nội thất tông gỗ, ánh sáng ấm, ít đồ trang trí. Hợp với khách thích nghỉ ngơi, đọc sách, xem phim, đi dạo. Hướng nhà không đảm bảo phòng nào cũng nhìn thấy biển. Phòng khách rộng cho nhóm bạn tụ tập, có bếp, máy giặt và máy sấy dùng miễn phí. Bản DEMO: giá và sức chứa là số mẫu.",
+  "greeting": "Xin chào! Em là trợ lý của Here Vũng Tàu (bản DEMO). Anh/chị cần xem phòng, giá hay đặt phòng ạ?",
+  "brandColor": "#0f766e",
+  "contact": {
+    "phone": "0326 088 399",
+    "zaloUrl": null
+  },
+  "widget": {
+    "position": "right",
+    "buttonLabel": "Chat với Here",
+    "agentName": "Trợ lý Here",
+    "agentRole": "Hỏi phòng, giá, đặt phòng"
+  },
+  "checkInTime": null,
+  "checkOutTime": null,
+  "rooms": [
+    {
+      "id": "BAI_TRUOC",
+      "name": "Bãi Trước",
+      "maxGuests": 2,
+      "priceFromVnd": 600000,
+      "amenities": [],
+      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ [SỐ MẪU, chưa xác nhận]. Sức chứa là số mẫu.",
+      "photos": []
+    },
+    {
+      "id": "BAI_SAU",
+      "name": "Bãi Sau",
+      "maxGuests": 2,
+      "priceFromVnd": 600000,
+      "amenities": [],
+      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ [SỐ MẪU, chưa xác nhận]. Sức chứa là số mẫu.",
+      "photos": []
+    },
+    {
+      "id": "BAI_DUA",
+      "name": "Bãi Dứa",
+      "maxGuests": 2,
+      "priceFromVnd": 550000,
+      "amenities": [
+        "Máy chiếu",
+        "Bàn làm việc",
+        "Cửa sổ nhìn ra cây xanh",
+        "Giặt sấy miễn phí",
+        "Được dùng phòng khách",
+        "Gần ban công sân thượng"
+      ],
+      "description": "Phòng có máy chiếu và bàn làm việc, cửa sổ nhìn ra cây xanh, gần ban công sân thượng. Dùng nhà vệ sinh chung. View: Cây xanh. WC: Dùng chung. Giá cuối tuần 750.000đ, lễ 950.000đ [SỐ MẪU, chưa xác nhận]. Sức chứa là số mẫu.",
+      "photos": []
+    },
+    {
+      "id": "BAI_DAU",
+      "name": "Bãi Dâu",
+      "maxGuests": 2,
+      "priceFromVnd": 600000,
+      "amenities": [],
+      "description": "Một trong bốn phòng của Here. Chi tiết phòng đang chờ Here xác nhận. Giá cuối tuần 800.000đ, lễ 1.000.000đ [SỐ MẪU, chưa xác nhận]. Sức chứa là số mẫu.",
+      "photos": []
+    }
+  ],
+  "policies": {
+    "cancellation": "",
+    "extraGuests": "",
+    "children": "",
+    "pets": "",
+    "deposit": ""
+  },
+  "faq": [
+    {
+      "question": "Đậu ô tô",
+      "answer": "Có chỗ để ô tô và xe máy. Đường vào có đoạn dốc: đi ô tô thì gọi 0326 088 399 trước để được chỉ lối vào và chỗ đậu."
+    },
+    {
+      "question": "Bếp",
+      "answer": "Có bếp, khách tự nấu nướng được."
+    },
+    {
+      "question": "Thuê nguyên căn",
+      "answer": "Nhà có 4 phòng ngủ, phòng khách và bếp, ở tối đa 10 người. Giá thuê nguyên căn: hỏi Here."
+    },
+    {
+      "question": "Đường đi tới Here như thế nào?",
+      "answer": "Xem mục “way home” trên Instagram @here.vt để tham khảo đường đi. Đi ô tô thì hỏi Here về lối vào và chỗ đậu trước khi đến. Bản đồ: https://maps.app.goo.gl/Us3QjnUqMscichWF7?g_st=ic"
+    },
+    {
+      "question": "Gần nhà có gì chơi, quán cà phê nào?",
+      "answer": "Đi bộ tới Trạm Bình Minh hoặc Bụi Retreat uống cà phê, ngắm hoàng hôn. Có thể tìm hiểu Bãi Dâu, Bãi Dứa, Núi Lớn. Chưa có số đo khoảng cách tới bãi tắm."
+    },
+    {
+      "question": "Từ TP.HCM đi mất bao lâu?",
+      "answer": "Here ước tính khoảng 2 giờ từ TP.HCM; thực tế tùy điểm xuất phát và giao thông."
+    }
+  ]
+}

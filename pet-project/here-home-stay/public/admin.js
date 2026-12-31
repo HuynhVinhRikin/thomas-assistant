@@ -1,0 +1,279 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const tab = $('tab'), msg = $('msg'), acts = $('acts');
+  let data = null, me = null, current = 'home', pending = 0;
+
+  async function api(path, method = 'GET', body) {
+    const r = await fetch('/api' + path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.message || 'Lỗi'); e.status = r.status; throw e; }
+    return j;
+  }
+  const flash = (t, ok = true) => { msg.textContent = t; msg.className = ok ? 'ok' : 'err'; };
+  // el(): mọi chuỗi con đều thành text node (không bao giờ là HTML) nên không có XSS
+  function el(tag, props = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'class') e.className = v;
+      else if (k.includes('-')) e.setAttribute(k, v);
+      else e[k] = v;
+    }
+    for (const k of kids) e.append(k);
+    return e;
+  }
+  const field = (label, input) => el('label', {}, label, input);
+  const card = (title, right, ...body) => el('div', { class: 'card' }, el('div', { class: 'hd' }, el('h3', {}, title), right ? el('span', { class: 'r' }, right) : ''), el('div', { class: 'bd' }, ...body));
+  const txt = (obj, key, ph) => { const i = el('input', { value: obj[key] ?? '', placeholder: ph || '' }); i.oninput = () => { obj[key] = i.value; }; return i; };
+  const txtNull = (obj, key, ph) => { const i = el('input', { value: obj[key] ?? '', placeholder: ph || '' }); i.oninput = () => { obj[key] = i.value.trim() || null; }; return i; };
+  const area = (obj, key) => { const i = el('textarea', { value: obj[key] ?? '' }); i.oninput = () => { obj[key] = i.value; }; return i; };
+  const numNull = (obj, key) => { const i = el('input', { type: 'number', min: 0, value: obj[key] ?? '' }); i.oninput = () => { obj[key] = i.value === '' ? null : Number(i.value); }; return i; };
+  const list = (obj, key, ph) => { const i = el('input', { value: (obj[key] || []).join(', '), placeholder: ph }); i.oninput = () => { obj[key] = i.value.split(',').map((s) => s.trim()).filter(Boolean); }; return i; };
+  const STATUS = { pending: 'Chờ xử lý', contacted: 'Đã liên hệ', closed: 'Đã đóng' };
+  const pill = (s) => el('span', { class: 'pill s-' + s }, STATUS[s] || s);
+
+  async function save() {
+    try { data = await api('/admin/config', 'PUT', data); flash('Đã lưu'); return true; } catch (e) { flash(e.message, false); return false; }
+  }
+  const saveBtn = (label = 'Lưu thay đổi', after) => el('button', { class: 'btn main', onclick: async () => { if (await save() && after) after(); } }, label);
+
+  const PAGES = [
+    ['home', 'Tổng quan', 'Tình hình hôm nay và việc cần làm.'],
+    ['calendar', 'Lịch phòng', 'Các yêu cầu đặt phòng theo từng phòng và ngày. Bấm vào thanh để xem chi tiết. Đây là yêu cầu, chưa phải phòng đã xác nhận.'],
+    ['bookings', 'Yêu cầu đặt phòng', 'Các yêu cầu khách gửi qua chat, chờ chủ nhà xác nhận. Hệ thống không tự xác nhận phòng.'],
+    ['widget', 'Giao diện chat', 'Màu sắc, vị trí và lời chào của khung chat trên website.'],
+    ['info', 'Thông tin', 'Thông tin cơ bản mà trợ lý dùng để trả lời khách.'],
+    ['rooms', 'Phòng', 'Tối đa 4 phòng. Thiếu thông tin nào, trợ lý sẽ nói "chưa có thông tin xác nhận" thay vì đoán.'],
+    ['policy', 'Chính sách', 'Hủy phòng, phụ thu, trẻ em, thú cưng, đặt cọc.'],
+    ['faq', 'Câu hỏi thường gặp', 'Trợ lý ưu tiên trả lời từ các câu này.'],
+    ['embed', 'Nhúng & tích hợp', 'Mã nhúng website, API, webhook và mức dùng hôm nay.'],
+  ];
+  const pageOf = (id) => PAGES.find((p) => p[0] === id);
+
+  const pages = {
+    async home() {
+      const { bookings } = await api('/admin/bookings');
+      const pend = bookings.filter((b) => b.status === 'pending');
+      const u = me.usage;
+      const kpis = el('div', { class: 'kpis' },
+        ...[['Yêu cầu chờ xử lý', pend.length], ['Tin nhắn hôm nay', u.chats], ['Token hôm nay', u.input_tokens + u.output_tokens], ['Chế độ trợ lý', me.mode === 'mock' ? 'DEMO' : 'AI thật']]
+          .map(([l, v]) => el('div', { class: 'kpi' }, el('span', {}, l), el('b', {}, String(v)))));
+      const parts = [];
+      if (pend.length) {
+        const a = el('a', { onclick: () => show('bookings') }, 'Xem ngay');
+        parts.push(el('div', { class: 'warnbox' }, `Có ${pend.length} yêu cầu đặt phòng đang chờ bạn liên hệ. `, a));
+      }
+      parts.push(kpis);
+      parts.push(card('Yêu cầu mới nhất', null, bookingTable(bookings.slice(0, 5), false)));
+      const k = me.integration;
+      parts.push(card('Kết nối', null, el('div', { class: 'muted' },
+        `Google Sheet: ${me.sheets.enabled ? (me.sheets.lastError ? 'LỖI đồng bộ, đang dùng dữ liệu đã lưu' : 'đã kết nối') : 'chưa bật (dữ liệu lưu trên máy chủ)'}`),
+        el('div', { class: 'muted' }, `Webhook đặt phòng: ${k.webhook ? 'đã bật' : 'chưa bật'} · API key cho hệ thống khác: ${k.apiKey ? 'đã bật' : 'chưa bật'}`)));
+      tab.replaceChildren(...parts);
+    },
+
+    async calendar() {
+      const { bookings } = await api('/admin/bookings');
+      const DAY = 86400000, iso = (t) => new Date(t).toISOString().slice(0, 10);
+      const ms = (d) => Date.parse(d + 'T00:00:00Z');
+      const now = new Date(); const today = iso(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      let start = ms(today) - 2 * DAY; const N = 21;
+      const holder = el('div', { class: 'card cal' });
+      const live = bookings.filter((b) => b.status !== 'closed');
+      const rows = [...data.rooms.map((r) => [r.id, r.name]), ['', 'Chưa chọn phòng']];
+      const render = () => {
+        const days = Array.from({ length: N }, (_, i) => start + i * DAY);
+        const head = el('tr', {}, el('th', { class: 'room' }, 'Phòng'), ...days.map((d) => {
+          const dt = new Date(d), wd = dt.getUTCDay();
+          return el('th', { class: (iso(d) === today ? 'today ' : '') + (wd === 0 || wd === 6 ? 'we' : '') }, ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][wd], el('br'), `${dt.getUTCDate()}/${dt.getUTCMonth() + 1}`);
+        }));
+        const trs = rows.map(([rid, name]) => {
+          const mine = live.filter((b) => (b.roomId || '') === rid);
+          const tds = []; let i = 0;
+          while (i < N) {
+            const day = iso(days[i]);
+            const b = mine.find((x) => x.checkIn <= day && day < x.checkOut);
+            if (!b) { tds.push(el('td', {})); i++; continue; }
+            let span = 1; while (i + span < N && iso(days[i + span]) < b.checkOut) span++;
+            tds.push(el('td', { colSpan: span }, el('span', { class: 'bar ' + b.status, onclick: () => openDrawer(b), title: `${b.id} · ${b.checkIn} → ${b.checkOut}` }, b.customerName)));
+            i += span;
+          }
+          return el('tr', {}, el('th', { class: 'room' }, name), ...tds);
+        });
+        holder.replaceChildren(el('div', { class: 'tw' }, el('table', {}, el('thead', {}, head), el('tbody', {}, ...trs))));
+      };
+      const nav = (d) => () => { start += d * DAY; render(); };
+      setActs(el('button', { class: 'btn sm', onclick: nav(-7) }, '← Tuần trước'), el('button', { class: 'btn sm', onclick: () => { start = ms(today) - 2 * DAY; render(); } }, 'Hôm nay'), el('button', { class: 'btn sm', onclick: nav(7) }, 'Tuần sau →'));
+      render();
+      tab.replaceChildren(holder, el('div', { class: 'legend' }, el('span', {}, el('i', { class: 'lg pending' }), 'Chờ xử lý'), el('span', {}, el('i', { class: 'lg contacted' }), 'Đã liên hệ')));
+    },
+
+    async bookings() {
+      const { bookings } = await api('/admin/bookings');
+      let filter = 'all';
+      const holder = el('div', { class: 'card' });
+      const chips = el('div', { class: 'chips' });
+      const render = () => {
+        chips.replaceChildren(...[['all', 'Tất cả'], ...Object.entries(STATUS)].map(([k, l]) => el('button', { class: 'chip', 'aria-pressed': String(filter === k), onclick: () => { filter = k; render(); } }, l)));
+        const rows = filter === 'all' ? bookings : bookings.filter((b) => b.status === filter);
+        holder.replaceChildren(rows.length ? el('div', { class: 'tw' }, bookingTable(rows, true, async () => { pending = (await api('/admin/bookings?status=pending')).bookings.length; renderNav(); })) : el('div', { class: 'bd muted' }, 'Chưa có yêu cầu nào.'));
+      };
+      render();
+      tab.replaceChildren(chips, holder);
+    },
+
+    widget() {
+      const w = data.widget;
+      const pos = el('select', {}, el('option', { value: 'right', selected: w.position === 'right' }, 'Góc dưới bên phải'), el('option', { value: 'left', selected: w.position === 'left' }, 'Góc dưới bên trái'));
+      pos.onchange = () => { w.position = pos.value; };
+      const preview = el('iframe', { src: '/chat.html?embed=1&preview=1', class: 'preview', title: 'Xem trước' });
+      setActs(saveBtn('Lưu và xem lại', () => preview.contentWindow.location.reload()));
+      tab.replaceChildren(el('div', { class: 'split' },
+        el('div', {},
+          card('Giao diện', null,
+            el('p', { class: 'hint' }, 'Áp dụng cho cả nút chat nổi trên website lẫn trang chat. Website không cần sửa mã nhúng.'),
+            field('Màu chủ đạo', Object.assign(txt(data, 'brandColor'), { type: 'color' })),
+            field('Vị trí nút chat trên website', pos),
+            field('Chữ trên nút chat (để trống = nút tròn chỉ có biểu tượng)', txt(w, 'buttonLabel', 'Chat với chúng tôi')),
+            el('label', { class: 'check' }, (() => { const c = el('input', { type: 'checkbox', checked: w.teaser }); c.onchange = () => { w.teaser = c.checked; }; return c; })(), 'Hiện bong bóng chào nhỏ cạnh nút chat (khách đóng thì không hiện lại)')),
+          card('Trợ lý', null,
+            el('div', { class: 'grid2' }, field('Tên trợ lý (để trống = tên homestay)', txt(w, 'agentName')), field('Dòng mô tả dưới tên', txt(w, 'agentRole'))),
+            field('Lời chào đầu chat', area(data, 'greeting')),
+            field('Chữ gợi ý trong ô nhập', txt(w, 'placeholder')),
+            field('Các nút gợi ý nhanh (cách nhau dấu phẩy, tối đa 6)', list(w, 'quickReplies', 'Xem các phòng, Giá phòng bao nhiêu?')))),
+        el('div', { class: 'previewbox' }, el('div', { class: 'hint' }, 'Xem trước (chạy thật, có thể hỏi thử)'), preview)));
+    },
+
+    info() {
+      setActs(saveBtn());
+      tab.replaceChildren(
+        card('Homestay', null, field('Tên homestay', txt(data, 'name')), field('Địa chỉ', txtNull(data, 'address')), field('Giới thiệu', area(data, 'description'))),
+        card('Liên hệ & giờ giấc', null,
+          el('div', { class: 'grid2' }, field('Số điện thoại (hotline)', txtNull(data.contact, 'phone')), field('Liên kết Zalo (https://zalo.me/...)', txtNull(data.contact, 'zaloUrl'))),
+          el('div', { class: 'grid2' }, field('Giờ nhận phòng', txtNull(data, 'checkInTime', '14:00')), field('Giờ trả phòng', txtNull(data, 'checkOutTime', '12:00')))));
+    },
+
+    rooms() {
+      const redraw = () => pages.rooms();
+      const add = el('button', { class: 'btn', onclick: () => { data.rooms.push({ id: 'room-' + String(Date.now()).slice(-5), name: 'Phòng mới', maxGuests: null, priceFromVnd: null, amenities: [], description: '', photos: [] }); redraw(); } }, '+ Thêm phòng');
+      if (data.rooms.length >= 4) add.disabled = true;
+      setActs(add, saveBtn());
+      tab.replaceChildren(...data.rooms.map((r, i) => card(r.name || 'Phòng', null,
+        el('div', { class: 'grid2' }, field('Tên phòng', txt(r, 'name')), field('ID (không đổi sau khi đã có yêu cầu đặt phòng)', txt(r, 'id'))),
+        el('div', { class: 'grid2' }, field('Số khách tối đa', numNull(r, 'maxGuests')), field('Giá tham khảo từ (VNĐ/đêm)', numNull(r, 'priceFromVnd'))),
+        field('Tiện nghi (cách nhau dấu phẩy)', list(r, 'amenities', 'Wifi, Điều hòa')),
+        field('Mô tả', area(r, 'description')),
+        field('Ảnh (URL https, cách nhau dấu phẩy)', list(r, 'photos', 'https://...')),
+        el('div', {}, el('button', { class: 'btn sm danger', onclick: () => { data.rooms.splice(i, 1); redraw(); } }, 'Xóa phòng')))));
+    },
+
+    policy() {
+      const p = data.policies;
+      setActs(saveBtn());
+      tab.replaceChildren(card('Chính sách', null, field('Hủy phòng', area(p, 'cancellation')), field('Phụ thu khách thêm', area(p, 'extraGuests')), field('Trẻ em', area(p, 'children')), field('Thú cưng', area(p, 'pets')), field('Đặt cọc', area(p, 'deposit'))));
+    },
+
+    faq() {
+      const redraw = () => pages.faq();
+      setActs(el('button', { class: 'btn', onclick: () => { data.faq.push({ question: '', answer: '' }); redraw(); } }, '+ Thêm câu hỏi'), saveBtn());
+      tab.replaceChildren(...(data.faq.length ? data.faq.map((f, i) => card(f.question || 'Câu hỏi mới', null, field('Câu hỏi', txt(f, 'question')), field('Trả lời', area(f, 'answer')),
+        el('div', {}, el('button', { class: 'btn sm danger', onclick: () => { data.faq.splice(i, 1); redraw(); } }, 'Xóa')))) : [card('Chưa có câu hỏi nào', null, el('p', { class: 'muted' }, 'Bấm "+ Thêm câu hỏi" để thêm.'))]));
+    },
+
+    embed() {
+      const o = location.origin, k = me.integration, u = me.usage;
+      tab.replaceChildren(
+        card('1. Nút chat nổi (một dòng)', null, el('pre', {}, `<script src="${o}/widget.js" async></script>`), el('p', { class: 'hint' }, 'Dán trước thẻ </body> của website. Màu, vị trí, chữ trên nút chỉnh ở mục "Giao diện chat".')),
+        card('2. Nhúng khung chat (iframe)', null, el('pre', {}, `<iframe src="${o}/chat.html?embed=1" style="width:380px;height:600px;border:0"></iframe>`)),
+        card('Domain được phép', null, el('p', { class: 'muted' }, `WIDGET_ALLOWED_ORIGINS: ${k.origins.join(', ') || '(chưa có)'}. Sửa trong file .env rồi khởi động lại.`)),
+        card('3. REST API cho hệ thống khác', null,
+          el('pre', {}, `POST ${o}/api/chat\n{"conversationId": null, "message": "Giá phòng bao nhiêu?"}\n\nPOST ${o}/api/bookings\nGET  ${o}/api/admin/bookings        (cần API key)\nPATCH ${o}/api/admin/bookings/:id  (cần API key)\n\nHeader: Authorization: Bearer <INTEGRATION_API_KEY>`),
+          el('p', { class: 'muted' }, `API key: ${k.apiKey ? 'đã bật' : 'chưa bật (đặt INTEGRATION_API_KEY trong .env)'} · Webhook: ${k.webhook ? 'đã bật' : 'chưa bật (đặt BOOKING_WEBHOOK_URL)'}`)),
+        card('Mức dùng hôm nay', null, el('p', { class: 'muted' }, `${u.chats} tin nhắn · ${u.input_tokens + u.output_tokens} token`)));
+    },
+  };
+
+  function openDrawer(b) {
+    closeDrawer();
+    const rooms = Object.fromEntries(data.rooms.map((r) => [r.id, r.name]));
+    const st = el('select', {}, ...Object.entries(STATUS).map(([k, l]) => el('option', { value: k, selected: k === b.status }, l)));
+    st.onchange = async () => {
+      try { await api('/admin/bookings/' + b.id, 'PATCH', { status: st.value }); flash('Đã cập nhật'); closeDrawer(); pending = (await api('/admin/bookings?status=pending')).bookings.length; show(current); }
+      catch (e) { flash(e.message, false); }
+    };
+    const dl = el('dl', { class: 'dl' });
+    for (const [k, v] of [['Mã', b.id], ['Ngày ở', `${b.checkIn} → ${b.checkOut}`], ['Số khách', b.guestCount], ['Phòng', rooms[b.roomId] || 'Chưa chọn'], ['Người đặt', b.customerName], ['Liên hệ', b.contact], ['Gửi lúc', new Date(b.createdAt).toLocaleString('vi-VN')]]) dl.append(el('dt', {}, k), el('dd', {}, String(v)));
+    const d = el('div', { id: 'drawer', onclick: (e) => { if (e.target.id === 'drawer') closeDrawer(); } },
+      el('div', { class: 'pn' }, el('div', { class: 'row between' }, el('h2', {}, 'Yêu cầu ' + b.id), el('button', { class: 'btn sm', onclick: closeDrawer }, 'Đóng')), pill(b.status), dl,
+        field('Trạng thái', st), el('p', { class: 'hint' }, 'Khách chưa được xác nhận phòng. Hãy liên hệ khách để chốt phòng trống, giá và đặt cọc.')));
+    document.body.append(d);
+  }
+  const closeDrawer = () => document.getElementById('drawer')?.remove();
+
+  function bookingTable(rows, editable, onChange) {
+    if (!rows.length) return el('div', { class: 'bd muted' }, 'Chưa có yêu cầu nào.');
+    const rooms = Object.fromEntries(data.rooms.map((r) => [r.id, r.name]));
+    const head = el('tr', {}, ...['Mã', 'Ngày ở', 'Khách', 'Phòng', 'Người đặt', 'Liên hệ', 'Trạng thái', ''].map((h) => el('th', {}, h)));
+    const body = rows.map((b) => {
+      let status;
+      if (editable) {
+        status = el('select', {}, ...Object.entries(STATUS).map(([s, l]) => el('option', { value: s, selected: s === b.status }, l)));
+        status.onchange = async () => {
+          try { await api('/admin/bookings/' + b.id, 'PATCH', { status: status.value }); flash('Đã cập nhật'); await pages.bookings(); if (onChange) onChange(); }
+          catch (e) { flash(e.message, false); }
+        };
+      } else status = pill(b.status);
+      const del = editable && b.status === 'closed' ? el('button', { class: 'btn sm danger', onclick: async () => { if (confirm('Xóa yêu cầu này?')) { try { await api('/admin/bookings/' + b.id, 'DELETE'); await pages.bookings(); } catch (e) { flash(e.message, false); } } } }, 'Xóa') : '';
+      return el('tr', { class: 'click', onclick: (e) => { if (!e.target.closest('select,button')) openDrawer(b); } }, el('td', {}, b.id), el('td', {}, `${b.checkIn} → ${b.checkOut}`), el('td', {}, String(b.guestCount)), el('td', {}, rooms[b.roomId] || '-'), el('td', {}, b.customerName), el('td', {}, b.contact), el('td', {}, status), el('td', {}, del));
+    });
+    return el('table', {}, head, ...body);
+  }
+
+  function setActs(...btns) { acts.replaceChildren(...btns); }
+
+  function renderNav() {
+    $('nav').replaceChildren(...PAGES.map(([id, label]) => {
+      const b = el('button', { onclick: () => show(id) }, label);
+      if (id === current) b.setAttribute('aria-current', 'page');
+      if (id === 'bookings' && pending) b.append(el('span', { class: 'cnt' }, String(pending)));
+      return b;
+    }));
+  }
+
+  async function show(name) {
+    current = name; msg.textContent = ''; msg.className = '';
+    const [, title, desc] = pageOf(name);
+    $('pt').textContent = title; $('pd').textContent = desc;
+    setActs(); renderNav();
+    try { await pages[name](); } catch (e) { flash(e.message, false); }
+  }
+
+  $('syncBtn').onclick = async () => {
+    flash('Đang đồng bộ...');
+    try { await api('/admin/sync', 'POST'); me = await api('/admin/me'); data = await api('/admin/config'); flash('Đã đồng bộ với Google Sheet'); show(current); }
+    catch (e) { flash('Đồng bộ lỗi: ' + e.message, false); }
+  };
+  $('logout').onclick = async () => { await api('/admin/logout', 'POST'); location.reload(); };
+  $('loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api('/admin/login', 'POST', { password: $('pw').value }); start(); } catch (err) { $('loginErr').textContent = err.message; }
+  };
+
+  async function start() {
+    try {
+      me = await api('/admin/me'); data = await api('/admin/config');
+      pending = (await api('/admin/bookings?status=pending')).bookings.length;
+    } catch (e) {
+      $('login').hidden = false; $('app').hidden = true;
+      try { $('loginBrand').textContent = (await (await fetch('/api/public/config')).json()).name; } catch { /* giữ chữ mặc định */ }
+      if (e.status && e.status !== 401) $('loginErr').textContent = e.message;
+      return;
+    }
+    $('login').hidden = true; $('app').hidden = false;
+    $('brand').textContent = data.name; document.title = 'Quản lý · ' + data.name;
+    $('modeNote').textContent = (me.mode === 'mock' ? 'Chế độ DEMO (trợ lý trả lời theo dữ liệu mẫu, chưa dùng AI thật). ' : '') +
+      (me.sheets.enabled ? 'Dữ liệu lưu trên Google Sheet' + (me.sheets.lastError ? ' (LỖI đồng bộ)' : me.sheets.lastSyncAt ? ', đồng bộ lần cuối ' + new Date(me.sheets.lastSyncAt).toLocaleTimeString('vi-VN') : '') + '.' : '');
+    $('syncBtn').hidden = !me.sheets.enabled;
+    show(current);
+  }
+  start();
+})();

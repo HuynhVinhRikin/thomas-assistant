@@ -1,0 +1,17 @@
+# Cài Caddy trên server: https://caddyserver.com/docs/install  → sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# Caddy tự xin và gia hạn HTTPS (Let's Encrypt). Cloudflare: SSL/TLS mode = "Full (strict)".
+
+herevt-demo.v-servia.id.vn {
+	reverse_proxy 127.0.0.1:3314          # landing page Here VT (có widget)
+}
+
+herevt-chat.v-servia.id.vn {
+	reverse_proxy 127.0.0.1:3200          # homestay agent: widget.js + /api/chat
+}
+
+# API + trang quản trị Thomas Platform (khách mua API dùng domain này)
+api.v-servia.id.vn {
+	reverse_proxy 127.0.0.1:3000 {
+		flush_interval -1                  # giữ stream (SSE) chạy từng token
+	}
+}
