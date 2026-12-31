@@ -93,3 +93,37 @@ test('quickReplies theo bước đặt phòng', async () => {
   const plain = await say(ctx, null, 'giá phòng Mây');
   assert.deepEqual(plain.quickReplies, []);
 });
+
+test('chế độ AI: nhanh thì thêm /no_think, giới hạn token, bỏ <think>; đổi tức thì; JSON sai bị từ chối', async () => {
+  const { getLlmSettings, saveLlmSettings, tuningOf } = await import('../src/settings.js');
+  const calls: any[] = [];
+  const f = (async (_u: any, init: any) => { calls.push(JSON.parse(init.body)); return ok('<think>nghĩ...</think>Dạ có ạ'); }) as typeof fetch;
+  const ctx = makeCtx(liveEnv);
+  const llm = createLlmClient(cfgOf(), f, undefined, () => tuningOf(getLlmSettings(ctx.db)))!;
+  const r0 = await llm.generate('s', hi);
+  assert.equal(r0.text, 'Dạ có ạ');
+  assert.equal(calls[0].messages.at(-1).content, 'hi');           // mặc định: giữ nguyên
+  saveLlmSettings(ctx.db, { mode: 'fast', model: 'qwen-x', extraBody: '{"enable_thinking": false}' });
+  await llm.generate('s', hi);
+  assert.equal(calls[1].messages.at(-1).content, 'hi /no_think');
+  assert.equal(calls[1].max_tokens, 150);
+  assert.equal(calls[1].model, 'qwen-x');
+  assert.equal(calls[1].enable_thinking, false);
+  saveLlmSettings(ctx.db, { mode: 'thinking', model: '', extraBody: '' });
+  await llm.generate('s', hi);
+  assert.equal(calls[2].messages.at(-1).content, 'hi /think');
+  assert.equal(calls[2].max_tokens, 800);
+  assert.equal(calls[2].model, 'main');
+
+  const s = await startServer(makeCtx());
+  try {
+    const J = { 'content-type': 'application/json' };
+    assert.equal((await fetch(s.base + '/api/admin/llm', { method: 'PUT', headers: J, body: '{}' })).status, 401);
+    const lg = await fetch(s.base + '/api/admin/login', { method: 'POST', headers: J, body: JSON.stringify({ password: (await import('./helpers.js')).PASSWORD }) });
+    const H = { ...J, cookie: lg.headers.get('set-cookie')!.split(';')[0] };
+    assert.equal((await fetch(s.base + '/api/admin/llm', { method: 'PUT', headers: H, body: JSON.stringify({ mode: 'fast', extraBody: 'không phải json' }) })).status, 400);
+    const put = await (await fetch(s.base + '/api/admin/llm', { method: 'PUT', headers: H, body: JSON.stringify({ mode: 'fast' }) })).json();
+    assert.equal(put.mode, 'fast');
+    assert.equal((await (await fetch(s.base + '/api/admin/llm', { headers: H })).json()).mode, 'fast');
+  } finally { s.close(); }
+});

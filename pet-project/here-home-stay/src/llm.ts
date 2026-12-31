@@ -1,4 +1,5 @@
 import type { Config } from './config.js';
+import type { Tuning } from './settings.js';
 
 export interface LlmMessage { role: 'user' | 'assistant'; content: string }
 export interface LlmResult { text: string; inputTokens: number; outputTokens: number }
@@ -39,13 +40,25 @@ export class CircuitBreaker {
   }
 }
 
-async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, system: string, msgs: LlmMessage[], timeoutMs: number): Promise<LlmResult> {
+/** Qwen3: "/no_think" hoặc "/think" ở cuối tin cuối của khách bật/tắt chế độ suy nghĩ; model khác sẽ bỏ qua. */
+function withThinkSwitch(msgs: LlmMessage[], tn: Tuning | null): LlmMessage[] {
+  if (!tn?.thinking || !msgs.length) return msgs;
+  const out = msgs.map((m) => ({ ...m }));
+  const last = out[out.length - 1];
+  if (last.role === 'user') last.content += tn.thinking === 'off' ? ' /no_think' : ' /think';
+  return out;
+}
+
+/** Bỏ phần model tự "suy nghĩ" (<think>...</think>) nếu platform trả lẫn vào nội dung. */
+export const stripThink = (t: string) => t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*?<\/think>/i, '').trim();
+
+async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, system: string, msgs: LlmMessage[], timeoutMs: number, tn: Tuning | null = null): Promise<LlmResult> {
   const signal = AbortSignal.timeout(timeoutMs);
   if (t.provider === 'anthropic') {
     const res = await fetchImpl((t.baseUrl || 'https://api.anthropic.com') + '/v1/messages', {
       method: 'POST', signal,
       headers: { 'content-type': 'application/json', 'x-api-key': t.apiKey, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: t.model, max_tokens: cfg.maxOutputTokens, temperature: cfg.llmTemperature, system, messages: msgs }),
+      body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, system, messages: msgs }),
     });
     if (!res.ok) throw new LlmHttpError(res.status);
     const j: any = await res.json();
@@ -55,12 +68,12 @@ async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, sys
   const res = await fetchImpl((t.baseUrl || 'https://api.openai.com/v1') + '/chat/completions', {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${t.apiKey}` },
-    body: JSON.stringify({ model: t.model, max_tokens: cfg.maxOutputTokens, temperature: cfg.llmTemperature, messages: [{ role: 'system', content: system }, ...msgs] }),
+    body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, messages: [{ role: 'system', content: system }, ...withThinkSwitch(msgs, tn)], ...(tn?.extraBody ?? {}) }),
   });
   if (!res.ok) throw new LlmHttpError(res.status);
   const j: any = await res.json();
   return {
-    text: String(j.choices?.[0]?.message?.content ?? '').trim(),
+    text: stripThink(String(j.choices?.[0]?.message?.content ?? '')),
     inputTokens: j.usage?.prompt_tokens ?? 0,
     outputTokens: j.usage?.completion_tokens ?? 0,
   };
@@ -79,7 +92,7 @@ export function describeLlm(cfg: Config) {
  * Cổng gọi LLM duy nhất. Mỗi lượt: thử model chính (thử lại 1 lần nếu lỗi tạm, 1 lần nếu trả rỗng),
  * không được thì sang model dự phòng (nếu có). Toàn bộ nằm trong trần thời gian của lượt.
  */
-export function createLlmClient(cfg: Config, fetchImpl: typeof fetch = fetch, breaker = new CircuitBreaker()): LlmClient | null {
+export function createLlmClient(cfg: Config, fetchImpl: typeof fetch = fetch, breaker = new CircuitBreaker(), getTuning: () => Tuning | null = () => null): LlmClient | null {
   if (cfg.llmMode !== 'live') return null;
   const targets: Target[] = [{ provider: cfg.llmProvider, model: cfg.llmModel, apiKey: cfg.llmApiKey, baseUrl: cfg.llmBaseUrl }];
   if (cfg.llmFallbackModel) {
@@ -88,9 +101,12 @@ export function createLlmClient(cfg: Config, fetchImpl: typeof fetch = fetch, br
   return {
     async generate(system, messages) {
       const msgs = normalizeMessages(messages);
-      const deadline = Date.now() + cfg.llmTurnDeadlineMs;
+      const tn = getTuning();
+      const deadline = Date.now() + (tn?.deadlineMs ?? cfg.llmTurnDeadlineMs);
       let lastErr: unknown = new Error('LLM không khả dụng');
-      for (const t of targets) {
+      for (const [ti, base] of targets.entries()) {
+        const t = ti === 0 && tn?.model ? { ...base, model: tn.model } : base;
+        const tt = ti === 0 ? tn : null;
         const key = `${t.provider}:${t.model}`;
         if (breaker.isOpen(key)) { lastErr = new Error(`circuit open: ${key}`); continue; }
         let transientLeft = 1;
@@ -100,7 +116,7 @@ export function createLlmClient(cfg: Config, fetchImpl: typeof fetch = fetch, br
           if (remaining <= 0) throw new Error('LLM vượt trần thời gian của lượt');
           let r: LlmResult;
           try {
-            r = await callProvider(t, cfg, fetchImpl, system, msgs, Math.min(cfg.llmTimeoutMs, remaining));
+            r = await callProvider(t, cfg, fetchImpl, system, msgs, Math.min(tt?.timeoutMs ?? cfg.llmTimeoutMs, remaining), tt);
           } catch (e) {
             lastErr = e;
             breaker.fail(key);

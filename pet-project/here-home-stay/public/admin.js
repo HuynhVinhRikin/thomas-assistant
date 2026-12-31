@@ -42,6 +42,7 @@
     ['bookings', 'Yêu cầu đặt phòng', 'Các yêu cầu khách gửi qua chat, chờ chủ nhà xác nhận. Hệ thống không tự xác nhận phòng.'],
     ['chats', 'Hội thoại', 'Khách hỏi gì, tầng nào trả lời (code hay AI) và mất bao lâu. Dùng để sửa kịch bản.'],
     ['scripts', 'Kịch bản', 'Câu trả lời có sẵn cho chào hỏi/cảm ơn/spam, dặn thêm cho AI, và bật tắt việc bỏ qua AI.'],
+    ['llm', 'Chế độ AI', 'Chọn trả lời nhanh hay suy nghĩ kỹ, đổi model và thử tốc độ ngay, không cần vào server.'],
     ['crm', 'Kết nối CRM', 'Nối CRM của homestay để chat và admin xem phòng trống theo lịch thật.'],
     ['kb', 'Knowledge base', 'Cập nhật tri thức cho trợ lý: mỗi lần cập nhật tốn 1 trong số lượt của năm.'],
     ['widget', 'Giao diện chat', 'Màu sắc, vị trí và lời chào của khung chat trên website.'],
@@ -231,6 +232,39 @@
           field('Tin vô nghĩa / spam', area(R, 'spam')),
           field('Không có thông tin (để trống = câu mặc định kèm hotline/Zalo)', area(R, 'unknown'))),
         card('Dặn thêm cho AI', null, el('p', { class: 'hint' }, 'Chỉ áp dụng cho câu phải qua AI. Ví dụ: "Luôn mời khách để lại số điện thoại", "Không hứa giảm giá". AI vẫn không được xác nhận phòng trống.'), field('Hướng dẫn thêm (tối đa 1500 ký tự)', area(sc, 'llmNotes'))));
+    },
+
+    async llm() {
+      const c = await api('/admin/llm');
+      const st = { mode: c.mode, model: c.model, extraBody: c.extraBody };
+      const MODES = [
+        ['fast', 'Nhanh', 'Tắt suy nghĩ, trả lời tối đa ~150 token, chờ tối đa 10 giây rồi chuyển chủ nhà. Hợp chat khách hàng.'],
+        ['balanced', 'Cân bằng', 'Tắt suy nghĩ, trả lời tối đa ~300 token, chờ tối đa 20 giây.'],
+        ['thinking', 'Suy nghĩ kỹ', 'Bật suy nghĩ, trả lời tối đa ~800 token, chờ tối đa 45 giây. Chậm, chỉ dùng khi cần câu trả lời cẩn thận.'],
+        ['default', 'Mặc định (theo file .env)', 'Giữ nguyên cách chạy cũ, không thêm bật/tắt suy nghĩ.'],
+      ];
+      const box = el('div', { class: 'modes' });
+      const draw = () => box.replaceChildren(...MODES.map(([k, l, h]) => el('label', { class: 'check' }, (() => { const r = el('input', { type: 'radio', name: 'llmmode', checked: st.mode === k }); r.onchange = () => { st.mode = k; }; return r; })(), el('span', {}, el('b', {}, l), el('br'), el('span', { class: 'hint' }, h)))));
+      draw();
+      const out = el('div', { class: 'muted' });
+      const test = async () => {
+        out.replaceChildren(el('span', {}, 'Đang thử (nhớ bấm "Lưu" trước nếu vừa đổi chế độ)...'));
+        try {
+          const r = await api('/admin/llm/test', 'POST');
+          const slow = r.ms > 5000;
+          out.replaceChildren(el('div', { class: r.ok && !slow ? 'okbox' : 'warnbox' }, r.ok ? `${(r.ms / 1000).toFixed(1)} giây` + (slow ? ' — chậm hơn 5 giây, thử chế độ "Nhanh".' : ' — ổn.') : 'Lỗi sau ' + (r.ms / 1000).toFixed(1) + ' giây: ' + r.error), r.ok ? el('p', {}, r.reply) : '');
+        } catch (e) { out.replaceChildren(el('div', { class: 'warnbox' }, e.message)); }
+      };
+      const saveB = el('button', { class: 'btn main', onclick: async () => { try { Object.assign(c, await api('/admin/llm', 'PUT', st)); flash('Đã lưu chế độ AI, có hiệu lực ngay'); } catch (e) { flash(e.message, false); } } }, 'Lưu');
+      setActs(saveB);
+      tab.replaceChildren(
+        card('Chế độ trả lời của AI', c.live ? 'AI thật' : 'DEMO (chưa bật AI thật)', box,
+          el('p', { class: 'hint' }, 'Chỉ áp dụng cho câu phải qua AI. Câu chào hỏi, giá, chính sách… vẫn trả ngay không cần AI. Model Qwen3 hiểu lệnh bật/tắt suy nghĩ; model khác sẽ bỏ qua lệnh này.')),
+        card('Model và tham số nâng cao', null,
+          field(`Tên model (để trống = ${c.envModel || 'theo .env'}, nhà cung cấp ${c.provider || '—'}, khóa API ${c.apiKeySet ? 'đã cài' : 'chưa cài'})`, txt(st, 'model', c.envModel)),
+          field('Tham số gửi thêm cho platform (JSON, tùy chọn)', txt(st, 'extraBody', '{"enable_thinking": false}')),
+          el('p', { class: 'hint' }, 'Khóa API và địa chỉ platform vẫn nằm trong file .env (bí mật, không đưa lên trang này). Nếu platform có cờ riêng để tắt suy nghĩ, điền vào ô JSON.')),
+        card('Thử tốc độ', null, el('button', { class: 'btn', onclick: test }, 'Hỏi thử một câu'), out));
     },
 
     async crm() {

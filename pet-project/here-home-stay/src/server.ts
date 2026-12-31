@@ -2,7 +2,8 @@ import './env.js';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
 import { seedIfEmpty } from './knowledge.js';
-import { createLlmClient } from './llm.js';
+import { CircuitBreaker, createLlmClient } from './llm.js';
+import { getLlmSettings, tuningOf } from './settings.js';
 import { createApp } from './app.js';
 import { SheetSync, SheetsClient, loadServiceAccount } from './sheets.js';
 import { purgeOldConversations, type ChatCtx } from './chat.js';
@@ -11,7 +12,7 @@ import { systemClock } from './util.js';
 const cfg = loadConfig();
 const db = openDb(cfg.databasePath);
 seedIfEmpty(db);
-const ctx: ChatCtx = { cfg, db, clock: systemClock, llm: createLlmClient(cfg), sheets: null };
+const ctx: ChatCtx = { cfg, db, clock: systemClock, llm: createLlmClient(cfg, fetch, new CircuitBreaker(), () => tuningOf(getLlmSettings(db))), sheets: null };
 
 if (cfg.googleSheetId) {
   const sheets = new SheetSync(ctx, new SheetsClient(cfg.googleSheetId, loadServiceAccount(cfg)));

@@ -10,7 +10,7 @@ import { HomestaySchema, getHomestay, publicConfig, saveHomestay } from './knowl
 import { describeLlm } from './llm.js';
 import { HttpError } from './util.js';
 import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
-import { CrmSchema, LimitsSchema, ScriptsSchema, effectiveDailyLimit, getCrm, getLimits, getScripts, saveCrm, saveLimits, saveScripts } from './settings.js';
+import { CrmSchema, LimitsSchema, LlmSettingsSchema, PRESETS, getLlmSettings, saveLlmSettings, parseExtraBody, ScriptsSchema, effectiveDailyLimit, getCrm, getLimits, getScripts, saveCrm, saveLimits, saveScripts } from './settings.js';
 import { assertSafeCrmUrl, checkAvailability, testCrm } from './availability.js';
 import { dumpKnowledge, homestayDocs, kbQuota, kbStatus, platformBase } from './kb.js';
 
@@ -142,6 +142,24 @@ export function createApp(ctx: ChatCtx) {
     if (!p.success) throw new HttpError(400, 'invalid_limits', 'Giới hạn phải là số nguyên từ 1 đến 100000, hoặc để trống để dùng mặc định');
     saveLimits(db, p.data);
     res.json({ limit: effectiveDailyLimit(db, cfg.dailyChatLimit), limitDefault: cfg.dailyChatLimit, limitCustom: p.data.dailyChatLimit });
+  }));
+  // ---- Chế độ AI: nhanh / cân bằng / suy nghĩ kỹ, đổi model, thử tốc độ ngay trên admin ----
+  const llmInfo = () => ({ ...getLlmSettings(db), live: cfg.llmMode === 'live', envModel: cfg.llmModel, provider: cfg.llmProvider, apiKeySet: !!cfg.llmApiKey, presets: PRESETS });
+  app.get('/api/admin/llm', requireAdmin, wrap((_req, res) => res.json(llmInfo())));
+  app.put('/api/admin/llm', requireAdmin, wrap((req, res) => {
+    const p = LlmSettingsSchema.safeParse(req.body);
+    if (!p.success) throw new HttpError(400, 'invalid_llm', 'Chế độ AI không hợp lệ');
+    if (p.data.extraBody.trim() && !parseExtraBody(p.data.extraBody)) throw new HttpError(400, 'invalid_llm', 'Tham số thêm phải là một đối tượng JSON, ví dụ {"enable_thinking": false}');
+    saveLlmSettings(db, p.data);
+    res.json(llmInfo());
+  }));
+  app.post('/api/admin/llm/test', requireAdmin, wrap(async (_req, res) => {
+    if (!ctx.llm) throw new HttpError(409, 'llm_off', 'Đang ở chế độ DEMO (không có AI thật) nên không thử được');
+    const t0 = Date.now();
+    try {
+      const r = await ctx.llm.generate('Bạn là trợ lý homestay. Trả lời ngắn gọn bằng tiếng Việt.', [{ role: 'user', content: 'Homestay có chỗ đậu xe không và nhận phòng lúc mấy giờ?' }]);
+      res.json({ ok: true, ms: Date.now() - t0, reply: r.text, outputTokens: r.outputTokens });
+    } catch (e) { res.json({ ok: false, ms: Date.now() - t0, error: (e as Error).message }); }
   }));
   // ---- Knowledge base qua platform: cập nhật = một lần dump (tốn 1 lượt hạn mức năm của API key) ----
   app.get('/api/admin/kb', requireAdmin, wrap(async (_req, res) => {
