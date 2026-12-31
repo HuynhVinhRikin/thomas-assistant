@@ -89,18 +89,32 @@ async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, sys
   if (!res.ok) throw new LlmHttpError(res.status);
   if (onDelta && res.body && /event-stream/.test(res.headers.get('content-type') ?? '')) return readStream(res.body, onDelta);
   const j: any = await res.json();
+  const txt = stripThink(String(j.choices?.[0]?.message?.content ?? ''));
   return {
-    text: stripThink(String(j.choices?.[0]?.message?.content ?? '')),
+    text: j.choices?.[0]?.finish_reason === 'length' ? cutToSentence(txt) : txt,
     inputTokens: j.usage?.prompt_tokens ?? 0,
     outputTokens: j.usage?.completion_tokens ?? 0,
   };
+}
+
+/**
+ * Câu bị cắt vì chạm trần token: lùi về câu trọn vẹn gần nhất (. ! ? … hoặc "ạ" cuối câu) để khách không thấy câu cụt.
+ * Không có chỗ ngắt hợp lý (câu trọn đầu tiên ngắn hơn 30% đoạn) thì giữ nguyên và thêm "…".
+ */
+export function cutToSentence(t: string): string {
+  const s = t.trimEnd();
+  if (!s || /[.!?…]["')\]]*$/.test(s)) return s;
+  const re = /([.!?…]|(?<!\p{L})ạ)["')\]]*(?=\s|$)/gu;
+  let end = -1, m: RegExpExecArray | null;
+  while ((m = re.exec(s))) end = m.index + m[0].length;
+  return end >= s.length * 0.3 ? s.slice(0, end) : s + '…';
 }
 
 /** Đọc SSE kiểu OpenAI. Phần <think>...</think> được giữ lại, không phát ra cho khách. */
 async function readStream(body: ReadableStream<Uint8Array>, onDelta: OnDelta): Promise<LlmResult> {
   const dec = new TextDecoder();
   const reader = body.getReader();
-  let buf = '', raw = '', shown = 0, inTok = 0, outTok = 0;
+  let buf = '', raw = '', shown = 0, inTok = 0, outTok = 0, cut = false;
   const flush = () => {
     // chỉ phát phần ngoài <think>; đang mở <think> mà chưa đóng thì chờ
     const open = raw.lastIndexOf('<think>'), close = raw.lastIndexOf('</think>');
@@ -122,11 +136,13 @@ async function readStream(body: ReadableStream<Uint8Array>, onDelta: OnDelta): P
       if (j.error) throw new Error(String(j.error.message ?? 'stream lỗi'));
       const d = j.choices?.[0]?.delta?.content;
       if (d) { raw += d; flush(); }
+      if (j.choices?.[0]?.finish_reason === 'length') cut = true;
       if (j.usage) { inTok = j.usage.prompt_tokens ?? inTok; outTok = j.usage.completion_tokens ?? outTok; }
     }
   }
   flush();
-  return { text: stripThink(raw), inputTokens: inTok, outputTokens: outTok };
+  const txt = stripThink(raw);
+  return { text: cut ? cutToSentence(txt) : txt, inputTokens: inTok, outputTokens: outTok };
 }
 
 /** Mô tả cấu hình LLM để hiển thị ở /api/health (không có khóa). */

@@ -68,7 +68,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sessionSecret: env.SESSION_SECRET || '',
     maxMessageChars: num(env.MAX_MESSAGE_CHARS, 1200),
     maxHistory: num(env.MAX_CHAT_HISTORY_MESSAGES, 12),
-    maxOutputTokens: num(env.MAX_OUTPUT_TOKENS, 400),
+    maxOutputTokens: num(env.MAX_OUTPUT_TOKENS, 160), // 2–3 câu tiếng Việt; câu bị cắt thì lùi về câu trọn (cutToSentence)
     dailyChatLimit: num(env.DAILY_CHAT_LIMIT, 100),
     maxMessagesPerConversation: num(env.MAX_MESSAGES_PER_CONVERSATION, 60),
     ipRatePerMin: num(env.IP_RATE_LIMIT_PER_MIN, 20),

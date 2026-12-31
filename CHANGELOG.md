@@ -1,5 +1,9 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.4.1
+- Model vector (tìm đoạn liên quan, chấm ý định) được giữ trong RAM theo cùng thông số "Giữ model trong RAM" (mặc định 24h). Trước đây Ollama tắt nó sau 5 phút, khách nhắn sau khi nghỉ phải chờ nạp lại 6–13 giây.
+- `/v1/chat/completions` báo `finish_reason: "length"` khi câu bị cắt vì chạm max_tokens (trước luôn là `stop`), để bên gọi biết mà xử lý.
+
 ## 1.4.0
 - Model theo domain: khách gọi API bằng tên model của ngành, đầu tiên là `thomas-homestay` (tư vấn và đặt phòng homestay). Tên này gói sẵn bộ ý định, câu đệm, và về sau là tiền xử lý trước khi vào LLM; model nền vẫn chọn ở /platform. `/v1/models` liệt kê các domain; `/v1/chat/completions` trả lại đúng tên domain (không lộ model nền); tên `thomas-...` không có thì báo 404 `model_not_found`. Thêm ngành mới ở `lib/domains.js`.
 - `/v1/intent` gửi `model: "thomas-homestay"` mà key chưa có bộ ý định thì Platform tự gắn bộ mẫu homestay: bên khách không phải cài gì.

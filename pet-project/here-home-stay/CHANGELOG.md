@@ -1,5 +1,8 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.2.6
+- Trần câu trả lời của AI mặc định 160 token (trước 400): đủ 2–3 câu, viết nhanh hơn vài giây trên CPU. Câu bị cắt vì chạm trần thì lùi về câu trọn gần nhất, khách không thấy câu cụt. Chỉnh bằng MAX_OUTPUT_TOKENS hoặc chế độ trả lời trong admin.
+
 ## 0.2.5
 - "Chủ home là ai / chủ nhà tên gì / ai quản lý": trả bằng dữ liệu (chủ homestay trực tiếp quản lý, kèm số liên hệ), không để AI bịa; đang đặt phòng thì trả lời rồi hỏi tiếp bước đặt. Câu trả lời này đi trước cache nên câu AI bịa đã cache ("là người dùng của homestay") không còn hiện.
 

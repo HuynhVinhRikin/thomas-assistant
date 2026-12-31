@@ -114,7 +114,7 @@ async function completeChat(req, res, k, t0, mk) {
       usage.record(k.id, r);
       mk({ stage: r.stage, ...fields(r), backend: bk(r.stage), mode, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
       if (!started) { start(); res.write(chunk({ content: r.text })); }
-      res.write(chunk({}, 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, mode, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
+      res.write(chunk({}, r.truncated ? 'length' : 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, mode, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
       res.end();
     } catch (e) {
       if (!started) throw e;
@@ -129,7 +129,7 @@ async function completeChat(req, res, k, t0, mk) {
   mk({ stage: r.stage, ...fields(r), backend: bk(r.stage), mode, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
   json(res, 200, {
     id, object: 'chat.completion', created, model,
-    choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: 'stop' }],
+    choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: r.truncated ? 'length' : 'stop' }], // chạm trần max_tokens thì báo length như OpenAI
     usage: { ...r.usage, total_tokens: r.usage.prompt_tokens + r.usage.completion_tokens },
     thomas: { stage: r.stage, mode, ms: r.ms }, // tầng nào đã trả lời: rules | faq | cache | coalesce | llm
   }, { ...CORS, 'x-pipeline-stage': r.stage });

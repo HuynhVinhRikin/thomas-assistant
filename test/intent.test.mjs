@@ -14,12 +14,12 @@ const DIM = 64;
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
 const vecOf = (t) => { const v = Array(DIM).fill(0); for (const w of fold(t).split(/[^a-z0-9]+/).filter(Boolean)) v[crypto.createHash('md5').update(w).digest()[0] % DIM] += 1; return v; };
 
-let embedCalls = 0;
+let embedCalls = 0, lastEmbed = null;
 const mock = http.createServer(async (req, res) => {
   const parts = []; for await (const c of req) parts.push(c);
   if (req.url === '/api/embed') {
     embedCalls++;
-    const body = JSON.parse(Buffer.concat(parts).toString());
+    const body = JSON.parse(Buffer.concat(parts).toString()); lastEmbed = body;
     res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({ embeddings: body.input.map(vecOf) }));
   }
@@ -146,4 +146,11 @@ test('INT-08 model theo domain: thomas-homestay có trong /v1/models, tự gắn
   assert.equal(bad.status, 404); assert.equal(bad.json.error.code, 'model_not_found');
   const c = await call('POST', '/v1/chat/completions', { key, body: { model: 'thomas-khong-co', messages: [{ role: 'user', content: 'hi' }] } });
   assert.equal(c.status, 404); assert.equal(c.json.error.code, 'model_not_found');
+});
+
+test('INT-09 gọi model vector kèm keep_alive (mặc định 24h) để Ollama không tắt nó sau 5 phút', async () => {
+  const key = await newKey('keep-alive');
+  await call('PUT', '/v1/intent/set', { key, body: SET });
+  await call('POST', '/v1/intent', { key, body: { text: 'giá phòng bao nhiêu' } });
+  assert.equal(lastEmbed.keep_alive, '24h');
 });
