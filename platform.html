@@ -235,7 +235,16 @@
   <section class="card" id="flSec" data-tab="flow">
     <div class="mon-head"><h2 style="margin:0">Pipeline ghép model</h2>
       <div class="row"><select class="sel" id="flPick"></select><button class="btn" id="flNew">Mới</button><button class="btn primary" id="flSave">Lưu</button><button class="btn" id="flDel">Xóa</button></div></div>
-    <p class="muted" style="margin:0 0 10px">Câu khách chạy qua từng cột từ trái sang phải. Các bước <b>cùng một cột chạy song song</b>, cột sau đợi cột trước xong. Trong prompt dùng <code>{{input}}</code> là câu khách, <code>{{mã bước}}</code> là kết quả của bước ở cột trước (bấm vào mã để chép). Bước có thể đặt điều kiện để rẽ nhánh, ví dụ chỉ gọi model lớn khi bước phân loại ra <code>khac</code>. Bước <b>bỏ phiếu</b> lấy câu trả lời được quá nửa số model giống nhau, không thì ra <code>KHONG_THONG_NHAT</code>. Chỉ để thử, không ảnh hưởng chat của khách.</p>
+    <p class="muted" style="margin:0 0 10px">Câu khách chạy qua từng cột từ trái sang phải. Các bước <b>cùng một cột chạy song song</b>, cột sau đợi cột trước xong. Trong prompt dùng <code>{{input}}</code> là câu khách, <code>{{mã bước}}</code> là kết quả của bước ở cột trước (bấm vào mã để chép). Bước có thể đặt điều kiện để rẽ nhánh, ví dụ chỉ gọi model lớn khi bước phân loại ra <code>khac</code>. Bước <b>bỏ phiếu</b> lấy câu trả lời được quá nửa số model giống nhau, không thì ra <code>KHONG_THONG_NHAT</code>. Biến có sẵn khác: <code>{{history}}</code> (vài lượt chat gần nhất), <code>{{system}}</code> (system message khách gửi). Chưa xuất bản thì chỉ để thử; xuất bản thì khách mua API gọi được bằng tên model.</p>
+    <div class="row" style="margin-bottom:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)">
+      <b style="font-size:14px">Model bán qua API</b>
+      <label class="muted" style="display:flex;gap:6px;align-items:center">Tên model <input id="flModel" placeholder="thomas-homestay-v2" style="width:200px;padding:6px 10px"></label>
+      <label class="muted" style="display:flex;gap:6px;align-items:center" title="Bật thì khách gọi được bằng tên model ở /v1/chat/completions"><input id="flPub" type="checkbox" style="width:auto"> Xuất bản</label>
+      <span id="flVer" class="badge"></span>
+      <input id="flDesc" placeholder="Mô tả ngắn cho khách (hiện ở /v1/models)" style="flex:1;min-width:220px;padding:6px 10px">
+      <details style="width:100%"><summary class="muted" style="cursor:pointer;font-size:13px">Luật riêng của model (đứng sau lõi Thomas "trợ lý AI, không phải người thật…", khách không sửa được)</summary><textarea id="flRules" rows="3" style="margin-top:6px" placeholder="vd: Không đoán giá, phòng trống hay tình trạng đơn. Không xác nhận đã đặt phòng."></textarea></details>
+      <p class="muted" style="margin:0;font-size:12px;width:100%">Khách gọi: <code>{"model": "<span id="flModelEx">thomas-…</span>", "messages": [...]}</code>. System message của khách (giọng điệu, dữ liệu) và lịch sử chat chỉ đi vào các bước bật "gửi kèm hội thoại". Kết quả trả về là bước "Kết quả cuối", chọn bước đó thì chữ được stream ra ngay lúc viết. Monitor ghi theo tên model và từng bước.</p>
+    </div>
     <div class="row" style="margin-bottom:10px"><label class="muted" style="display:flex;gap:6px;align-items:center">Tên <input id="flName" style="width:260px;padding:6px 10px"></label><label class="muted" style="display:flex;gap:6px;align-items:center">Kết quả cuối lấy từ <select class="sel" id="flOutput"></select></label><span class="muted" id="flHint"></span></div>
     <div class="fl-canvas" id="flCanvas"></div>
     <h3 class="sh">Chạy thử</h3>
@@ -243,6 +252,7 @@
 phòng bãi dứa bao nhiêu 1 đêm
 chào e
 hủy giúp a cái đơn hôm qua</textarea>
+    <details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:13px">System message của khách khi chạy thử (giả lập Here gửi giọng điệu, dữ liệu phòng)</summary><textarea id="flSys" rows="3" style="margin-top:6px" placeholder="vd: Bạn là trợ lý của Here Vũng Tàu. Xưng em, gọi anh/chị. Phòng Bãi Dứa 550.000đ/đêm…"></textarea></details>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="flRun">▶ Chạy</button><button class="btn" id="flStop" hidden>Dừng</button><span class="muted" id="flMsg"></span></div>
     <p class="muted" style="margin-top:6px">Lưu ý máy chủ chỉ có vài nhân CPU: các bước song song trên Ollama sẽ chia CPU nên mỗi bước chậm hơn khi chạy một mình, và bị giới hạn bởi "Số request model chạy cùng lúc" ở tab Monitor (vượt thì xếp hàng, xem cột "chờ"). Bước dùng Anthropic chạy song song thật.</p>
     <div class="tw" style="margin-top:10px"><table class="fl-res"><thead id="flResHead"></thead><tbody id="flResBody"></tbody></table></div>
@@ -295,6 +305,9 @@ hủy giúp a cái đơn hôm qua</textarea>
     <div class="lg"><span><i style="background:var(--accent)"></i>Trung bình</span><span><i style="background:var(--accent2)"></i>p95 (95% request nhanh hơn mức này)</span><span><i style="background:var(--bad)"></i>Có lỗi</span></div>
     <h2 style="margin:22px 0 8px;font-size:16px">Theo từng API key</h2>
     <div class="tw"><table><thead><tr><th>Key</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p50</th><th class="num">p95</th><th class="num">Chậm nhất</th><th class="num">Qua LLM</th><th class="num">LLM TB</th><th class="num">Lỗi</th><th>Tầng đã trả lời</th></tr></thead><tbody id="monKeys"></tbody></table></div>
+    <h2 style="margin:22px 0 8px;font-size:16px">Theo model Thomas (model bán qua API)</h2>
+    <div class="tw"><table><thead><tr><th>Model</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p50</th><th class="num">p95</th><th class="num">Lỗi</th><th>Từng bước (chạy · TB · p95 · tốc độ viết · model nền)</th></tr></thead><tbody id="monModels"></tbody></table></div>
+    <p class="muted">Model Thomas là tên khách gọi ở <code>model</code>: model domain (thomas-homestay) và model pipeline đã xuất bản. Một lượt khách gọi là một request; các bước bên trong pipeline hiện ở cột cuối, không tính thêm request.</p>
     <h2 style="margin:22px 0 8px;font-size:16px">Theo tầng pipeline</h2>
     <div class="tw"><table><thead><tr><th>Tầng</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p95</th></tr></thead><tbody id="monStages"></tbody></table></div>
     <h3 style="margin:18px 0 6px">Theo chế độ (nhanh / suy nghĩ)</h3>
@@ -565,6 +578,13 @@ async function loadMonitor() {
       const tr = monRow(kb, [k.keyName || k.keyId, { text: k.requests, num: 1 }, { text: fmtMs(k.avg), num: 1 }, { text: fmtMs(k.p50), num: 1 }, { text: fmtMs(k.p95), num: 1, cls: msCls(k.p95) }, { text: fmtMs(k.max), num: 1 }, { text: k.llmRequests, num: 1 }, { text: k.llmRequests ? fmtMs(k.llmAvg) : '—', num: 1 }, { text: k.errors, num: 1, cls: k.errors ? 'slow' : '' }, '']);
       for (const [s, n] of Object.entries(k.stages)) tr.lastChild.append(monEl('span', `${s} ${n}`, 'tag'));
       if (k.keyId !== 'admin') { tr.firstChild.style.cursor = 'pointer'; tr.firstChild.title = 'Bấm để lọc theo key này'; tr.firstChild.onclick = () => { $('monKey').value = k.keyId; loadMonitor(); }; }
+    }
+    const mm = $('monModels'); mm.replaceChildren();
+    if (!(m.models || []).length) monRow(mm, [{ text: 'Chưa có request nào gọi bằng model Thomas trong khoảng này.' }]);
+    for (const x of m.models || []) {
+      const tr = monRow(mm, [x.model, { text: x.requests, num: 1 }, { text: fmtMs(x.avg), num: 1 }, { text: fmtMs(x.p50), num: 1 }, { text: fmtMs(x.p95), num: 1, cls: msCls(x.p95) }, { text: x.errors, num: 1, cls: x.errors ? 'slow' : '' }, '']);
+      for (const st of x.steps) tr.lastChild.append(monEl('div', `${st.step}: ${st.runs} lần · ${fmtMs(st.avg)} · p95 ${fmtMs(st.p95)}${st.tps ? ' · ' + st.tps + ' tok/s' : ''}${st.errors ? ' · ' + st.errors + ' lỗi' : ''} · ${st.models.map((n) => n.replace(/^ollama:/, '')).join(', ')}`, 'muted'));
+      if (!x.steps.length) tr.lastChild.append(monEl('span', 'model domain (không có bước)', 'muted'));
     }
     const bb = $('monBackends'); bb.replaceChildren();
     for (const x of m.backends || []) monRow(bb, [x.backend === 'anthropic' ? 'Anthropic API' : 'Local (Ollama)', { text: x.requests, num: 1 }, { text: fmtMs(x.avg), num: 1 }, { text: fmtMs(x.p50), num: 1 }, { text: fmtMs(x.p95), num: 1 }, { text: fmtMs(x.max), num: 1 }, { text: x.errors, num: 1, cls: x.errors ? 'slow' : '' }]);
@@ -916,7 +936,7 @@ async function tnConvOpen(cid) {
     const w = monEl('div', null, 'tw'); const t = document.createElement('table'); t.style.marginTop = '6px';
     t.innerHTML = '<thead><tr><th>Tầng</th><th class="num">Thời gian</th><th class="num">Chữ đầu tiên</th><th class="num">Token vào / ra</th><th class="num">Đọc prompt</th><th class="num">Viết</th><th class="num">Nạp model</th><th class="num">Tốc độ viết</th></tr></thead>';
     const tb = document.createElement('tbody'); t.append(tb); w.append(t);
-    for (const r of rs) monRow(tb, [r.stage + (r.truncated ? ' (bị cắt)' : '') + (r.status >= 400 ? ' · ' + r.status : ''), { text: fmtMs(r.ms), num: 1, cls: r.status >= 400 ? 'slow' : msCls(r.ms, r.stage) }, { text: tnMs(r.ttfb), num: 1 }, { text: r.promptTokens != null ? `${r.promptTokens} / ${r.completionTokens ?? 0}` : (r.tokens ?? '—'), num: 1 }, { text: tnMs(r.prefillMs), num: 1 }, { text: tnMs(r.decodeMs), num: 1 }, { text: r.loadMs ? fmtMs(r.loadMs) : '—', num: 1, cls: r.loadMs > 1000 ? 'slow' : '' }, { text: r.tps ? r.tps + ' token/s' : '—', num: 1 }]);
+    for (const r of rs) monRow(tb, [(r.stage === 'step' ? '↳ bước ' + r.step + (r.model ? ' · ' + r.model.replace(/^ollama:/, '') : '') : r.stage + (r.domain ? ' · ' + r.domain : '')) + (r.truncated ? ' (bị cắt)' : '') + (r.status >= 400 ? ' · ' + r.status : ''), { text: fmtMs(r.ms), num: 1, cls: r.status >= 400 ? 'slow' : msCls(r.ms, r.stage) }, { text: tnMs(r.ttfb), num: 1 }, { text: r.promptTokens != null ? `${r.promptTokens} / ${r.completionTokens ?? 0}` : (r.tokens ?? '—'), num: 1 }, { text: tnMs(r.prefillMs), num: 1 }, { text: tnMs(r.decodeMs), num: 1 }, { text: r.loadMs ? fmtMs(r.loadMs) : '—', num: 1, cls: r.loadMs > 1000 ? 'slow' : '' }, { text: r.tps ? r.tps + ' token/s' : '—', num: 1 }]);
     return w;
   };
   for (const t of j.turns) {
@@ -1116,7 +1136,7 @@ async function flInit() {
 }
 function flPickRender() {
   const p = $('flPick'); p.replaceChildren();
-  const g1 = el('optgroup', { label: 'Đã lưu' }); fl.saved.forEach((f) => g1.append(el('option', { value: 's:' + f.id, textContent: f.name })));
+  const g1 = el('optgroup', { label: 'Đã lưu' }); fl.saved.forEach((f) => g1.append(el('option', { value: 's:' + f.id, textContent: (f.published ? '● ' + f.model + ' · ' : '') + f.name })));
   const g2 = el('optgroup', { label: 'Mẫu có sẵn' }); fl.presets.forEach((f) => g2.append(el('option', { value: 'p:' + f.preset, textContent: f.name })));
   if (fl.saved.length) p.append(g1); p.append(g2);
   p.value = fl.flow.id ? 's:' + fl.flow.id : fl.flow.preset ? 'p:' + fl.flow.preset : '';
@@ -1127,10 +1147,10 @@ $('flPick').onchange = () => {
   fl.flow = flClone(k === 's' ? fl.saved.find((f) => f.id === id) : fl.presets.find((f) => f.preset === id));
   fl.res = []; flPickRender(); flRender(); flResRender();
 };
-$('flNew').onclick = () => { fl.flow = { name: 'Pipeline mới', columns: [[flNewStep()]], output: null }; fl.res = []; flPickRender(); flRender(); flResRender(); };
+$('flNew').onclick = () => { fl.flow = { name: 'Pipeline mới', columns: [[flNewStep()]], output: null, model: '', published: false, description: '', rules: '' }; fl.res = []; flPickRender(); flRender(); flResRender(); };
 $('flSave').onclick = async () => {
   const body = flClone(fl.flow); delete body.preset; delete body.hint;
-  try { const r = await api('/api/admin/flows', 'PUT', body); fl.flow = flClone(r); const j = await api('/api/admin/flows'); fl.saved = j.flows; flPickRender(); $('flMsg').textContent = '✓ Đã lưu'; }
+  try { const r = await api('/api/admin/flows', 'PUT', body); fl.flow = flClone(r); const j = await api('/api/admin/flows'); fl.saved = j.flows; flPickRender(); flRender(); $('flMsg').textContent = r.published ? `✓ Đã lưu phiên bản ${r.version}. Khách gọi được bằng model "${r.model}".` : '✓ Đã lưu'; }
   catch (e) { $('flMsg').textContent = '✗ ' + e.message; }
 };
 $('flDel').onclick = async () => {
@@ -1138,6 +1158,10 @@ $('flDel').onclick = async () => {
   await api('/api/admin/flows/' + fl.flow.id, 'DELETE'); fl.flow = flClone(fl.presets[0]); await flInit(); $('flMsg').textContent = '✓ Đã xóa';
 };
 $('flName').oninput = () => { fl.flow.name = $('flName').value; };
+$('flModel').oninput = () => { fl.flow.model = $('flModel').value.trim().toLowerCase(); $('flModelEx').textContent = fl.flow.model || 'thomas-…'; };
+$('flPub').onchange = () => { fl.flow.published = $('flPub').checked; };
+$('flDesc').oninput = () => { fl.flow.description = $('flDesc').value; };
+$('flRules').oninput = () => { fl.flow.rules = $('flRules').value; };
 $('flOutput').onchange = () => { fl.flow.output = $('flOutput').value || null; };
 
 function flModelSelect(step) {
@@ -1150,6 +1174,8 @@ function flModelSelect(step) {
 }
 function flRender() {
   const f = fl.flow; $('flName').value = f.name || ''; $('flHint').textContent = f.hint || '';
+  $('flModel').value = f.model || ''; $('flModelEx').textContent = f.model || 'thomas-…'; $('flPub').checked = !!f.published; $('flDesc').value = f.description || ''; $('flRules').value = f.rules || '';
+  const ver = $('flVer'); ver.hidden = !f.id; ver.textContent = f.published ? 'đang bán · phiên bản ' + f.version : 'chưa xuất bản' + (f.version ? ' · phiên bản ' + f.version : ''); ver.className = 'badge ' + (f.published ? 'ok' : '');
   const out = $('flOutput'); out.replaceChildren(el('option', { value: '', textContent: 'bước cuối đã chạy' }));
   flSteps().forEach((s) => out.append(el('option', { value: s.id, textContent: s.name ? s.name + ' (' + s.id + ')' : s.id })));
   out.value = f.output || '';
@@ -1190,6 +1216,8 @@ function flNode(step, earlier, res, onDel) {
     const tp = el('input', { type: 'number', min: 0, max: 2, step: 0.1, value: step.temperature, style: 'width:60px', oninput: () => { step.temperature = +tp.value; } });
     const th = el('input', { type: 'checkbox', checked: !!step.think, style: 'width:auto', onchange: () => { step.think = th.checked; } });
     n.append(el('div', { className: 'fl-row' }, el('label', {}, 'max token', mx), el('label', {}, 'nhiệt độ', tp), el('label', { title: 'Chế độ suy nghĩ (Qwen3, Claude): chính xác hơn, chậm hơn nhiều' }, th, 'suy nghĩ')));
+    const cx = el('input', { type: 'checkbox', checked: step.context === 'chat', style: 'width:auto', onchange: () => { step.context = cx.checked ? 'chat' : 'none'; } });
+    n.append(el('label', { className: 'muted', style: 'font-size:12px;display:flex;gap:6px;align-items:center', title: 'Bật cho bước trả lời khách: gửi kèm lõi Thomas + luật của model + system message của khách + lịch sử chat. Bước phân loại thì để tắt cho nhanh.' }, cx, 'gửi kèm hội thoại + hướng dẫn của khách'));
   } else {
     const box = el('div', { className: 'fl-row' });
     if (!earlier.length) box.append(el('span', { className: 'muted', textContent: 'Cần các bước ở cột trước để bỏ phiếu' }));
@@ -1240,7 +1268,7 @@ $('flRun').onclick = async () => {
   flRender(); flResRender();
   const t0 = performance.now();
   try {
-    const r = await fetch('/api/admin/flows/run', { method: 'POST', credentials: 'same-origin', signal: fl.ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ flow: body, inputs }) });
+    const r = await fetch('/api/admin/flows/run', { method: 'POST', credentials: 'same-origin', signal: fl.ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ flow: body, inputs, system: $('flSys').value }) });
     if (r.status === 401) location.reload();
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error?.message || r.status);
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';

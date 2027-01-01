@@ -19,12 +19,13 @@ import { activeModel, setActiveModel, ensureActive } from './lib/model.js';
 import * as kb from './lib/knowledge.js';
 import * as intent from './lib/intent.js';
 import { presetList } from './lib/intent-presets.js';
-import { resolveDomain, domainList, DomainError, withDomainSystem } from './lib/domains.js';
+import { resolveDomain, domainList, DomainError, withDomainSystem, DOMAINS, CORE_PROMPT } from './lib/domains.js';
 import * as turns from './lib/turns.js';
 import * as tenants from './lib/tenants.js';
 import * as exporter from './lib/export.js';
 import * as flows from './lib/flows.js';
 import { memGb } from './lib/load.js';
+flows.setReserved(() => Object.keys(DOMAINS));
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 
@@ -100,6 +101,8 @@ async function chatCompletions(req, res) {
 
 async function completeChat(req, res, k, t0, mk) {
   const body = await readJson(req);
+  const pf = flows.findPublished(body.model);
+  if (pf) return pipelineChat(req, res, k, t0, (extra) => mk({ domain: pf.model, ...extra }), body, pf);
   let dom;
   try { dom = resolveDomain(body.model); } catch (e) { if (e instanceof DomainError) { mk({ stage: 'error', ms: Date.now() - t0, status: 404 }); return err(res, 404, e.code, e.message, CORS); } throw e; }
   if (dom) { const m0 = mk; mk = (extra) => m0({ domain: dom.id, ...extra }); }
@@ -145,6 +148,62 @@ async function completeChat(req, res, k, t0, mk) {
     usage: { ...r.usage, total_tokens: r.usage.prompt_tokens + r.usage.completion_tokens },
     thomas: { stage: r.stage, mode, ms: r.ms }, // tầng nào đã trả lời: rules | faq | cache | coalesce | llm
   }, { ...CORS, 'x-pipeline-stage': r.stage });
+}
+
+// ---------- Model pipeline (pipeline đã xuất bản, bán qua API) ----------
+/** Gọi model cho một bước pipeline, ghi mỗi bước một dòng Monitor (stage "step", kèm mã bước). */
+function stepChat({ signal, record }) {
+  return async (step, messages, onDelta) => {
+    const backend = step.model === 'anthropic' ? 'anthropic' : 'ollama';
+    const model = backend === 'anthropic' ? llm.modelFor('anthropic') : 'ollama:' + (step.model ? step.model.slice(7) : activeModel());
+    const t0 = Date.now();
+    try {
+      const r = await llm.chatWith(backend, messages, { maxTokens: step.maxTokens, temperature: step.temperature, think: step.think, signal, onDelta, ...(backend === 'ollama' ? { model: model.slice(7) } : {}) });
+      const pt = r.usage?.prompt_tokens || 0, ct = r.usage?.completion_tokens || 0;
+      record({ stage: 'step', step: step.id, backend, model, mode: step.think ? 'thinking' : 'fast', ms: Date.now() - t0, tokens: pt + ct, promptTokens: pt, completionTokens: ct, timing: r.timing, truncated: r.truncated });
+      return { ...r, model };
+    } catch (e) {
+      if (!signal?.aborted) record({ stage: 'step', step: step.id, model, backend, ms: Date.now() - t0, status: e.status || 500 }); // lỗi của một bước, không phải lỗi cả request
+      if (e.code === 'model_missing') e.message = `Model ${model.slice(7)} chưa có trên server. Tải ở tab Monitor.`;
+      throw e;
+    }
+  };
+}
+const pipelineHead = (flow) => `=== QUY TẮC CỦA THOMAS (bắt buộc) ===\n${CORE_PROMPT}${flow.rules ? '\n' + flow.rules : ''}`;
+
+async function pipelineChat(req, res, k, t0, mk, body, flow) {
+  const msgs = (Array.isArray(body.messages) ? body.messages : []).filter((m) => m && typeof m.content === 'string');
+  const last = msgs.at(-1);
+  if (!last || last.role !== 'user' || !last.content.trim()) { mk({ stage: 'error', ms: Date.now() - t0, status: 400 }); return err(res, 400, 'invalid_messages', 'Message cuối phải là của user và không rỗng', CORS); }
+  const ctx = { head: pipelineHead(flow), system: msgs.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n').slice(0, 20000), history: msgs.slice(0, -1).filter((m) => m.role !== 'system').slice(-12) };
+  const ac = new AbortController();
+  res.on('close', () => ac.abort());
+  const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex'), created = Math.floor(Date.now() / 1000), model = flow.model;
+  const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+  let started = false, ttfb = null;
+  const start = () => { if (!started) { started = true; ttfb = Date.now() - t0; res.writeHead(200, { ...CORS, 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(chunk({ role: 'assistant' })); } };
+  // stream chữ của bước kết quả cuối khi đang viết (chỉ khi đã chọn bước kết quả, để không lẫn chữ của bước phân loại)
+  const onDelta = body.stream && flow.output ? (sid, d) => { if (sid === flow.output && d) { start(); res.write(chunk({ content: d })); } } : undefined;
+  const r = await flows.run(flow, last.content, { chat: stepChat({ signal: ac.signal, record: mk }), signal: ac.signal, ctx, onDelta });
+  const done = Object.values(r.results).filter((x) => x.status === 'done' && x.completionTokens != null);
+  const u = { prompt_tokens: done.reduce((a, x) => a + (x.promptTokens || 0), 0), completion_tokens: done.reduce((a, x) => a + (x.completionTokens || 0), 0) };
+  const steps = Object.fromEntries(Object.entries(r.results).map(([sid, x]) => [sid, { status: x.status, ms: x.ms ?? null }])); // không lộ model nền cho khách
+  const text = (r.output || '').trim();
+  if (!text) {
+    mk({ stage: 'error', ms: Date.now() - t0, status: 502, ttfb });
+    if (started) { res.write(`data: ${JSON.stringify({ error: { code: 'pipeline_empty', message: 'Pipeline không ra câu trả lời' } })}\n\n`); return res.end(); }
+    return err(res, 502, 'pipeline_empty', 'Pipeline không ra câu trả lời (các bước lỗi hoặc bị bỏ qua hết).', CORS);
+  }
+  usage.record(k.id, { stage: 'llm', usage: u });
+  const truncated = !!r.results[r.outputStep]?.truncated;
+  mk({ stage: 'pipeline', ms: Date.now() - t0, ttfb, tokens: u.prompt_tokens + u.completion_tokens, promptTokens: u.prompt_tokens, completionTokens: u.completion_tokens, truncated, mode: 'fast' });
+  const thomas = { stage: 'pipeline', version: flow.version, ms: r.ms, output: r.outputStep, steps };
+  if (body.stream) {
+    if (!started) { start(); res.write(chunk({ content: text })); }
+    res.write(chunk({}, truncated ? 'length' : 'stop') + `data: ${JSON.stringify({ thomas })}\n\n` + 'data: [DONE]\n\n');
+    return res.end();
+  }
+  json(res, 200, { id, object: 'chat.completion', created, model, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: truncated ? 'length' : 'stop' }], usage: { ...u, total_tokens: u.prompt_tokens + u.completion_tokens }, thomas }, { ...CORS, 'x-pipeline-stage': 'pipeline' });
 }
 
 // ---------- /v1/knowledge/* (dump knowledge base, đổi câu hỏi thành vector) ----------
@@ -328,24 +387,10 @@ async function admin(req, res, pathname) {
     res.on('close', () => ac.abort());
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
     const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
-    const chat = async (step, messages) => {
-      const backend = step.model === 'anthropic' ? 'anthropic' : 'ollama';
-      const model = backend === 'anthropic' ? llm.modelFor('anthropic') : 'ollama:' + (step.model ? step.model.slice(7) : activeModel());
-      const t0 = Date.now();
-      try {
-        const r = await llm.chatWith(backend, messages, { maxTokens: step.maxTokens, temperature: step.temperature, think: step.think, signal: ac.signal, ...(backend === 'ollama' ? { model: model.slice(7) } : {}) });
-        const pt = r.usage?.prompt_tokens || 0, ct = r.usage?.completion_tokens || 0;
-        metrics.record({ keyId: 'pipeline', keyName: 'Pipeline (thử)', stage: 'llm', backend, model, mode: step.think ? 'thinking' : 'fast', ms: Date.now() - t0, tokens: pt + ct, promptTokens: pt, completionTokens: ct, timing: r.timing, truncated: r.truncated });
-        return { ...r, model };
-      } catch (e) {
-        if (!ac.signal.aborted) metrics.record({ keyId: 'pipeline', keyName: 'Pipeline (thử)', stage: 'error', model, ms: Date.now() - t0, status: e.status || 500 });
-        if (e.code === 'model_missing') e.message = `Model ${model.slice(7)} chưa có trên server. Tải ở tab Monitor.`;
-        throw e;
-      }
-    };
+    const chat = stepChat({ signal: ac.signal, record: (x) => metrics.record({ keyId: 'pipeline', keyName: 'Pipeline (thử)', domain: flow.model || undefined, ...x }) });
     for (let i = 0; i < inputs.length && !ac.signal.aborted; i++) {
       send({ type: 'input', index: i, input: inputs[i] });
-      const r = await flows.run(flow, inputs[i], { chat, signal: ac.signal, onEvent: (e) => send({ ...e, index: i }) });
+      const r = await flows.run(flow, inputs[i], { chat, signal: ac.signal, ctx: { head: pipelineHead(flow), system: typeof b.system === 'string' ? b.system.slice(0, 20000) : '' }, onEvent: (e) => send({ ...e, index: i }) });
       send({ type: 'result', index: i, output: r.output, outputStep: r.outputStep, ms: r.ms });
     }
     send({ type: 'end' });
@@ -436,7 +481,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/health') { const ready = llm.backend() === 'anthropic' ? llm.anthropicInfo().ready : (await ollama.modelInfo()).installed; return json(res, 200, { ok: true, version: VERSION, model: activeModel(), ready }, CORS); }
     if (pathname === '/v1/models' && req.method === 'GET') {
       if (!isAdmin(req) && !keys.verifyKey(bearer(req))) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ', CORS);
-      return json(res, 200, { object: 'list', data: [...domainList().map((d) => ({ id: d.id, object: 'model', owned_by: 'thomas', label: d.label, description: d.description })), { id: activeModel(), object: 'model', owned_by: 'thomas' }] }, CORS);
+      return json(res, 200, { object: 'list', data: [...domainList().map((d) => ({ id: d.id, object: 'model', owned_by: 'thomas', label: d.label, description: d.description })), ...flows.publishedList(), { id: activeModel(), object: 'model', owned_by: 'thomas' }] }, CORS);
     }
     if (pathname === '/v1/chat/completions' && req.method === 'POST') return await chatCompletions(req, res);
     if (pathname.startsWith('/v1/knowledge/')) return await knowledge(req, res, pathname);

@@ -86,7 +86,7 @@ const mock = http.createServer(async (req, res) => {
   if (req.url === '/api/chat') {
     seen.chat.push(body);
     if (!models.some((m) => m.name === body.model)) { res.writeHead(404); return res.end('{"error":"model not found"}'); }
-    const text = body.model === 'gemma3:270m' ? 'dat_phong' : 'Dạ em kiểm tra phòng cho anh ạ';
+    const text = body.model === 'gemma3:270m' || /^Phân loại/.test(body.messages[0]?.content || '') ? 'dat_phong' : 'Dạ em kiểm tra phòng cho anh ạ';
     res.writeHead(200, { 'content-type': 'application/x-ndjson' });
     res.write(JSON.stringify({ message: { content: text } }) + '\n');
     return res.end(JSON.stringify({ done: true, prompt_eval_count: 40, eval_count: 5, prompt_eval_duration: 2e8, eval_duration: 5e8, load_duration: 1e6 }) + '\n');
@@ -122,8 +122,9 @@ test('FLOW-06 chạy pipeline qua API: mỗi bước gọi đúng model, trả s
   assert.equal(done[0].decodeTps, 10); assert.equal(done[0].prefillMs, 200);
   assert.equal(seen.chat.at(-1).messages.at(-1).content, 'Khách muốn dat_phong: cho a đặt phòng tối mai');
   assert.equal(ev.find((e) => e.type === 'result').output, 'Dạ em kiểm tra phòng cho anh ạ');
-  const mon = await call('GET', '/api/admin/monitor?range=1h&key=pipeline');
-  assert.equal(mon.json.total.requests, 2); assert.equal(mon.json.keys[0].keyName, "Pipeline (thử)");
+  const ex = await (await fetch(base + '/api/admin/export?range=1h&key=pipeline', { headers: { authorization: 'Bearer ' + ADMIN } })).json();
+  assert.deepEqual(ex.requests.filter((x) => x.stage === 'step').map((x) => x.step), ['loai', 'tra_loi'], 'mỗi bước một dòng step');
+  assert.equal((await call('GET', '/api/admin/monitor?range=1h&key=pipeline')).json.total.requests, 0, 'chạy thử không tính là request của khách');
 });
 
 test('FLOW-07 model chưa tải: báo lỗi trên bước đó, chỉ chỗ tải; Anthropic không có key thì chặn trước', async () => {
@@ -161,4 +162,46 @@ test('FLOW-09 Monitor quản lý model: liệt kê kèm RAM; không xóa model �
   assert.equal((await call('POST', '/api/admin/models/delete', { model: 'gemma3:270m' })).status, 200);
   assert.deepEqual(seen.deleted, ['gemma3:270m']);
   assert.equal((await call('POST', '/api/admin/models/delete', { model: 'gemma3:270m' })).status, 404);
+});
+
+test('FLOW-10 pipeline xuất bản thành model: khách gọi bằng tên qua API, nhận lõi Thomas + hướng dẫn + lịch sử, không lộ model nền; Monitor đếm theo model và từng bước', async () => {
+  const bad = await call('PUT', '/api/admin/flows', { name: 'x', model: 'thomas-homestay', published: true, columns: [[{ id: 'a', type: 'llm', context: 'chat' }]] });
+  assert.equal(bad.status, 400); assert.match(bad.json.error.message, /đã có/);
+  const noCtx = await call('PUT', '/api/admin/flows', { name: 'x', model: 'thomas-x-v1', published: true, columns: [[{ id: 'a', type: 'llm' }]] });
+  assert.match(noCtx.json.error.message, /gửi kèm hội thoại/);
+  const saved = await call('PUT', '/api/admin/flows', {
+    name: 'Homestay v2', model: 'thomas-test-v2', published: true, description: 'Thử', rules: 'Không đoán giá.', output: 'tra_loi',
+    columns: [[{ id: 'loai', type: 'llm', model: 'ollama:qwen3:0.6b', system: 'Phân loại', maxTokens: 8 }], [{ id: 'tra_loi', type: 'llm', model: '', context: 'chat', prompt: '{{input}} (ý định: {{loai}})' }]],
+  });
+  assert.equal(saved.status, 200); assert.equal(saved.json.version, 1);
+  const key = (await call('POST', '/api/admin/keys', { name: 'khach-mua' })).json.key;
+  const kid = (await call('GET', '/api/admin/keys')).json.keys.find((x) => x.name === 'khach-mua').id;
+  const auth = { 'content-type': 'application/json', authorization: 'Bearer ' + key };
+  const models = await (await fetch(base + '/v1/models', { headers: auth })).json();
+  assert.ok(models.data.some((m) => m.id === 'thomas-test-v2' && m.version === 1));
+  const messages = [{ role: 'system', content: 'Xưng em, gọi anh/chị.' }, { role: 'user', content: 'chào' }, { role: 'assistant', content: 'Dạ em chào anh' }, { role: 'user', content: 'cho a đặt phòng' }];
+  const r = await fetch(base + '/v1/chat/completions', { method: 'POST', headers: auth, body: JSON.stringify({ model: 'thomas-test-v2', messages }) });
+  assert.equal(r.status, 200);
+  const txt = await r.text(), j = JSON.parse(txt);
+  assert.equal(j.model, 'thomas-test-v2'); assert.equal(j.choices[0].message.content, 'Dạ em kiểm tra phòng cho anh ạ');
+  assert.deepEqual(Object.keys(j.thomas.steps), ['loai', 'tra_loi']); assert.equal(j.usage.prompt_tokens, 80);
+  assert.doesNotMatch(txt, /gemma|qwen|ollama/i, 'không lộ model nền cho khách');
+  assert.equal(seen.chat.at(-2).model, 'qwen3:0.6b');
+  const sent = seen.chat.at(-1).messages;
+  assert.match(sent[0].content, /QUY TẮC CỦA THOMAS[\s\S]*không phải người thật[\s\S]*Không đoán giá\.[\s\S]*HƯỚNG DẪN CỦA DOANH NGHIỆP ===\nXưng em/);
+  assert.deepEqual(sent.slice(1, 3).map((m) => m.role + ':' + m.content), ['user:chào', 'assistant:Dạ em chào anh']);
+  assert.equal(sent.at(-1).content, 'cho a đặt phòng (ý định: dat_phong)');
+  // stream: chữ của bước kết quả chảy ra, kết thúc bằng [DONE]
+  const sr = await fetch(base + '/v1/chat/completions', { method: 'POST', headers: auth, body: JSON.stringify({ model: 'thomas-test-v2', messages, stream: true }) });
+  const body = await sr.text();
+  assert.match(body, /"content":"Dạ em kiểm tra phòng cho anh ạ"/); assert.match(body, /\[DONE\]/); assert.doesNotMatch(body, /dat_phong"/, 'không stream chữ của bước phân loại');
+  const mon = (await call('GET', '/api/admin/monitor?range=1h&key=' + kid)).json;
+  assert.equal(mon.total.requests, 2, 'mỗi lượt khách gọi là 1 request, các bước không tính thêm');
+  const m = mon.models.find((x) => x.model === 'thomas-test-v2');
+  assert.equal(m.requests, 2); assert.deepEqual(m.steps.map((x) => [x.step, x.runs]).sort(), [['loai', 2], ['tra_loi', 2]]);
+  assert.deepEqual(m.steps.find((x) => x.step === 'loai').models, ['ollama:qwen3:0.6b']);
+  // gỡ xuất bản: tên thomas-… không còn thì báo 404 như model không có
+  await call('PUT', '/api/admin/flows', { ...saved.json, published: false });
+  const gone = await fetch(base + '/v1/chat/completions', { method: 'POST', headers: auth, body: JSON.stringify({ model: 'thomas-test-v2', messages }) });
+  assert.equal(gone.status, 404);
 });
