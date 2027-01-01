@@ -338,3 +338,22 @@ test('CONV-04b: "cuối tuần cái nào rẻ hơn" so theo giá cuối tuần; 
   const { canon } = await import('../src/text.js');
   assert.doesNotMatch(canon('a doi sang 12/1 den 14/1 nha, tinh lai gia giup a'), /suy nghi/);
 });
+
+test('CONV-05 đổi giữa chừng: "thêm 1 người nữa thành 3 người" là 3 (vượt sức chứa thì báo); "thôi lấy lại Bãi Dứa, 2 người như cũ, 1 đêm thôi" là sửa, không phải từ chối', async () => {
+  const { extractGuests, guestDelta } = await import('../src/chat.js');
+  assert.equal(extractGuests('thêm 1 người nữa thành 3 người được ko', false), 3);
+  assert.equal(extractGuests('thêm 1 người nữa', false), null); assert.equal(guestDelta('thêm 1 người nữa'), 1);
+  const { ctx } = ctxWith({});
+  let r: any = await say(ctx, null, 'đặt giúp a Bãi Dứa 20/1/2099 tới 22/1/2099, 2 người');
+  r = await say(ctx, r.conversationId, 'à đổi lại 21/1/2099 tới 23/1/2099 nha e');
+  assert.match(r.reply, /đã cập nhật/); assert.match(r.reply, /21\/01\/2099 → 23\/01\/2099, 2 khách, Bãi Dứa/);
+  r = await say(ctx, r.conversationId, 'thêm 1 người nữa thành 3 người được ko');
+  assert.match(r.reply, /Bãi Dứa nhận tối đa 2 khách, không đủ chỗ cho 3 khách/); assert.doesNotMatch(r.reply, /1 khách/);
+  r = await say(ctx, r.conversationId, 'vậy đổi qua Bãi Sau luôn');
+  r = await say(ctx, r.conversationId, 'thôi lấy lại Bãi Dứa, 2 người như cũ, 1 đêm thôi');
+  assert.equal(r.state, 'collecting_booking'); assert.doesNotMatch(r.reply, /chưa chắc ý/);
+  assert.match(r.reply, /21\/01\/2099 → 22\/01\/2099, 2 khách, Bãi Dứa/);
+  const r2: any = await say(ctx, null, 'đặt Bãi Dứa 20/1/2099 tới 21/1/2099 1 người');
+  const r3: any = await say(ctx, r2.conversationId, 'thêm 1 người nữa nha');
+  assert.match(r3.reply, /2 khách/);
+});

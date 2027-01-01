@@ -98,7 +98,7 @@ export function createApp(ctx: ChatCtx) {
 
   // ---- Public ----
   app.get('/api/health', (_req, res) => res.json({ ok: true, version: VERSION, mode: cfg.llmMode, llm: describeLlm(cfg), sheets: { enabled: !!ctx.sheets, ok: ctx.sheets ? !ctx.sheets.lastError : null } }));
-  app.get('/api/public/config', wrap((_req, res) => res.json({ ...publicConfig(getHomestay(db)), mode: cfg.llmMode, legal: publicLegal(getBusiness(db)), privacy: { retentionDays: cfg.retentionDays, aiProvider: cfg.llmMode === 'live' ? cfg.llmProvider : null, crossBorder: cfg.llmMode === 'live' && !cfg.llmBaseUrl } })));
+  app.get('/api/public/config', wrap((_req, res) => res.json({ ...publicConfig(getHomestay(db)), mode: cfg.llmMode, legal: publicLegal(getBusiness(db)), privacy: { retentionDays: cfg.retentionDays, aiProvider: cfg.llmMode === 'live' ? cfg.aiUpstream || cfg.llmProvider : null, crossBorder: cfg.llmMode === 'live' && (!!cfg.aiUpstream || !cfg.llmBaseUrl) } })));
 
   app.post('/api/chat', wrap(async (req, res) => {
     const body = z.object({ conversationId: z.string().max(100).nullish(), message: z.string(), fillerAfterMs: z.number().int().min(0).max(30_000).nullish() }).safeParse(req.body);

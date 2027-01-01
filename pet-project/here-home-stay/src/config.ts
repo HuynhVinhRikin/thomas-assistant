@@ -41,6 +41,8 @@ export interface Config {
   /** Tên model cho bước hiểu (model thường, không phải domain thomas-*). Trống = LLM_MODEL. */
   nluModel: string;
   nluTimeoutMs: number;
+  /** Platform chuyển tiếp tới AI bên ngoài (vd "Anthropic (Claude), máy chủ tại Mỹ"): trang chính sách ghi rõ chuyển dữ liệu ra nước ngoài */
+  aiUpstream: string;
   /** Tên model theo domain khi gọi Thomas Platform (LLM_BASE_URL). Gói sẵn bộ ý định + câu đệm homestay. Để trống thì gửi LLM_MODEL như cũ. */
   thomasModel: string;
   /** Gửi tóm tắt từng lượt chat sang Platform (trang Khách hàng): on (mặc định) | off */
@@ -98,6 +100,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     nluMode: (env.NLU_MODE || 'off').toLowerCase() === 'on' ? 'on' : 'off',
     nluModel: (env.NLU_MODEL || '').trim(),
     nluTimeoutMs: num(env.NLU_TIMEOUT_MS, 10000),
+    aiUpstream: (env.AI_UPSTREAM || '').trim().slice(0, 120),
     thomasModel: (env.THOMAS_MODEL ?? 'thomas-homestay').trim(),
     turnLog: (env.PLATFORM_TURN_LOG || 'on').toLowerCase() === 'off' ? 'off' : 'on',
   };

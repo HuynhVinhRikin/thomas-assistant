@@ -150,9 +150,20 @@ export function extractDates(text: string, today: string, relative = false): str
 /** Có nhắc trẻ em: "bé 5 tuổi", "1 bé", "con nhỏ", "trẻ em". */
 export const CHILD = /\b(tre em|tre con|em be|con nho|be \d{1,2} tuoi|\d{1,2} be|be (trai|gai|nho)|chau \d{1,2} tuoi|\d{1,2} chau|\d{1,2} tuoi|(voi|va|cho|kem|dan|mang) be(?! boi)|^be (co|o|ngu|di|duoc|thi|tinh))\b/;
 
+/** "thêm 1 người (nữa)", "bớt 1 người": số khách tăng/giảm so với hiện tại; không có thì 0. */
+export function guestDelta(text: string): number {
+  const n = normalize(text);
+  if (/\b(thanh|tong|tat ca|ca thay)\s*\d/.test(n)) return 0;
+  const a = n.match(/\bthem\s*(\d{1,2})\s*(nguoi|khach|ban|dua|be)\b/), b = n.match(/\b(bot|giam)\s*(\d{1,2})\s*(nguoi|khach|ban|dua)\b/);
+  return a ? +a[1] : b ? -b[2] : 0;
+}
+
 export function extractGuests(text: string, awaitingGuests: boolean): number | null {
   const n = normalize(text.replace(PHONE_FIND, ' '));
   // Tổng nói thẳng ("4 người", "3 khách") thắng; không thì cộng người lớn + trẻ em ("2 vợ chồng với 1 bé" = 3)
+  const tot = n.match(/\b(?:thanh|tong( cong)?|tat ca|ca thay|la|con)\s*(\d{1,2})\s*(?:nguoi|khach)\b/);
+  if (tot) return +tot[2];
+  if (/\bthem\s*\d{1,2}\s*(nguoi|khach|ban|dua|be)\b/.test(n)) return null; // "thêm 1 người": cộng vào số đang có, xem guestDelta
   const m = n.match(/(\d{1,2})\s*(?:nguoi|khach)\b(?! lon)/);
   if (m) return +m[1];
   const sum = (re: RegExp) => [...n.matchAll(re)].reduce((a, x) => a + +x[1], 0);
@@ -613,8 +624,9 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   const clearStop = wordCount(text) <= 6 && negs <= 1 && !/\?/.test(text) && !/\b(hoi|gia|bao nhieu|nhung|the nao)\b/.test(n);
   if (d.awaiting === 'consent') {
     if (negs < 2 && /de minh suy nghi/.test(n) && !(CANCEL.test(n) && !POLICY_Q.test(n))) return { consumed: true, errors, prompt: '', ready: false, paused: PAUSE_REPLY };
-    const stopWord = NO.test(n) || ABORT.test(n) || (CANCEL.test(n) && !POLICY_Q.test(n));
-    if (negs >= 2 || (stopWord && !clearStop)) {
+    const editing = !!findRoom(h, text) || extractDates(text, today, true).length > 0 || extractGuests(text, false) != null || guestDelta(text) !== 0 || /\b(\d{1,2}|mot|hai|ba) dem\b/.test(n);
+    const stopWord = !editing && (NO.test(n) || ABORT.test(n) || (CANCEL.test(n) && !POLICY_Q.test(n)));
+    if (!editing && (negs >= 2 || (stopWord && !clearStop))) {
       return { consumed: true, errors, prompt: 'Dạ em chưa chắc ý anh/chị ạ: anh/chị đồng ý để lại tên và số điện thoại/Zalo để chủ homestay liên hệ không? (trả lời "đồng ý" hoặc "không")', ready: false };
     }
     if (PAUSE.test(n) && !stopWord) return { consumed: true, errors, prompt: '', ready: false, paused: PAUSE_REPLY };
@@ -632,7 +644,7 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
 
   const phones = [...text.matchAll(PHONE_FIND)].map((m) => m[0]);
   let dates = extractDates(text, today, true); // trong lúc đặt phòng hiểu thêm "ngày mai", "cuối tuần này"
-  if (!dates.length && d.checkIn && !d.checkOut) { const o = checkoutFrom(text, d.checkIn); if (o) dates = [d.checkIn, o]; }
+  if (!dates.length && d.checkIn) { const o = checkoutFrom(text, d.checkIn); if (o && o !== d.checkOut) dates = [d.checkIn, o]; }
   if (dates.length && !/\d/.test(n) && /cuoi tuan/.test(n)) errors.push(`Dạ cuối tuần em hiểu là nhận phòng thứ Bảy ${fmtDate(dates[0])}, trả phòng Chủ nhật ${fmtDate(dates[1])} (1 đêm), chưa đúng anh/chị báo em ngày khác nhé.`);
   else if (dates.length === 1 && !/\d/.test(n)) errors.push(`Dạ em ghi nhận ngày ${fmtDate(dates[0])} ạ.`);
   if (dates.length >= 2) { d.checkIn = dates[0]; d.checkOut = dates[1]; }
@@ -646,7 +658,8 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
     errors.push('Mỗi yêu cầu tối đa 30 đêm ạ.'); d.checkOut = undefined;
   }
 
-  const g = extractGuests(text, d.awaiting === 'guests');
+  const dg = guestDelta(text);
+  const g = extractGuests(text, d.awaiting === 'guests') ?? (dg && d.guests ? d.guests + dg : null);
   if (g != null) {
     if (g < 1 || g > 20) errors.push('Số khách chưa hợp lệ ạ (từ 1 đến 20 khách).');
     else d.guests = g;
@@ -1179,7 +1192,11 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       const askish = /\?/.test(message) || /\b(bao nhieu|bn|nhieu|sao|the nao|gi|nao|khong|ko|k|hong|chua)$|\b(neu|gia su|so sanh)\b/.test(n);
       const u = nluOn && !startedNow && askish && draft.awaiting !== 'name' && draft.awaiting !== 'contact' ? await T('nlu', () => understand(cfg, message, fetchImpl)) : null;
       const prevRoom = draft.roomId;
+      const trip = () => JSON.stringify([draft.checkIn, draft.checkOut, draft.guests, draft.roomId, draft.whole]);
+      const tripBefore = trip();
       const step = stepBooking(draft, message, h, today, clock);
+      const changed = wasActive && !startedNow && !step.cancelled && !step.paused && trip() !== tripBefore;
+      if (changed) draft.availNoted = false; // đổi ngày/phòng/số khách: tra lại lịch
       if (u?.nlu?.gia_dinh && !step.cancelled && draft.roomId !== prevRoom) { draft.roomId = prevRoom; step.prompt = nextPrompt(draft, h); }
       const extra = u?.nlu && !step.cancelled && !step.ready ? await answersFrom(u.nlu) : [];
       const soft = draft.awaiting === 'consent' ? `Em vẫn giữ yêu cầu: ${summary(draft, h)}. Khi muốn gửi yêu cầu (để lại tên và số điện thoại), anh/chị nhắn em "đồng ý" nhé, chưa thì em vẫn tư vấn tiếp ạ.` : step.prompt;
@@ -1219,6 +1236,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         reply = text + '\n\n' + soft; // khách hỏi giá/tiện nghi giữa chừng: trả lời trước, rồi hỏi tiếp bước còn thiếu
       } else if (step.consumed || startedNow) {
         reply = [...step.errors, step.prompt].join(' ');
+        if (changed && !u?.nlu?.gia_dinh) reply = 'Dạ em đã cập nhật ạ. ' + reply;
         if (startedNow && !step.errors.length) reply = 'Dạ em ghi nhận yêu cầu đặt phòng cho anh/chị nhé, chủ homestay sẽ xác nhận lại sau ạ. ' + step.prompt;
         if (startedNow) {
           const asks = splitClauses(message).filter((x) => INFO_MID.test(fixTypos(x)) && !isBookIntent(fixTypos(x)) && !/\b(chot|lay|dat)\b/.test(fixTypos(x)))

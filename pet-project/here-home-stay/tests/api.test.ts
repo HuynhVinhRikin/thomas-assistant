@@ -178,3 +178,13 @@ test('admin chỉnh giới hạn tin/ngày, có hiệu lực ngay không cần r
     assert.equal(back.limit, 1);
   } finally { s.close(); }
 });
+
+test('AI_UPSTREAM: Platform chuyển tiếp ra AI nước ngoài thì trang chính sách báo chuyển dữ liệu ra nước ngoài', async () => {
+  const s = await startServer(makeCtx({ LLM_MODE: 'live', LLM_PROVIDER: 'openai', LLM_MODEL: 'thomas-homestay', LLM_API_KEY: 'k', LLM_BASE_URL: 'https://platform.example/v1', AI_UPSTREAM: 'Anthropic (Claude), máy chủ tại Mỹ' }));
+  try {
+    const p = (await (await fetch(s.base + '/api/public/config')).json()).privacy;
+    assert.equal(p.crossBorder, true); assert.equal(p.aiProvider, 'Anthropic (Claude), máy chủ tại Mỹ');
+  } finally { s.close(); }
+  const s2 = await startServer(makeCtx({ LLM_MODE: 'live', LLM_PROVIDER: 'openai', LLM_MODEL: 'm', LLM_API_KEY: 'k', LLM_BASE_URL: 'https://platform.example/v1' }));
+  try { assert.equal((await (await fetch(s2.base + '/api/public/config')).json()).privacy.crossBorder, false); } finally { s2.close(); }
+});

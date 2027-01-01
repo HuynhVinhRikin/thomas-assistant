@@ -1,5 +1,13 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.4.4
+Từ test CONV-05 (khách đổi giữa chừng) trên server:
+- "thêm 1 người nữa thành 3 người" là 3 khách (trước đây ra 1 khách); "thêm 1 người" cộng vào số đang có, "bớt 1 người" trừ; vượt sức chứa phòng thì báo.
+- Ở bước xin đồng ý, câu có nội dung sửa (phòng, ngày, số khách, số đêm) là sửa yêu cầu, không còn bị hiểu là từ chối mơ hồ vì chữ "thôi" ("thôi lấy lại Bãi Dứa, 2 người như cũ, 1 đêm thôi").
+- "1 đêm thôi", "tới 17" khi đã có ngày trả: đổi ngày trả theo ngày nhận.
+- Đổi ngày/phòng/số khách: mở đầu "Dạ em đã cập nhật ạ." và tra lại lịch.
+- `AI_UPSTREAM` (vd "Anthropic (Claude), máy chủ tại Mỹ"): Platform chuyển tiếp ra AI nước ngoài thì trang Chính sách bảo mật ghi rõ nội dung chat được gửi ra nước ngoài.
+
 ## 0.4.3
 Test lại CONV-04 với cách nói khác:
 - "cuối tuần / lễ cái nào rẻ hơn": so theo đúng loại giá khách hỏi (trước đây luôn so giá ngày thường).
