@@ -1,5 +1,15 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.6.7
+Bộ Natural Language Robustness của QA (24 case, qa/qa-tesc.md mục 5): live 0.6.5 được 8/24, sau sửa 24/24 (tests/qa-robust.test.ts).
+- Chuẩn hóa chữ chat ngay trong normalize: "phog", "2 ng", "hai người", "cso", "ve sin", "vs riêng", "dt", "lun", "sg", "dc"…
+- Hỏi giá cuối tuần (kể cả câu dài, "bn", "báo giá thôi"): trả giá cuối tuần, không tự tra lịch cuối tuần này.
+- "còn k", "hỏi trước thôi", "báo giá thôi", "chưa chốt", "đừng đặt phòng": tra lịch / trả lời, không mở luồng đặt phòng.
+- "a đặt nha e" mở luồng đặt phòng (trước rơi xuống AI).
+- Nhiều ý trong một câu không cần dấu phẩy (đậu xe, địa chỉ, đường vào, giờ nhận trả, số liên hệ): trả lời đủ từng ý.
+- "11 người thuê nguyên căn" câu dài: nói rõ tối đa 10 người, không xuống AI báo sự cố.
+- "bãi dứa sao e": xem chi tiết phòng; chi tiết phòng kèm đủ tiện nghi khi khách hỏi thêm.
+
 ## 0.6.6
 Bộ regression mở rộng R01–R20 (qa/qa-tesc.md mục 4), chạy trên live 0.6.5: 15 pass, sửa các case chưa đạt:
 - R19 "máy sấy tóc" không còn bị hiểu là giặt sấy.

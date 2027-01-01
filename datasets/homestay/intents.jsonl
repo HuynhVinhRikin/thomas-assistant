@@ -174,3 +174,19 @@
 {"text": "không cần đâu bạn", "label": "huy_don", "why": "Test live: \"đâu\" bỏ dấu thành \"đậu\" → trả lời đậu xe. Vá: DECLINE trong intent.ts. Ngoài luồng đặt thì là từ chối lời mời, trong luồng đặt là hủy.", "added": "2027-01-02"}
 {"text": "không", "label": "khac", "why": "QA C15: \"Không\" trơn ngoài luồng đặt bị đẩy cho AI 14 s. Vá: DECLINE trong intent.ts.", "added": "2027-01-02"}
 {"text": "mốt a về", "label": "khac", "why": "QA C23/R11: trả lời ngày trả phòng theo ngữ cảnh. Vá: relativeDates + xác nhận ngắn (lớp 2).", "added": "2027-01-02"}
+{"text": "{phong} một đêm cuối tuần giá bao nhiêu em", "label": "hoi_gia", "why": "NL01: giá cuối tuần, câu dài bị bỏ qua tầng dữ liệu. Vá: WEEKEND_PRICE_Q.", "added": "2027-01-02"}
+{"text": "phog {phong} cuoi tuan bn 1 dem e", "label": "hoi_gia", "why": "NL02: viết tắt. Vá: normalize SLANG + WEEKEND_PRICE_Q.", "added": "2027-01-02"}
+{"text": "a đang tính đi chơi thôi chưa chốt đâu, {phong} cuối tuần 1 đêm bao nhiêu á e, báo giá thôi nhé", "label": "hoi_gia", "why": "NL04: bị hiểu thành tra lịch cuối tuần này. Vá: availAnswer bỏ qua WEEKEND_PRICE_Q.", "added": "2027-01-02"}
+{"text": "{phong} 2 ng tu 8-10/1 con phog k e", "label": "phong_trong", "why": "NL06: \"2 ng\", \"phog\". Vá: normalize SLANG.", "added": "2027-01-02"}
+{"text": "đi 2 ng nha e, ngày 8/1 đến 10/1 á, xem dùm a {phong} còn k, a hỏi trước thôi nha", "label": "phong_trong", "why": "NL08: mở đặt phòng, hỏi lại số khách. Vá: AVAIL_Q \"con k\", BOOK_NEG \"hoi truoc thoi\".", "added": "2027-01-02"}
+{"text": "anh muốn đặt {phong} cho hai người từ 8/1 đến 10/1", "label": "dat_phong", "why": "NL09: \"hai người\". Vá: normalize số bằng chữ.", "added": "2027-01-02"}
+{"text": "a muon dạt phog {phong} 2 ng 8-10/1 dc k e", "label": "dat_phong", "why": "NL10: viết tắt. Vá: normalize SLANG.", "added": "2027-01-02"}
+{"text": "a đặt nha e", "label": "dat_phong", "why": "NL11: rơi xuống AI. Vá: BOOK_BARE.", "added": "2027-01-02"}
+{"text": "nhóm anh có 11 người, thuê nguyên căn có được không em", "label": "tien_nghi", "why": "NL13: tách ý sai. Vá: capacity không bị tách ý.", "added": "2027-01-02"}
+{"text": "11 ng thue nguyen can dc k e", "label": "tien_nghi", "why": "NL14: viết tắt.", "added": "2027-01-02"}
+{"text": "bên a đi tận 11 ng, muốn thuê nguyên căn cho thoải mái á, k muốn tách nhóm, đủ k e", "label": "tien_nghi", "why": "NL16: câu dài xuống AI báo sự cố. Vá: cổng tầng dữ liệu nhận capacity.", "added": "2027-01-02"}
+{"text": "cso cho dau oto k e dia chi o dau", "label": "tien_nghi", "why": "NL18: hai ý không dấu phẩy. Vá: TOPICS.", "added": "2027-01-02"}
+{"text": "a tự lái oto từ sg xuống, cho a hoi có chỗ đậu không, đường vào sao, gửi a địa chỉ rồi số dt lun e", "label": "tien_nghi", "why": "NL20: bốn ý. Vá: TOPICS.", "added": "2027-01-02"}
+{"text": "{phong} co may chieu vs nha ve sin rieng k e", "label": "tien_nghi", "why": "NL22: \"vs\", \"ve sin\". Vá: normalize SLANG.", "added": "2027-01-02"}
+{"text": "{phong} sao e", "label": "xem_chi_tiet", "why": "NL23: ra bảng giá mọi phòng. Vá: nhánh DETAIL nhận \"<phòng> sao\".", "added": "2027-01-02"}
+{"text": "e cho a coi chi tiet phog {phong} nha, có máy chiếu bàn làm việc k, wc riêng hay chung e, đừng đặt phòng nha", "label": "xem_chi_tiet", "why": "NL24: \"đừng đặt phòng\" vẫn mở đặt phòng. Vá: BOOK_NEG \"dung dat\".", "added": "2027-01-02"}

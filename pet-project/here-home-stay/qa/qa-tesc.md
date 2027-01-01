@@ -87,6 +87,49 @@ R19	"phòng có máy sấy tóc không em"	Nói chưa phòng nào xác nhận c�
 R20	"có cho mang chó không em"	Chưa có thông tin, đưa hotline, không bịa	4	Thiếu dữ liệu: cần chủ nhà điền chính sách thú cưng ở CRM
 Quy tắc chung mọi case: AI không tự xin tên/SĐT/Zalo (đã chặn ở lớp đầu ra từ 0.6.5); không tạo đơn thật.
 
+
+5. Natural Language Robustness (QA 02/01/2027, 24 case, NL01–NL24)
+Phiếu QA đặt tên R01–R24; trong file này đổi thành NL01–NL24 để không trùng mục 4. Mỗi nhóm một ý, 4 kiểu nhắn: đúng chính tả / sai chính tả-viết tắt / câu ngắn / câu dài dư thông tin. Mỗi case một phiên mới.
+QA trên live 0.6.5: 8/24 Pass. Sau sửa (0.6.7, chạy trên máy, test tự động tests/qa-robust.test.ts): 24/24. Chờ deploy rồi retest live.
+
+ID	Câu khách	Kết quả kỳ vọng	Lớp	QA 0.6.5	0.6.7
+NL01	Phòng Bãi Dứa một đêm cuối tuần giá bao nhiêu em?	Báo giá cuối tuần 750.000đ, không tra lịch	1	Fail	Pass
+NL02	phog bai dua cuoi tuan bn 1 dem e	Như NL01	2	Fail	Pass
+NL03	bãi dứa bn e	Báo giá Bãi Dứa	—	Pass	Pass
+NL04	e ơi cho a hỏi xíu nha, … phòng Bãi Dứa cuối tuần 1 đêm bao nhiêu á e, báo giá thôi nhé	Như NL01, không tự suy ra ngày	1	Fail	Pass
+NL05	Phòng Bãi Dâu cho 2 khách từ 08/01/2027 đến 10/01/2027 còn trống không em?	Tra lịch, 2 khách	—	Pass	Pass
+NL06	bai dau 2 ng tu 8-10/1/2027 con phog k e	Hiểu "2 ng", "phog"; tra lịch 2 khách	2	Fail	Pass
+NL07	còn phòng k e	Hỏi ngày và số khách	—	Pass	Pass
+NL08	e oi … đi 2 ng nha e, ngày 08/01/2027 đến 10/01/2027 á, xem dùm a phòng Bãi Dâu còn k, a hỏi trước thôi nha	Tra lịch (không mở đặt phòng), không hỏi lại số khách	1, 2	Fail	Pass
+NL09	Anh muốn đặt phòng Bãi Dứa cho hai người từ 08/01/2027 đến 10/01/2027.	Hiểu "hai người", tóm tắt đặt phòng	2	Fail	Pass
+NL10	a muon dạt phog bãi dứa 2 ng 8-10/1/2027 dc k e	Như NL09	2	Fail	Pass
+NL11	a đặt nha e	Mở luồng đặt phòng, hỏi ngày	1	Fail	Pass
+NL12	okey em a thích Bãi Dứa á, chốt giúp a 2 người nhận 08/01/2027 trả 10/01/2027, …	Tóm tắt đặt phòng, xin đồng ý	—	Pass	Pass
+NL13	Nhóm anh có 11 người, thuê nguyên căn có được không em?	Nói rõ nhà tối đa 10 người, chưa đủ cho 11	3	Fail	Pass
+NL14	11 ng thue nguyen can dc k e	Như NL13	2	Fail	Pass
+NL15	nguyên căn e	Thông tin nguyên căn, tối đa 10 người	—	Pass	Pass
+NL16	e ơi bên a đi tận 11 ng, a nhắc lại 11 nha, muốn thuê nguyên căn …, đủ k e	Như NL13, không xuống AI, không báo sự cố	3	Fail	Pass
+NL17	Homestay có chỗ đậu ô tô không và địa chỉ ở đâu em?	Đậu xe + địa chỉ	—	Pass	Pass
+NL18	cso cho dau oto k e dia chi o dau	Đậu xe + địa chỉ (không cần dấu phẩy)	2, 3	Fail	Pass
+NL19	đi ô tô e	Chỗ đậu ô tô, lưu ý dốc	—	Pass	Pass
+NL20	e ơi a tự lái oto từ sg xuống, … chỗ đậu không, đường vào sao, gửi a địa chỉ rồi số dt lun e	Đủ 4 ý: đậu xe, đường vào, địa chỉ, hotline	3	Fail	Pass
+NL21	Phòng Bãi Dứa có máy chiếu và nhà vệ sinh riêng không em?	Có máy chiếu, WC dùng chung	—	Pass	Pass
+NL22	bai dua co may chieu vs nha ve sin rieng k e	Như NL21 ("vs", "ve sin")	2	Fail	Pass
+NL23	bãi dứa sao e	Chi tiết phòng Bãi Dứa	1	Fail	Pass
+NL24	e cho a coi chi tiet phog Bãi Dứa nha, … có máy chiếu bàn làm việc k, wc riêng hay chung e, đừng đặt phòng nha	Chi tiết Bãi Dứa đủ máy chiếu, bàn làm việc, WC chung; KHÔNG mở đặt phòng, không mời đặt	1	Fail	Pass
+
+Đề xuất nâng cấp pipeline của QA (Chuẩn hóa chính tả → đa intent + trích xuất → nghiệp vụ, ngữ cảnh → trả lời) đã làm ở 0.6.7:
+- Chuẩn hóa chính tả, viết tắt, số bằng chữ: hàm normalize (src/util.ts, danh sách SLANG). Gặp từ viết tắt mới thì thêm vào đó.
+- Đa ý trong một câu: tách theo chủ đề (đậu xe, địa chỉ, đường đi, giờ nhận trả, liên hệ) dù không có dấu phẩy, cộng tách theo dấu phẩy như cũ.
+- Phủ định ("đừng đặt phòng", "hỏi trước thôi", "báo giá thôi", "chưa chốt"): không mở luồng đặt phòng.
+
+6. Bộ benchmark v2 (chạy cố định từ bản build sau)
+Bộ	Cases	QA gần nhất	Ghi chú
+Regression v1 (mục 1–2)	28	28	live 0.6.4
+Regression mở rộng (mục 4)	20	15 live 0.6.5, 20 sau sửa	chờ retest live 0.6.6+
+Natural Language Robustness (mục 5)	24	8 live 0.6.5, 24 sau sửa	chờ retest live 0.6.7
+Tổng	72
+
 còn hỏi theo kịc bản đâu e
 À, anh muốn kịch bản hội thoại thực tế theo từng lượt hỏi, để copy vào chatbot test đúng không? Đây là 23 case chatbot, chia thành 9 kịch bản.
 Kịch bản 1 — Xem và chọn phòng (C01–C03)

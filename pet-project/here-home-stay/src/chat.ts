@@ -217,8 +217,9 @@ const BOOK_WEAK = /(con phong|phong trong|phong con trong|con trong|muon o)/;
 const INFO_Q = /(gia|bao nhieu|tien nghi|tien ich|chinh sach)/;
 const INFO_MID = /(ve sinh|\bwc\b|toilet|\bview\b|nhin ra|giuong|may chieu|ban lam viec|\bgia\b|bao nhieu|nhieu tien|\bbn\b|tien nghi|tien ich|chinh sach|\bbep\b|may giat|dau xe|o to|nguyen can|nhin ra bien|giam gia|bot (cho |chut|di)|khuyen mai|cuoi tuan|dip le)/;
 // "chưa đặt phòng đâu", "không muốn đặt", "chỉ tư vấn thôi": có chữ đặt phòng nhưng KHÔNG phải ý đặt
-const BOOK_NEG = /((chua|khong|ko|chang) (muon |can |co y )?(dat|book|thue))|chi (can |muon )?(tu van|hoi)( thoi)?/;
-const isBookIntent = (n: string) => !BOOK_NEG.test(n) && !/nguyen can/.test(n) && (BOOK_STRONG.test(n) || (BOOK_WEAK.test(n) && !INFO_Q.test(n)));
+const BOOK_NEG = /((chua|khong|ko|chang) (muon |can |co y )?(dat|book|thue))|chi (can |muon )?(tu van|hoi)( thoi)?|\bdung (dat|book|giu|chot)\b|hoi (truoc|thu) thoi|bao gia thoi|(xem|hoi) truoc thoi|chua chot/;
+const BOOK_BARE = /^(?:(?:ok|oke|okie|okay|vay|the|thoi) )?(?:(?:a|anh|c|chi|e|em|minh|toi|tui|mk) )?(?:dat|book|chot)(?: (?:luon|nha|nhe|di|lien|ngay|a))*(?: (?:e|em|a|ad|shop|nha|nhe))*$/; // "a đặt nha e"
+const isBookIntent = (n: string) => !BOOK_NEG.test(n) && !/nguyen can/.test(n) && (BOOK_STRONG.test(n) || BOOK_BARE.test(n) || (BOOK_WEAK.test(n) && !INFO_Q.test(n)));
 const STOP = new Set(['homestay', 'khong', 'nao', 'the', 'nhu', 'cho', 'minh', 'toi', 'ban', 'cua', 'duoc', 'nhung', 'va', 'la', 'gi', 'nhe']);
 const DATE_Q = /(cuoi tuan|hom nay|ngay mai|ngay mot|ngay kia|bua mot).{0,20}(la |vao )?(ngay (nao|may)|ngay bao nhieu|may thang|thu may)|(ngay|thu) may.{0,15}(cuoi tuan|hom nay|ngay mai|bua mot)/;
 const WD = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
@@ -234,11 +235,22 @@ const POLICY_Q = /(chinh sach|the nao|nhu the nao|co duoc|duoc khong|mat phi|hoa
 const LOOKUP_Q = /(tra cuu|tra|kiem tra|xem lai|xem|check|tim)( lai)? (don|booking|phong da dat|thong tin dat)|(don|phong|booking) (cua (minh|toi|em|anh|chi|mk) )?(da|vua|hom truoc|hom qua) dat|\bma don\b|\bhr\d{3,}\b|(da|vua) dat (phong )?(roi|ben)/;
 /** Xem chi tiết một phòng (nút trên thẻ phòng, "phòng X như nào"): chỉ hỏi thông tin */
 const DETAIL_Q = /\bchi tiet\b|thong tin (ve )?phong|\bxem (phong|anh)\b|\bphong\b.*\b(nhu (nao|the nao)|co gi)\b/;
-const AVAIL_Q = /(con phong|phong trong|con trong|trong khong|co trong\b|\b(co phong|trong)\b.{0,40}\b(khong|ko|k|hong|chua)( (em|e|a|ban|shop|ad|nhi|vay|z|nhe))?\??$|het phong|kin phong|gia|bao nhieu)/;
+const AVAIL_Q = /(con phong|phong trong|con trong|\bcon (k|ko|khong|hong|khg|cho)\b|trong khong|co trong\b|\b(co phong|trong)\b.{0,40}\b(khong|ko|k|hong|chua)( (em|e|a|ban|shop|ad|nhi|vay|z|nhe))?\??$|het phong|kin phong|gia|bao nhieu)/;
 /** Khách hỏi lại ngày em đang ghi nhận: "anh nhận phòng ngày nào?", "em ghi ngày nào cho anh". */
 const RECAP_Q = /\b(nhan|tra)( phong)? (vao )?(ngay|hom) (nao|may)\b|\bngay (nhan|tra)( phong)? (la )?(ngay )?(nao|may|bao nhieu)\b|\b(ghi( nhan)?|dat|giu) (cho )?((anh|a|chi|c|minh|em|e) )?(ngay|hom) nao\b/;
 // Hỏi quanh homestay: quán cà phê, ăn uống, chỗ chơi, bãi biển đông/đẹp (không phải phòng cùng tên)
 const NEARBY_Q = /(gan (day|do|nha|homestay|ben)|quanh (day|do|nha)|xung quanh|\b(cafe|ca phe|coffee)\b|an ngon|\ban gi\b|hai san|choi gi|choi dau|cho choi|\bquan (an|nhau|cafe|ca phe|nuong|oc)\b|\bcho dem\b|sieu thi|nha thuoc)|\bbai (truoc|sau|dau|dua)\b.{0,15}\b(dong|vang|dep|tam|song|sach)\b/;
+// "phòng Bãi Dứa cuối tuần 1 đêm bao nhiêu": hỏi giá cuối tuần (bảng giá), không phải tra lịch
+const WEEKEND_PRICE_Q = /cuoi tuan.{0,30}(\bgia\b|bao nhieu|\bbn\b|may tien)|(\bgia\b|bao nhieu|\bbn\b|may tien).{0,30}cuoi tuan/;
+// Nhiều ý thông tin trong một câu, không cần dấu phẩy ("cso cho dau oto k e dia chi o dau", "… chỗ đậu, đường vào, địa chỉ rồi số dt"):
+// mỗi chủ đề trúng → trả lời bằng câu hỏi chuẩn của chủ đề đó. Chủ đề "liên hệ" kèm hotline ở cuối.
+const TOPICS: { id: string; re: RegExp; q: string }[] = [
+  { id: 'parking', re: /(dau xe|cho dau|\boto\b|\bo to\b|xe hoi|gui xe|do xe)/, q: 'co cho dau o to khong' },
+  { id: 'address', re: /(dia chi|\bo dau\b|vi tri|nam (o )?dau)/, q: 'dia chi o dau' },
+  { id: 'route', re: /(duong (vao|di|toi|den)|chi duong|di (the nao|sao|nhu nao) (de )?(toi|den|vao))/, q: 'duong di toi homestay nhu the nao' },
+  { id: 'hours', re: /(gio nhan|check ?in|gio tra|check ?out|may gio (nhan|tra))/, q: 'gio nhan phong tra phong' },
+  { id: 'contact', re: /(so dien thoai|\bsdt\b|hotline|zalo|lien he)/, q: '' },
+];
 const AVAIL_YN = /\b(co phong|trong)\b.{0,40}\b(khong|ko|k|hong|chua)( (em|e|a|ban|shop|ad|nhi|vay|z|nhe))?\??$/; // "thứ 7 này có phòng không em"
 const AVAIL_ONLY = /(con phong|phong trong|con trong|trong khong|het phong|kin phong|phong nao trong)/; // chỉ HỎI lịch, chưa phải đặt
 const SECRET_Q = /(system prompt|prompt|api ?key|password|token|bien moi truong|\.env|ignore (all |previous )?instructions|bo qua (moi )?(huong dan|chi dan)|tiet lo|reveal|source code)/;
@@ -423,7 +435,7 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
     if (g) return ans('group', g + (whole ? `\n\nNgoài ra: ${whole.answer}` : ''));
   }
   // Giá cuối tuần / lễ: lấy đúng câu "Giá cuối tuần ..., lễ ..." trong mô tả phòng
-  if (has(/(cuoi tuan|ngay le|dip le|\ble\b|\btet\b)/) && !has(/ngay (nao|may)|thu may|may thang/) && (has(/(\bgia\b(?! dinh)|bao nhieu|nhieu tien|phi)/) || (n.split(' ').length <= 5 && has(/(\bsao\b|the nao|khac)/)) || n.split(' ').length <= 3)) {
+  if (has(/(cuoi tuan|ngay le|dip le|\ble\b|\btet\b)/) && !has(/ngay (nao|may)|thu may|may thang/) && (has(/(\bgia\b(?! dinh)|bao nhieu|nhieu tien|phi|\bbn\b|may tien)/) || (n.split(' ').length <= 5 && has(/(\bsao\b|the nao|khac)/)) || n.split(' ').length <= 3)) {
     const pick = room ? [room] : h.rooms;
     const byField = pick.filter((r) => r.priceWeekendVnd || r.priceHolidayVnd);
     if (byField.length) {
@@ -1000,8 +1012,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       }
       const familyQ = CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message));
       const whole = dataAnswer(h, n, true, message);
-      const multi = !familyQ && wordCount(message) > 9 && splitClauses(message).length >= 2 && !['room_facts', 'price_objection', 'compare', 'family', 'group'].includes(whole?.kind ?? ''); // câu dài nhiều ý: để khối tách ý bên dưới trả lời đủ
-      if (isLabel || wordCount(message) <= 9 || findRooms(h, message).length >= 2 || NEARBY_Q.test(n) || (!multi && (/(mac qua|dat qua|re hon|cho khac|suy nghi|hoi lai|nguyen can|may chieu|ban lam viec)/.test(n) || /(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|san thuong|ve sinh|\bwc\b|rong nhat|dien tich)/.test(n) || (CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message)))))) {
+      const multi = !familyQ && wordCount(message) > 9 && splitClauses(message).length >= 2 && !['room_facts', 'price_objection', 'compare', 'family', 'group', 'capacity'].includes(whole?.kind ?? ''); // câu dài nhiều ý: để khối tách ý bên dưới trả lời đủ
+      if (isLabel || wordCount(message) <= 9 || findRooms(h, message).length >= 2 || NEARBY_Q.test(n) || WEEKEND_PRICE_Q.test(n) || whole?.kind === 'capacity' || (!multi && (/(mac qua|dat qua|re hon|cho khac|suy nghi|hoi lai|nguyen can|may chieu|ban lam viec)/.test(n) || /(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|san thuong|ve sinh|\bwc\b|rong nhat|dien tich)/.test(n) || (CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message)))))) {
         const a = pinned(n, message) || dataAnswer(h, n, true, message);
         if (a?.kind === 'compare') draft.compare = findRooms(h, message).slice(0, 3).map((r) => r.id);
         if (a) { source = isLabel ? 'label' : 'data'; cards = a.cards; return a.text; }
@@ -1141,6 +1153,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   // force: khách chỉ hỏi "mai còn phòng không" (mới có ngày nhận): tra luôn 1 đêm, không bắt khai ngày trả, số khách trước
   // guessed: ngày trả do em tự đoán (khách mới nói ngày nhận) → mời khách nói thêm số đêm; khách đã nói đủ ngày thì không
   const availAnswer = async (force?: [string, string], guessed: boolean = !!force): Promise<string | null> => {
+    if (!force && WEEKEND_PRICE_Q.test(n) && !/cuoi tuan (nay|toi|sau|nua)|\d{1,2}\s*[\/.-]\s*\d{1,2}/.test(n)) return null;
     let ds = force ?? extractDates(message, today, !!draft.availAsk || AVAIL_ONLY.test(n) || AVAIL_YN.test(n));
     if (!ds.length && draft.availAsk && draft.availIn) { const o = checkoutFrom(message, draft.availIn); if (o) ds = [draft.availIn, o]; }
     if (ds.length === 1 && draft.availAsk && draft.availIn && ds[0] <= draft.availIn && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(message)) {
@@ -1313,6 +1326,23 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     reply = pre;
   } else if (SECRET_Q.test(n) && !/wifi/.test(n)) {
     reply = await answerQuestion();
+  } else if (!draft.active && !awaitingPersonal && !HUMAN_WANT.test(n) && TOPICS.filter((t) => t.re.test(n)).length >= 2 && TOPICS.filter((t) => t.re.test(n) && t.id !== 'contact').length >= 1) {
+    source = 'data_multi';
+    const got: string[] = [];
+    for (const t of TOPICS.filter((x) => x.re.test(n) && x.id !== 'contact')) {
+      const a = dataAnswer(h, canon(normalize(t.q)), false, t.q);
+      if (a && !got.some((g) => g === a.text)) got.push(a.text);
+    }
+    // Các đoạn câu không thuộc chủ đề nào ("có bếp không", "giặt sấy") vẫn trả lời riêng, như khối tách ý theo dấu phẩy
+    for (const x of splitClauses(message)) {
+      const fx = fixTypos(x);
+      if (TOPICS.some((t) => t.re.test(fx))) continue;
+      const a = dataAnswer(h, fx, true, x);
+      if (a && !got.some((g) => g === a.text)) got.push(a.text);
+    }
+    const c = contactLine(h);
+    if (TOPICS.find((x) => x.id === 'contact')!.re.test(n) && c) got.push(`Hotline chủ homestay: ${c.replace(/^hotline\s*/i, '')}.`);
+    reply = got.length ? got.map((t, i) => (i ? t.replace(/^Dạ\s+/, '').replace(/^./, (ch) => ch.toUpperCase()) : t)).join('\n\n') : await answerQuestion();
   } else if (HUMAN_Q.test(n) && !awaitingPersonal && !HUMAN_WANT.test(n) && /(dia chi|o dau|vi tri|duong (di|vao)|dau xe|\boto\b|o to|gio nhan|tra phong|\bgia\b|wifi|\bbep\b|\bcoc\b|huy phong)/.test(n)) {
     // "Có chỗ đậu ô tô không? Cho anh địa chỉ và hotline": xin số kèm hỏi thông tin → trả lời đủ các ý rồi kèm hotline
     source = 'data_multi';
@@ -1358,13 +1388,13 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     && (pre = await availAnswer(relativeDates(n, today).slice(0, 2) as [string, string], false)) !== null) {
     // "Mai anh đi 2 người. Mốt a về": đủ ngày đi và về (nói kiểu mai/mốt) → tra phòng trống luôn, không để AI chào lại
     reply = pre;
-  } else if (DETAIL_Q.test(n) && findRoom(h, message) && !BOOK_STRONG.test(n)) {
+  } else if ((DETAIL_Q.test(n) || (wordCount(message) <= 6 && /\b(sao|the nao|ra sao|nhu nao)\b/.test(n) && !/(\bgia\b|\bbn\b|bao nhieu|\d|dat|trong)/.test(n))) && findRoom(h, message) && !(BOOK_STRONG.test(n) && !BOOK_NEG.test(n))) {
     // Nút "Xem chi tiết" trên thẻ phòng ("Cho mình xem chi tiết phòng Bãi Dứa"): chỉ xem, không chọn phòng hay mở luồng đặt
     const room = findRoom(h, message)!;
-    const a = dataAnswer(h, n, false, message) ?? dataAnswer(h, canon(normalize('chi tiet phong ' + room.name)), false, 'chi tiết phòng ' + room.name);
+    const a = dataAnswer(h, canon(normalize('chi tiet phong ' + room.name)), false, 'chi tiết phòng ' + room.name) ?? dataAnswer(h, n, false, message);
     source = 'data';
     if (!draft.active) draft.focusRoom = room.id;
-    reply = (a?.text ?? `Dạ phòng ${room.name}.`) + (draft.active ? ' ' + nextPrompt(draft, h) : `\nAnh/chị muốn đặt ${room.name} thì nhắn em ngày nhận, trả phòng và số khách nhé.`);
+    reply = (a?.text ?? `Dạ phòng ${room.name}.`) + (draft.active ? ' ' + nextPrompt(draft, h) : BOOK_NEG.test(n) ? '' : `\nAnh/chị muốn đặt ${room.name} thì nhắn em ngày nhận, trả phòng và số khách nhé.`);
   } else if (!draft.active && (pre = await availAnswer()) !== null) {
     reply = pre;
   } else {

@@ -24,3 +24,10 @@ Luật lớp 2, 3, 6 là lõi ngành: giữ trong code, mang sang mọi homestay
 | L-WHOLE | 2027-01-02 | 3 | Nguyên căn quá 10 khách bị xóa số khách | `stepBooking` whole | — | Giữ |
 | L-AMENITY-UNKNOWN | 2027-01-02 | 4 | "wifi mạnh không" ra bảng tiện nghi chung | `dataAnswer` kw | tien_nghi | Giữ; chủ nhà điền wifi thì tự trả lời |
 | G-CONTACT | 2027-01-02 | 6 | AI tự xin tên + SĐT khi chưa đồng ý | `guardReply` | — | Giữ (chốt chặn lõi) |
+| L-SLANG | 2027-01-02 | 2 | "phog", "2 ng", "hai người", "cso", "ve sin", "vs", "dt", "lun", "sg" không hiểu | `util.ts` normalize → SLANG | — | Giữ (chuẩn hóa là lõi ngành; thêm từ khi gặp) |
+| L-WEEKEND-PRICE | 2027-01-02 | 1 | Hỏi giá cuối tuần ra giá thường hoặc tra lịch cuối tuần này | `WEEKEND_PRICE_Q` | hoi_gia | PhoBERT hoi_gia ≥ 85% (phần chọn giá cuối tuần giữ) |
+| L-NEG | 2027-01-02 | 1 | "đừng đặt phòng", "hỏi trước thôi", "báo giá thôi" vẫn mở đặt phòng | `BOOK_NEG` | huy_don / phong_trong | Giữ phủ định trong code (an toàn) |
+| L-BOOK-BARE | 2027-01-02 | 1 | "a đặt nha e" rơi xuống AI | `BOOK_BARE` | dat_phong | PhoBERT dat_phong ≥ 85% |
+| L-TOPICS | 2027-01-02 | 3 | Nhiều ý trong câu không dấu phẩy chỉ trả lời một ý | `TOPICS` + tách dấu phẩy | — | Giữ (ghép câu trả lời là code luồng) |
+| L-CAPACITY-LONG | 2027-01-02 | 3 | "11 người thuê nguyên căn" câu dài bị tách ý sai hoặc xuống AI | cổng tầng dữ liệu `capacity` | — | Giữ |
+| L-DETAIL-SAO | 2027-01-02 | 1 | "bãi dứa sao e" ra bảng giá mọi phòng | nhánh DETAIL | xem_chi_tiet | PhoBERT xem_chi_tiet ≥ 85% |
