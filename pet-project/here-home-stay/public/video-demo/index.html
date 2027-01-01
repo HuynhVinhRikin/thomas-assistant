@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trợ lý AI Here Vũng Tàu · Video demo</title>
+<meta name="description" content="5 đoạn video ngắn: trợ lý AI tư vấn, tra phòng trống và nhận yêu cầu đặt phòng cho homestay Here Vũng Tàu.">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<style>
+  :root{--ink:#1f2a24;--muted:#5d6b63;--line:#e3e8e4;--bg:#f6f7f5;--accent:#1f5a44}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header{background:var(--ink);color:#fff;padding:48px 20px 40px;text-align:center}
+  header small{display:block;letter-spacing:.18em;font-size:13px;color:#9fb7aa;text-transform:uppercase}
+  header h1{margin:12px 0 10px;font-size:clamp(26px,4vw,40px);line-height:1.2}
+  header p{margin:0 auto;max-width:640px;color:#d6e2db}
+  main{max-width:1080px;margin:0 auto;padding:32px 20px 56px;display:grid;gap:28px}
+  article{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  video{display:block;width:100%;aspect-ratio:16/10;background:#000}
+  .txt{padding:18px 22px 22px}
+  .txt span{font-size:13px;font-weight:600;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+  .txt h2{margin:4px 0 6px;font-size:21px}
+  .txt p{margin:0;color:var(--muted)}
+  .txt q{color:var(--ink)}
+  footer{text-align:center;color:var(--muted);font-size:14px;padding:0 20px 40px}
+  footer a{color:var(--accent)}
+  @media(min-width:900px){main{grid-template-columns:1fr 1fr}article.wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+  <small>Here Vũng Tàu · Trợ lý AI</small>
+  <h1>Khách nhắn kiểu gì, trợ lý cũng hiểu</h1>
+  <p>Quay trực tiếp trên trang thử nghiệm, dữ liệu phòng và lịch thật của homestay. Không có đoạn nào được dựng lại.</p>
+</header>
+<main>
+  <article>
+    <video controls preload="metadata" playsinline poster="1-chon-phong-va-dat.jpg" src="1-chon-phong-va-dat.mp4"></video>
+    <div class="txt"><span>Case 1</span><h2>Xem phòng, chọn phòng vừa xem</h2>
+      <p>Khách xem chi tiết Bãi Dứa rồi nhắn <q>a chọn phòng nà</q>. Trợ lý hiểu đúng phòng, tra lịch, báo còn trống. Khách không muốn để lại số điện thoại thì dừng, không ép.</p></div>
+  </article>
+  <article>
+    <video controls preload="metadata" playsinline poster="2-viet-tat-khong-dau.jpg" src="2-viet-tat-khong-dau.mp4"></video>
+    <div class="txt"><span>Case 2</span><h2>Viết tắt, không dấu</h2>
+      <p><q>bai dau 2 ng tu 8-10/1/2027 con phog k e</q>: báo Bãi Dâu đã kín và gợi ý phòng còn trống. <q>bn 1 dem e</q>: báo giá cuối tuần.</p></div>
+  </article>
+  <article>
+    <video controls preload="metadata" playsinline poster="3-nhieu-cau-hoi-mot-lan.jpg" src="3-nhieu-cau-hoi-mot-lan.mp4"></video>
+    <div class="txt"><span>Case 3</span><h2>Một tin nhắn, bốn câu hỏi</h2>
+      <p>Khách lái ô tô từ Sài Gòn hỏi chỗ đậu, đường vào, địa chỉ và số điện thoại trong cùng một câu. Trợ lý trả lời đủ cả bốn, kèm bản đồ.</p></div>
+  </article>
+  <article>
+    <video controls preload="metadata" playsinline poster="4-ngay-tuong-doi-va-nhom-dong.jpg" src="4-ngay-tuong-doi-va-nhom-dong.mp4"></video>
+    <div class="txt"><span>Case 4</span><h2>Hiểu “mai”, “mốt” và sức chứa</h2>
+      <p>Tự tính ngày nhận, trả phòng và tra lịch thật. Nhóm 11 người vượt sức chứa 10 khách thì nói rõ và đưa hotline chủ nhà.</p></div>
+  </article>
+  <article class="wide">
+    <video controls preload="metadata" playsinline poster="5-admin-chu-nha.jpg" src="5-admin-chu-nha.mp4"></video>
+    <div class="txt"><span>Phía chủ nhà</span><h2>Chủ nhà xem và chỉnh được trợ lý</h2>
+      <p>Khoảng 86% câu trả lời lấy thẳng từ dữ liệu phòng, giá, chính sách, không tốn lượt AI. Chủ nhà gõ thử một câu để xem trợ lý sẽ trả lời gì, sửa kịch bản và kiến thức ngay trong trang quản trị.</p></div>
+  </article>
+</main>
+<footer>Thử trực tiếp: <a href="https://herevt-live-demo.v-servia.id.vn/">herevt-live-demo.v-servia.id.vn</a></footer>
+</body>
+</html>
