@@ -1,5 +1,9 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.10.1
+- Mẫu mặc định mới ở tab Pipeline: **"Thomas homestay: PhoBERT → trả lời"**. Bộ `homestay-intent` đoán ý định, rồi rẽ 3 nhánh: trả lời / chuyển nhân viên (gặp người, phàn nàn) / hỏi lại (PhoBERT không chắc). Mỗi câu chỉ gọi một LLM. Tên model gợi ý `thomas-homestay-v2`.
+- Deploy: cài python3-venv không hỏi (DEBIAN_FRONTEND=noninteractive).
+
 ## 1.10.0
 - **Bước "Phân loại PhoBERT" trong Pipeline.** Mỗi model Thomas có bộ phân loại riêng (PhoBERT đã fine-tune, ONNX nén int8): ra nhãn trong khoảng 10ms, dưới "ngưỡng chắc" thì ra `khong_chac` để rẽ sang model lớn. Dùng được trong model bán qua API; Monitor ghi từng bước với model nền `phobert:<mã>`.
 - Service mới `thomas-classifier` (`classifier/server.py`, Python + onnxruntime + pyvi, chỉ nghe 127.0.0.1:3100, 1 luồng CPU, tối đa 900 MB RAM, nạp bộ phân loại khi được gọi lần đầu). Cài một lần: `deploy-on-server.sh classifier`. Deploy platform tự khởi động lại nó nếu đã cài.

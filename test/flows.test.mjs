@@ -233,6 +233,20 @@ test('FLOW-11 bước phân loại PhoBERT trong bộ máy: ra nhãn, dưới ng
   assert.throws(() => F.normalize({ columns: [[{ id: 'x', type: 'classify' }]] }), /chọn bộ phân loại/);
 });
 
+test('FLOW-14 mẫu mặc định Thomas homestay (PhoBERT): trả lời / chuyển nhân viên / hỏi lại, mỗi câu chỉ gọi một LLM', async () => {
+  const p = F.PRESETS[0];
+  assert.equal(p.preset, 'phobert-homestay');
+  const flow = F.normalize(p);
+  const answers = { tra_loi: 'trả lời', chuyen_nguoi: 'báo nhân viên', hoi_lai: 'hỏi lại' };
+  const classify = async (s, text) => ({ label: text.includes('quản lý') ? 'gap_nguoi' : 'hoi_gia', score: text.includes('ê') ? 0.2 : 0.9, top: [], ms: 5 });
+  for (const [text, out] of [['giá phòng', 'trả lời'], ['cho gặp quản lý', 'báo nhân viên'], ['ê', 'hỏi lại']]) {
+    const f = fake(answers, 1);
+    const r = await F.run(flow, text, { chat: f.chat, classify });
+    assert.equal(r.output, out, text);
+    assert.equal(f.calls.length, 1, 'chỉ một nhánh LLM chạy: ' + text);
+  }
+});
+
 const makeTgz = async (files) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'tgz-'));
   for (const [n, c] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, n)), { recursive: true }); fs.writeFileSync(path.join(d, n), c); }
