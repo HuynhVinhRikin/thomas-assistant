@@ -234,7 +234,7 @@
 
   <section class="card" id="flSec" data-tab="flow">
     <div class="mon-head"><h2 style="margin:0">Pipeline ghép model</h2>
-      <div class="row"><select class="sel" id="flPick"></select><button class="btn" id="flNew">Mới</button><button class="btn primary" id="flSave">Lưu</button><button class="btn" id="flDel">Xóa</button></div></div>
+      <div class="row"><select class="sel" id="flPick"></select><button class="btn" id="flNew">Mới</button><button class="btn" id="flImport" title="Nạp pipeline từ file .json">Nhập file</button><button class="btn" id="flExport" title="Tải pipeline đang mở thành file .json">Xuất file</button><input type="file" id="flFile" accept=".json,application/json" hidden><button class="btn primary" id="flSave">Lưu</button><button class="btn" id="flDel">Xóa</button></div></div>
     <p class="muted" style="margin:0 0 10px">Câu khách chạy qua từng cột từ trái sang phải. Các bước <b>cùng một cột chạy song song</b>, cột sau đợi cột trước xong. Trong prompt dùng <code>{{input}}</code> là câu khách, <code>{{mã bước}}</code> là kết quả của bước ở cột trước (bấm vào mã để chép). Bước có thể đặt điều kiện để rẽ nhánh, ví dụ chỉ gọi model lớn khi bước phân loại ra <code>khac</code>. Bước <b>bỏ phiếu</b> lấy câu trả lời được quá nửa số model giống nhau, không thì ra <code>KHONG_THONG_NHAT</code>. Biến có sẵn khác: <code>{{history}}</code> (vài lượt chat gần nhất), <code>{{system}}</code> (system message khách gửi). Chưa xuất bản thì chỉ để thử; xuất bản thì khách mua API gọi được bằng tên model.</p>
     <div class="row" style="margin-bottom:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)">
       <b style="font-size:14px">Model bán qua API</b>
@@ -1408,6 +1408,27 @@ $('flDel').onclick = async () => {
   if (!fl.flow.id || !confirm('Xóa pipeline "' + fl.flow.name + '"?')) return;
   try { await api('/api/admin/flows/' + fl.flow.id, 'DELETE'); } catch (e) { $('flMsg').textContent = '✗ ' + e.message; return; }
   fl.flow = flClone(fl.presets[0]); await flInit(); $('flMsg').textContent = '✓ Đã xóa'; dmLoad();
+};
+$('flExport').onclick = () => {
+  const { id, version, preset, hint, ...body } = fl.flow;
+  const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: 'application/json' })), download: (body.model || 'pipeline') + '.json' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('flImport').onclick = () => $('flFile').click();
+$('flFile').onchange = async () => {
+  const f = $('flFile').files[0]; $('flFile').value = '';
+  if (!f) return;
+  try {
+    if (f.size > 200 * 1024) throw new Error('file lớn quá');
+    const b = JSON.parse(await f.text());
+    if (!Array.isArray(b?.columns) || !b.columns.length || !b.columns.every((c) => Array.isArray(c) && c.every((s) => s && typeof s.id === 'string'))) throw new Error('không phải file pipeline');
+    delete b.id; delete b.version;
+    // trùng tên model với bản đã lưu thì ghi đè lên bản đó khi bấm Lưu
+    const same = b.model && fl.saved.find((x) => x.model === b.model);
+    fl.flow = { name: 'Pipeline', output: null, model: '', published: false, description: '', rules: '', ...b, ...(same ? { id: same.id } : {}) };
+    fl.res = []; flPickRender(); flRender(); flResRender();
+    $('flMsg').textContent = same ? `Đã mở file. Bấm Lưu để ghi đè "${same.name}".` : 'Đã mở file. Kiểm tra rồi bấm Lưu.';
+  } catch (e) { $('flMsg').textContent = '✗ Không nhập được: ' + e.message; }
 };
 $('flName').oninput = () => { fl.flow.name = $('flName').value; };
 $('flModel').oninput = () => { fl.flow.model = $('flModel').value.trim().toLowerCase(); $('flModelEx').textContent = fl.flow.model || 'thomas-…'; };

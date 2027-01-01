@@ -18,7 +18,8 @@
     ["Đổi hoặc hủy lịch", "Báo trước 2 tiếng giúp tiệm sắp thợ."],
     ["Bảo hành", "Sơn gel bong, tróc trong 5 ngày được sửa miễn phí."],
     ["Dụng cụ", "Kềm, dũa được khử khuẩn sau mỗi khách. Dũa dùng một lần."],
-    ["Thanh toán", "Tiền mặt hoặc chuyển khoản."]
+    ["Thanh toán", "Tiền mặt hoặc chuyển khoản."],
+    ["Gửi xe", "Xe máy gửi miễn phí ngay trước cửa tiệm. Ô tô gửi ở bãi gần tiệm."]
   ],
   "menu": [
     { "id": "cat-da", "group": "Chăm sóc", "name": "Cắt da, dũa form tay", "price": 60000, "minutes": 30, "desc": "Làm sạch da thừa, tạo dáng móng.", "keywords": ["cat da", "dua form", "dua mong", "lam sach mong"] },

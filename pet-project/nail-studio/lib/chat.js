@@ -114,7 +114,7 @@ export function createChat({ shop, store, llm, report, clock = () => new Date() 
     if (/(may gio (mo|dong)|gio mo cua|mo cua|dong cua|lam den may gio)/.test(t)) return `Dạ tiệm mở ${shop.open}–${shop.close} tất cả các ngày ạ.`;
     if (/(hotline|so dien thoai|lien he|gap nhan vien|gap nguoi|noi chuyen voi)/.test(t)) return `Dạ chị/anh gọi tiệm theo số ${shop.phone} nha.`;
     if (/\btho\b|nhan vien nao/.test(t) && !ANY_STAFF.test(t) && !matchStaff(shop, t)) return staffText(shop);
-    const topic = [[/bao hanh|bong|troc/, 'Bảo hành'], [/di tre|den tre|tre gio/, 'Đi trễ'], [/khu khuan|dung cu|ve sinh|sach khong/, 'Dụng cụ'], [/thanh toan|chuyen khoan|quet the|tien mat/, 'Thanh toán']].find(([re]) => re.test(t));
+    const topic = [[/bao hanh|bong|troc/, 'Bảo hành'], [/di tre|den tre|tre gio/, 'Đi trễ'], [/khu khuan|dung cu|ve sinh|sach khong/, 'Dụng cụ'], [/thanh toan|chuyen khoan|quet the|tien mat/, 'Thanh toán'], [/\b(gui|dau|do|de) (xe|oto|o to)\b|\bbai (do |dau |gui )?xe\b/, 'Gửi xe']].find(([re]) => re.test(t));
     if (topic) return shop.policies.find(([k]) => k === topic[1])?.[1];
     return null;
   }

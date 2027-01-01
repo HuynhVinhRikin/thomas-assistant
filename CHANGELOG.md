@@ -1,5 +1,8 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.14.1
+- Tab Pipeline: nút **Nhập file** và **Xuất file** (.json). Nhập xong kiểm tra rồi bấm Lưu; trùng tên model thì ghi đè bản đã lưu.
+
 ## 1.14.0
 - **Kiến thức của khách lưu trên Platform** (tab Knowledge base): cho khách không có CRM. Admin dán chữ hoặc chọn file theo từng API key; khi khách đó chat, các đoạn liên quan (tối đa ~1.800 ký tự) được chèn vào prompt, áp cho cả model pipeline và model nền, không áp cho lời gọi phụ. Nút "Nạp kiến thức" ở trang khách hàng và Monitor. Thu hồi key thì xóa luôn.
 - **Mẫu pipeline "Thomas nail"** (`thomas-nail-v1`): một bước trả lời theo kiến thức đã nạp.

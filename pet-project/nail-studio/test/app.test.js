@@ -90,10 +90,12 @@ test('chặn AI bịa giá hoặc tự nhận đã đặt', () => {
   assert.equal(safeReply('Sơn gel 150k ạ', shop), 'Sơn gel 150k ạ');
 });
 
-test('muốn làm móng thì hỏi món; hỏi đậu xe không bị hiểu là hỏi địa chỉ', async () => {
+test('muốn làm móng thì hỏi món; hỏi gửi xe thì trả lời gửi xe, không phải địa chỉ', async () => {
   const { say } = setup();
   assert.match(await say('mình muốn làm móng'), /dịch vụ nào/);
-  assert.match(await say('tiệm có chỗ đậu xe không', 'c2'), /chưa rõ/);
+  assert.match(await say('tiệm có chỗ đậu xe không', 'c2'), /Xe máy gửi miễn phí/);
+  assert.match(await say('gửi xe đâu em', 'c3'), /Xe máy gửi miễn phí/);
+  assert.match(await say('tiệm có wifi không', 'c4'), /chưa rõ/);
 });
 
 test('đúng thợ: thợ đó bận thì mời giờ khác hoặc thợ khác, không tự đổi', async () => {

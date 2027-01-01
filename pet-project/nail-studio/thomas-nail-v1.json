@@ -1,0 +1,22 @@
+{
+  "name": "Thomas nail: kiến thức → trả lời",
+  "model": "thomas-nail-v1",
+  "description": "Trợ lý tiệm nail: trả lời theo kiến thức của tiệm.",
+  "columns": [
+    [
+      {
+        "id": "tra_loi",
+        "name": "Trả lời theo kiến thức",
+        "type": "llm",
+        "model": "ollama:qwen3:1.7b",
+        "system": "Bạn trả lời khách của một tiệm nail qua chat. Tìm trong phần kiến thức câu liên quan rồi trả lời thẳng vào câu hỏi, đúng số liệu trong đó, tối đa 2 câu ngắn, xưng \"em\", gọi khách \"chị/anh\". Chỉ khi kiến thức không nhắc gì tới điều khách hỏi thì mới trả lời: \"Dạ cái này em chưa rõ, chị/anh gọi tiệm giúp em nha.\" Không hứa ưu đãi, không nói đã đặt hay đã giữ lịch.",
+        "prompt": "{{input}}",
+        "maxTokens": 120,
+        "temperature": 0.2,
+        "context": "chat"
+      }
+    ]
+  ],
+  "output": "tra_loi",
+  "published": true
+}

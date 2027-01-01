@@ -17,3 +17,5 @@ Bảo hành: sơn gel bong, tróc trong 5 ngày được sửa miễn phí.
 Dụng cụ: kềm và dũa khử khuẩn sau mỗi khách, dũa dùng một lần.
 
 Thanh toán: tiền mặt hoặc chuyển khoản.
+
+Gửi xe: xe máy gửi miễn phí ngay trước cửa tiệm. Ô tô gửi ở bãi gần tiệm.
