@@ -153,6 +153,8 @@ export function extractDates(text: string, today: string, relative = false): str
 
 /** Có nhắc trẻ em: "bé 5 tuổi", "1 bé", "con nhỏ", "trẻ em". */
 export const CHILD = /\b(tre em|tre con|em be|con nho|be \d{1,2} tuoi|\d{1,2} be|be (trai|gai|nho)|chau \d{1,2} tuoi|\d{1,2} chau|\d{1,2} tuoi|(voi|va|cho|kem|dan|mang) be(?! boi)|^be (co|o|ngu|di|duoc|thi|tinh))\b/;
+/** Thú cưng: "bé cún", "con chó"… không phải trẻ em */
+export const PET = /\b(cun|con cho|con meo|be meo|thu cung|pet)\b|mang (theo )?(1 |mot )?(con )?(cho|meo)( (duoc|nho|con|theo|vao|khong|ko|k|di)\b|$)/;
 
 /** "thêm 1 người (nữa)", "bớt 1 người": số khách tăng/giảm so với hiện tại; không có thì 0. */
 export function guestDelta(text: string): number {
@@ -340,7 +342,7 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   }
   // Gia đình có bé hỏi ở chung / sức chứa: trả bằng dữ liệu sức chứa + chính sách trẻ em; thiếu mục nào nói rõ, không đoán
   const raw = normalize(original);
-  if ((CHILD.test(raw) || CHILD.test(n)) && !/(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|may chieu|ban lam viec|ve sinh|\bwc\b|rong nhat|dien tich|\bview\b|giuong)/.test(n) && /(o chung|chung phong|ngu chung|o duoc|duoc (khong|ko|k|hong|ha)|ok (khong|ko|k)|phong nao|co phong|vua (khong|ko|k)|tinh tien|phu thu|tinh phi|mat phi|du cho)/.test(raw)) {
+  if ((CHILD.test(raw) || CHILD.test(n)) && !PET.test(raw) && !/(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|may chieu|ban lam viec|ve sinh|\bwc\b|rong nhat|dien tich|\bview\b|giuong)/.test(n) && /(o chung|chung phong|ngu chung|o duoc|duoc (khong|ko|k|hong|ha)|ok (khong|ko|k)|phong nao|co phong|vua (khong|ko|k)|tinh tien|phu thu|tinh phi|mat phi|du cho)/.test(raw)) {
     const g = extractGuests(original, false);
     const cap = Math.max(0, ...h.rooms.map((r) => r.maxGuests ?? 0));
     const capUnk = h.rooms.every((r) => (r.unconfirmed ?? []).some((u) => /suc chua/.test(normalize(u))));
@@ -453,20 +455,29 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   if (has(/\b(tien nghi|tien ich|wifi|dieu hoa|bep|may giat|bon tam)\b/)) {
     return ans('amenities', 'Dạ tiện nghi:\n' + rs.map((r) => `• ${r.name}: ${r.amenities.length ? r.amenities.join(', ') : 'chưa có thông tin xác nhận'}`).join('\n'));
   }
+  // Khoảng cách ra biển / đi bộ: trước luật giá, vì "bao xa" dễ bị hiểu thành "bao nhiêu"
+  if (has(/(bao xa|cach bien|ra bien|gan bien|toi bien|den bien|xuong bien|di bo)/)) {
+    const f = h.faq.find((x) => /(bien|bao xa|di bo|khoang cach)/.test(normalize(x.question)));
+    if (f) return ans('faq', 'Dạ ' + lowerHead(h, f.answer));
+    const sea = h.description.split(/(?<=\.)\s+/).find((x) => /bien/.test(normalize(x)));
+    return ans('distance', `Dạ ${sea ? lowerHead(h, sea) + ' ' : ''}Khoảng cách cụ thể ra biển em chưa có thông tin chính thức ạ.${owner ? ` Anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
+  }
   if (has(/\b(gia(?! dinh)|bao nhieu|nhieu tien|bn|chi phi|tien phong)\b/) && !has(/(dat coc|tien coc|\bcoc\b|phu thu|hoan coc|hoan tien|huy phong)/) && (room || has(/\b(phong|homestay|dem|dat|khach|nguoi|thue|nguyen can)\b/) || n.split(' ').length <= 3)) {
     const pIntro = 'Dạ giá tham khảo:', pOutro = h.policies.extraGuests ? `Phụ thu khách: ${h.policies.extraGuests}` : undefined;
     return ans('price', pIntro + '\n' + rs.map(roomLine).join('\n') + (pOutro ? `\n${pOutro}` : ''), cardsOf(rs, pIntro, pOutro));
   }
   if (has(/\b(dia chi|o dau|vi tri|duong nao)\b/)) return ans('address', h.address ? `Dạ homestay ở: ${h.address}` : unknownReply(h));
   if (has(/(check ?-?in|check ?-?out|nhan phong|tra phong|may gio|gio nhan|gio tra)/)) {
+    const hf = h.faq.find((x) => /gio nhan|nhan (va )?tra phong|check ?-?in/.test(normalize(x.question)));
+    if (!h.checkInTime && !h.checkOutTime && hf) return ans('hours', 'Dạ ' + lowerHead(h, hf.answer));
     if (!h.checkInTime && !h.checkOutTime) return ans('hours', `Dạ giờ nhận và trả phòng hiện em chưa có thông tin chính thức ạ.${owner ? ` Anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
     return ans('hours', `Dạ giờ nhận phòng: ${h.checkInTime ?? 'chưa có thông tin'}; giờ trả phòng: ${h.checkOutTime ?? 'chưa có thông tin'}.`);
   }
   // Chưa có dữ liệu thì nói rõ là thiếu MỤC NÀO, tránh lặp đúng một câu "chưa có thông tin" cho mọi câu hỏi
   const pol = (kind: string, label: string, v: string) => ans(kind, v ? `Dạ ${label}: ${v}` : `Dạ ${label} hiện em chưa có thông tin chính thức ạ.${owner ? ` Anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
   if (has(/(huy phong|hoan coc|huy dat)/)) return pol('policy', 'chính sách hủy', h.policies.cancellation);
-  if (has(/(tre em|em be|con nho)/) || CHILD.test(normalize(original))) return pol('policy', 'chính sách trẻ em', h.policies.children);
-  if (has(/(thu cung|cho meo|nuoi (cho|meo|thu)|thu nuoi|\bcho\b.*\bmang\b)/)) return pol('policy', 'chính sách thú cưng', h.policies.pets);
+  if (has(/(thu cung|cho meo|nuoi (cho|meo|thu)|thu nuoi|\bcho\b.*\bmang\b|\bmeo\b)/) || PET.test(normalize(original))) return pol('policy', 'chính sách thú cưng', h.policies.pets);
+  if ((has(/(tre em|em be|con nho)/) || CHILD.test(normalize(original))) && !PET.test(normalize(original))) return pol('policy', 'chính sách trẻ em', h.policies.children);
   if (has(/(dat coc|tien coc|\bcoc\b)/)) return pol('policy', 'chính sách đặt cọc', h.policies.deposit);
   if (has(/(phu thu|them khach|them nguoi|vuot)/)) return pol('policy', 'phụ thu khách', h.policies.extraGuests);
   if (has(/(chinh sach|quy dinh|nhan khach|suc chua)/)) {

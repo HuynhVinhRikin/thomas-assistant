@@ -1,7 +1,7 @@
 import type { Db } from './db.js';
 import { getHomestay } from './knowledge.js';
 import { getCrm } from './settings.js';
-import { HttpError } from './util.js';
+import { HttpError, normalize } from './util.js';
 import type { CrmEmbed } from './crm.js';
 import { saveHomestay } from './knowledge.js';
 
@@ -216,4 +216,34 @@ export function syncRoomsFromCrm(db: Db, crm: CrmEmbed): number {
   }
   if (changed) saveHomestay(db, h);
   return changed;
+}
+
+/** Chính sách CRM (trang "Chính sách & cài đặt") → kbase của chat, để chủ điền một chỗ là bot trả lời theo.
+ *  Chỉ lấy mục CRM đã điền (confirmed); mục CRM để trống thì giữ nguyên giá trị đang có bên chat.
+ *  Mục không có ô riêng bên chat (đậu xe, nguyên căn, bếp, ăn sáng, giờ nhận trả) thành câu hỏi thường gặp mang đúng nhãn CRM. */
+const POLICY_MAP: Record<string, 'cancellation' | 'deposit' | 'children' | 'pets' | 'extraGuests'> = { cancel: 'cancellation', deposit: 'deposit', children: 'children', pets: 'pets', extra_fee: 'extraGuests' };
+const clockOf = (m: RegExpMatchArray) => `${m[1].padStart(2, '0')}:${m[2] ?? '00'}`;
+
+export function syncPoliciesFromCrm(db: Db, crm: CrmEmbed): number {
+  const pol: Record<string, { label: string; value: string; confirmed: boolean }> = crm.call('thong_tin_homestay', {})?.policies ?? {};
+  const h = getHomestay(db);
+  const before = JSON.stringify(h);
+  for (const [k, p] of Object.entries(pol)) {
+    if (!p?.confirmed || typeof p.value !== 'string' || !p.value.trim()) continue;
+    const v = p.value.trim();
+    const to = POLICY_MAP[k];
+    if (to) { h.policies[to] = v.slice(0, 600); continue; }
+    if (k === 'check_in_out') {
+      // "Nhận phòng 14h, trả phòng 12h" / "14:00 - 12:00": giờ đầu là nhận, giờ sau là trả
+      const t = [...v.matchAll(/\b(\d{1,2})\s*(?:h|g|giờ|:)\s*(\d{2})?\b/gi)].filter((m) => +m[1] <= 23);
+      if (t.length >= 2) { h.checkInTime = clockOf(t[0]); h.checkOutTime = clockOf(t[1]); }
+    }
+    const label = String(p.label || k).slice(0, 200);
+    const f = h.faq.find((x) => normalize(x.question) === normalize(label));
+    if (f) f.answer = v.slice(0, 800);
+    else if (h.faq.length < 30) h.faq.push({ question: label, answer: v.slice(0, 800) });
+  }
+  const changed = JSON.stringify(h) !== before;
+  if (changed) saveHomestay(db, h);
+  return changed ? 1 : 0;
 }

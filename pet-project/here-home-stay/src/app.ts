@@ -14,9 +14,10 @@ import { HttpError } from './util.js';
 import { VERSION } from './version.js';
 import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
 import { CrmSchema, LimitsSchema, LlmSettingsSchema, PRESETS, getLlmSettings, saveLlmSettings, parseExtraBody, ScriptsSchema, effectiveDailyLimit, getCrm, getLimits, getScripts, saveCrm, saveLimits, saveScripts } from './settings.js';
-import { assertSafeCrmUrl, checkAvailability, syncRoomsFromCrm, testCrm } from './availability.js';
+import { assertSafeCrmUrl, checkAvailability, syncPoliciesFromCrm, syncRoomsFromCrm, testCrm } from './availability.js';
 import { loadCrm } from './crm.js';
 import { rulesReport, ruleSamples } from './rules.js';
+import { gapsReport } from './gaps.js';
 import { effectiveReplyModel, thomasInfo } from './thomas.js';
 import { dumpKnowledge, homestayDocs, kbChunks, kbQuota, kbStale, kbStatus, platformBase } from './kb.js';
 
@@ -58,9 +59,12 @@ export function createApp(ctx: ChatCtx) {
   ctx.crm = crm;
   if (crm) {
     try { syncRoomsFromCrm(db, crm); } catch (e) { console.warn(`[crm] chưa đồng bộ được phòng: ${(e as Error).message}`); }
+    try { syncPoliciesFromCrm(db, crm); } catch (e) { console.warn(`[crm] chưa đồng bộ được chính sách: ${(e as Error).message}`); }
     app.use('/crm', (req, res, next) => {
       if (!adminSession(req)) return next(new HttpError(401, 'unauthorized', 'Cần đăng nhập'));
       // Chủ sửa phòng (giá, sức chứa, tiện nghi) ở CRM thì chat nói theo ngay
+      // Chủ sửa chính sách (giờ nhận trả, cọc, trẻ em, thú cưng…) ở CRM thì chat cũng nói theo
+      if (req.method === 'POST' && req.path === '/api/admin/settings') res.on('finish', () => { if (res.statusCode < 300) try { syncPoliciesFromCrm(db, crm); } catch (e) { console.warn(`[crm] đồng bộ chính sách lỗi: ${(e as Error).message}`); } });
       if (req.method === 'POST' && /^\/api\/admin\/rooms\//.test(req.path)) res.on('finish', () => { if (res.statusCode < 300) try { syncRoomsFromCrm(db, crm); } catch (e) { console.warn(`[crm] đồng bộ phòng lỗi: ${(e as Error).message}`); } });
       crm.handle(req, res, true);
     });
@@ -296,6 +300,8 @@ export function createApp(ctx: ChatCtx) {
 
   // ---- Luồng xử lý: các luật trả lời theo thứ tự, số liệu thật, thử một câu ----
   const sinceDays = (q: unknown) => new Date(clock.now().getTime() - Math.min(Math.max(Number(q) || 7, 1), 90) * 86_400_000).toISOString();
+  // Câu khách hỏi mà trợ lý chưa có dữ liệu: gom theo chủ đề, chỉ chỗ điền để chủ bổ sung kbase dần
+  app.get('/api/admin/gaps', requireAdmin, wrap((req, res) => res.json({ ...gapsReport(db, getHomestay(db), sinceDays(req.query.days ?? 30)), crm: !!ctx.crm })));
   app.get('/api/admin/rules', requireAdmin, wrap(async (req, res) => res.json({ ...rulesReport(db, sinceDays(req.query.days)), routing: getScripts(db).routing, ...(await thomasBlock()) })));
   app.get('/api/admin/rules/:id/samples', requireAdmin, wrap((req, res) => res.json({ samples: ruleSamples(db, String(req.params.id).slice(0, 40), sinceDays(req.query.days)) })));
   app.post('/api/admin/rules/test', requireAdmin, wrap(async (req, res) => {

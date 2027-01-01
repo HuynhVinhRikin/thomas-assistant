@@ -67,6 +67,7 @@
     ['rooms', 'Phòng', 'Tối đa 4 phòng. Thiếu thông tin nào, trợ lý sẽ nói "chưa có thông tin xác nhận" thay vì đoán.'],
     ['policy', 'Chính sách', 'Hủy phòng, phụ thu, trẻ em, thú cưng, đặt cọc.'],
     ['faq', 'Câu hỏi thường gặp', 'Trợ lý ưu tiên trả lời từ các câu này.'],
+    ['gaps', 'Chưa có dữ liệu', 'Câu khách đã hỏi mà trợ lý phải trả lời "chưa có thông tin" (30 ngày gần nhất). Điền dần từng mục, bot trả lời được ngay, không cần sửa code.'],
     ['embed', 'Nhúng & tích hợp', 'Mã nhúng website, API, webhook và mức dùng hôm nay.'],
   ];
   const pageOf = (id) => PAGES.find((p) => p[0] === id);
@@ -581,6 +582,37 @@
       tab.replaceChildren(card('Chính sách', null, field('Hủy phòng', area(p, 'cancellation')), field('Phụ thu khách thêm', area(p, 'extraGuests')), field('Trẻ em', area(p, 'children')), field('Thú cưng', area(p, 'pets')), field('Đặt cọc', area(p, 'deposit'))));
     },
 
+    async gaps() {
+      const j = await api('/admin/gaps?days=30');
+      // Mục chính sách / phòng: có CRM thì điền ở CRM (chat tự đồng bộ), không có CRM thì điền ở trang của admin này
+      const crmPage = { policy: 'set', rooms: 'rooms' }, localPage = { policy: 'policy', rooms: 'rooms' };
+      const open = (g) => {
+        if (j.crm && EMB && window.parent !== window) return window.parent.postMessage({ go: crmPage[g.where] }, location.origin);
+        if (j.crm) { location.href = '/admin.html#' + crmPage[g.where]; return; }
+        show(localPage[g.where]);
+      };
+      const where = (g) => g.where === 'faq' ? 'Thêm vào Câu hỏi thường gặp' : `Điền ở: ${j.crm ? 'CRM → ' + (g.where === 'policy' ? 'Chính sách & cài đặt' : 'Phòng & giá') : g.where === 'policy' ? 'Chính sách' : 'Phòng'} → ${g.field}`;
+      const faqForm = (g) => {
+        const f = { question: g.id === 'other' ? (g.examples[0] || '') : g.label, answer: '' };
+        const box = el('div', { class: 'gap-form' }, field('Câu hỏi', txt(f, 'question')), field('Trả lời (đúng sự thật, bot sẽ nói y như vậy)', area(f, 'answer')),
+          el('button', { class: 'btn main sm', onclick: async () => {
+            if (!f.question.trim() || !f.answer.trim()) return flash('Điền cả câu hỏi và câu trả lời', false);
+            data.faq.push({ question: f.question.trim(), answer: f.answer.trim() });
+            if (await save()) { flash('Đã thêm vào Câu hỏi thường gặp, bot trả lời được ngay'); pages.gaps(); } else data.faq.pop();
+          } }, 'Lưu vào Câu hỏi thường gặp'));
+        return box;
+      };
+      const when = (iso) => new Date(iso).toLocaleDateString('vi-VN');
+      const items = j.items.map((g) => card(`${g.label} · ${g.n} lần hỏi`, el('span', { class: 'pill ' + (g.filled ? 's-closed' : 's-pending') }, g.filled ? 'Đã điền' : 'Chưa có'),
+        el('div', { class: 'hint' }, `${where(g)} · gần nhất ${when(g.lastAt)}`),
+        g.examples.length ? el('ul', { class: 'gap-ex' }, ...g.examples.map((e) => el('li', {}, '“' + e + '”'))) : '',
+        g.filled ? el('p', { class: 'muted' }, g.where === 'faq' ? 'Đã có câu trả lời trong Câu hỏi thường gặp. Câu cũ ở trên là trước khi điền.' : 'Đã điền, bot đang trả lời theo dữ liệu mới. Câu cũ ở trên là trước khi điền.')
+          : g.where === 'faq' ? faqForm(g) : el('button', { class: 'btn sm', onclick: () => open(g) }, 'Mở trang để điền')));
+      tab.replaceChildren(
+        card(j.items.length ? `${j.open} mục chưa có dữ liệu · ${j.total} lần khách hỏi` : 'Chưa có câu nào thiếu dữ liệu', null,
+          el('p', { class: 'muted' }, j.items.length ? 'Mục nhiều lần hỏi nằm trên cùng: điền từ trên xuống là có lợi nhất. Chỉ điền điều chắc chắn đúng, chưa chắc thì để trống, bot sẽ mời khách gọi chủ nhà.' : 'Trong 30 ngày qua trợ lý trả lời được hết bằng dữ liệu đang có.')),
+        ...items);
+    },
     faq() {
       const redraw = () => pages.faq();
       setActs(el('button', { class: 'btn', onclick: () => { data.faq.push({ question: '', answer: '' }); redraw(); } }, '+ Thêm câu hỏi'), saveBtn());

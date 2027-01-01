@@ -1,5 +1,11 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.6.1
+Bổ sung kbase dần theo câu khách hỏi thật:
+- **Trang "Chưa có dữ liệu"** (Trợ lý AI, cả trong CRM): gom câu khách đã hỏi mà bot phải trả lời "chưa có thông tin" trong 30 ngày, chia theo chủ đề (giờ nhận trả, thú cưng, cọc, hủy, phụ thu, trẻ em, sức chứa, khoảng cách ra biển, giảm giá, câu khác), kèm số lần hỏi, câu mẫu và chỗ điền. Mục FAQ điền và lưu ngay trên trang; mục chính sách / phòng có nút mở đúng trang CRM. Mục đã điền xuống cuối, đánh dấu "Đã điền".
+- **Chính sách điền ở CRM (Chính sách & cài đặt) giờ vào thẳng kbase của chat**: thú cưng, trẻ em, cọc, đổi hủy, phụ thu; giờ nhận trả tách thành giờ nhận / giờ trả; đậu xe, nguyên căn, bếp, ăn sáng thành câu hỏi thường gặp. Đồng bộ lúc khởi động và mỗi lần lưu ở CRM. Mục CRM để trống không xóa dữ liệu đang có bên chat. Trước đây hai nơi tách rời: điền ở CRM mà bot vẫn nói "chưa có thông tin".
+- Sửa hiểu sai: "bé cún", "con chó", "mang chó" là hỏi thú cưng (trước bị tính là trẻ em); "cách biển bao xa / đi bộ được không" trả lời vị trí và nói rõ chưa có khoảng cách (trước bị báo giá).
+
 ## 0.6.0
 Đặt phòng xác nhận ngay, bỏ "Yêu cầu của khách":
 - Đơn từ chat, CRM và MCP vào lịch ở trạng thái Đã xác nhận; đổi ngày, đổi phòng, đổi số khách vẫn giữ xác nhận.

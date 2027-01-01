@@ -244,3 +244,7 @@ body.embed main{padding:4px 2px 24px;max-width:none}
 .tm-steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rl-stage>.tm{padding:10px 12px;border:1px dashed var(--line);border-radius:var(--r);background:#fff}
 .tm-col{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 6px;border:1px solid var(--line);border-radius:10px}
+
+/* Chưa có dữ liệu */
+.gap-ex{margin:8px 0;padding-left:18px;font-size:14px}.gap-ex li{margin:2px 0}
+.gap-form{display:grid;gap:8px;margin-top:8px}.gap-form textarea{min-height:64px}
