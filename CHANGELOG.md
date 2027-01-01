@@ -1,5 +1,11 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.8.0
+- Tab **Pipeline**: ghép nhiều model thành chuỗi kiểu n8n, dạng cột. Câu khách đi qua từng cột; các bước cùng cột chạy song song. Mỗi bước chọn model riêng (model Ollama trên server hoặc Anthropic), system prompt, prompt, max token, nhiệt độ, chế độ suy nghĩ. Prompt dùng `{{input}}` (câu khách) và `{{mã bước}}` (kết quả bước trước). Điều kiện chạy (chứa, không chứa, bằng, khác) để rẽ nhánh, ví dụ model nhỏ phân loại rồi chỉ gọi model lớn khi cần. Bước **bỏ phiếu**: lấy câu được quá nửa số model giống nhau, không thì ra `KHONG_THONG_NHAT`. Chạy thử nhiều câu một lần, kết quả và số đo (thời gian, token, tốc độ đọc/viết, thời gian chờ, số việc chạy cùng) hiện ngay trên từng bước và trong bảng. Lưu được pipeline; có 2 mẫu sẵn. Request ghi vào Monitor dưới key "Pipeline (thử)". Không ảnh hưởng chat của khách.
+- Monitor có thẻ **Model trên server**: xem mọi model Ollama (dung lượng, tham số, đang nạp RAM hay không), tải model mới (có gợi ý model nhẹ), gỡ khỏi RAM, xóa hẳn. Không cho xóa model đang trả lời khách và model vector hóa.
+- RAM trống đọc MemAvailable trên Linux (trước đây os.freemem báo thấp hơn thật vì không tính cache), cả ở Monitor và file xuất.
+- API admin mới: `GET/PUT /api/admin/flows`, `DELETE /api/admin/flows/:id`, `POST /api/admin/flows/run` (SSE), `GET /api/admin/models`, `POST /api/admin/models/unload|delete`.
+
 ## 1.7.1
 - Sửa số đo hàng đợi và độ bận: trước đây đo được 0 (không phải chờ, máy rảnh) thì bị bỏ, file xuất ghi "chưa đo". Giờ lưu đúng 0, nên tách được "máy rảnh" với "chưa đo".
 

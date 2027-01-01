@@ -1,0 +1,164 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'flows-unit-'));
+const F = await import('../lib/flows.js');
+
+// ---------- bộ máy pipeline (không cần Ollama) ----------
+const fake = (answers, delay = 30) => {
+  const calls = [];
+  return { calls, chat: async (step, messages) => { calls.push({ id: step.id, at: Date.now(), messages }); await new Promise((r) => setTimeout(r, delay)); const a = answers[step.id]; return { text: typeof a === 'function' ? a(messages) : a ?? '', usage: { prompt_tokens: 10, completion_tokens: 2 }, timing: { decodeMs: 100, queueMs: 0 } }; } };
+};
+const step = (id, o = {}) => ({ id, type: 'llm', prompt: '{{input}}', ...o });
+
+test('FLOW-01 cột chạy song song, cột sau đợi cột trước và nhận kết quả qua {{id}}', async () => {
+  const flow = F.normalize({ columns: [[step('a'), step('b')], [step('c', { prompt: 'A={{a}} B={{b}} Q={{input}}' })]] });
+  const f = fake({ a: 'dat_phong', b: 'hoi_gia', c: (m) => m.at(-1).content });
+  const r = await F.run(flow, 'cho a đặt phòng', { chat: f.chat });
+  const at = Object.fromEntries(f.calls.map((c) => [c.id, c.at]));
+  assert.ok(Math.abs(at.a - at.b) < 20, 'a và b cùng chạy');
+  assert.ok(at.c - at.a >= 25, 'c chạy sau khi cột 1 xong');
+  assert.equal(r.output, 'A=dat_phong B=hoi_gia Q=cho a đặt phòng');
+  assert.equal(r.outputStep, 'c');
+  assert.equal(r.results.a.decodeTps, 20);
+});
+
+test('FLOW-02 điều kiện rẽ nhánh: không phân biệt dấu, hoa thường; nhiều chữ cách bằng dấu phẩy; bước bị bỏ qua ra rỗng', async () => {
+  const flow = F.normalize({ columns: [
+    [step('loai')],
+    [step('tra_loi', { when: { step: 'loai', op: 'not_contains', value: 'chao_hoi, tạm biệt' } }), step('chao', { when: { step: 'loai', op: 'equals', value: 'CHAO_HOI' } })],
+  ] });
+  const r1 = await F.run(flow, 'chào e', { chat: fake({ loai: ' Chao_hoi.', tra_loi: 'x', chao: 'Dạ em chào anh' }).chat });
+  assert.equal(r1.results.tra_loi.status, 'skipped'); assert.equal(r1.results.chao.status, 'done'); assert.equal(r1.output, 'Dạ em chào anh');
+  const r2 = await F.run(flow, 'giá?', { chat: fake({ loai: 'hoi_gia', tra_loi: 'Dạ giá…', chao: 'x' }).chat });
+  assert.equal(r2.results.chao.status, 'skipped'); assert.equal(r2.output, 'Dạ giá…');
+});
+
+test('FLOW-03 bỏ phiếu: quá nửa giống nhau thì lấy; hòa hoặc lỗi thì KHONG_THONG_NHAT để rẽ sang model lớn', async () => {
+  assert.deepEqual(F.vote(['dat_phong', 'Dat_phong.', 'hoi_gia']).text, 'dat_phong');
+  assert.equal(F.vote(['a', 'b']).text, F.NO_AGREEMENT);
+  assert.equal(F.vote(['a', '', 'a']).agreed, true, 'bước lỗi (rỗng) không tính phiếu');
+  const flow = F.normalize(F.PRESETS.find((p) => p.preset === 'vote-3'));
+  const r = await F.run(flow, 'phòng bãi dứa bao nhiêu', { chat: fake({ p1: 'hoi_gia', p2: 'dat_phong', p3: 'huy_don', tra_loi: 'x', hoi_lon: 'Dạ model lớn trả lời' }).chat });
+  assert.equal(r.results.chot.text, F.NO_AGREEMENT);
+  assert.equal(r.results.tra_loi.status, 'skipped');
+  assert.equal(r.output, 'Dạ model lớn trả lời');
+});
+
+test('FLOW-04 một bước lỗi không làm hỏng cả pipeline; lỗi hiện trên bước đó', async () => {
+  const flow = F.normalize({ columns: [[step('a'), step('b')], [step('c', { prompt: '{{a}}|{{b}}' })]] });
+  const chat = async (s, m) => { if (s.id === 'a') throw new Error('Model chưa được tải'); return { text: m.at(-1).content }; };
+  const r = await F.run(flow, 'x', { chat });
+  assert.equal(r.results.a.status, 'error'); assert.match(r.results.a.error, /chưa được tải/);
+  assert.equal(r.output, '|x', 'bước lỗi ra rỗng, bước còn lại vẫn chạy');
+});
+
+test('FLOW-05 kiểm tra pipeline: báo rõ mã trùng, tham chiếu bước chưa có, bước cùng cột, bỏ phiếu thiếu', () => {
+  const bad = (f, re) => assert.throws(() => F.normalize(f), (e) => e instanceof F.FlowError && re.test(e.message));
+  bad({ columns: [] }, /ít nhất một cột/);
+  bad({ columns: [[step('a'), step('a')]] }, /trùng/);
+  bad({ columns: [[step('a'), step('b', { prompt: '{{a}}' })]] }, /chưa có bước đó ở cột trước/);
+  bad({ columns: [[step('a')], [{ id: 'v', type: 'vote', from: ['a'] }]] }, /ít nhất 2/);
+  bad({ columns: [[step('A b')]] }, /không hợp lệ/);
+  bad({ columns: [[step('a', { model: 'gpt-4' })]] }, /anthropic/);
+  for (const p of F.PRESETS) assert.ok(F.normalize(p).columns.length >= 2, 'mẫu có sẵn hợp lệ: ' + p.name);
+  assert.throws(() => F.checkInputs(Array(21).fill('x')), /20/);
+});
+
+// ---------- qua server thật, Ollama giả ----------
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ADMIN = 'adm_flow_token';
+const seen = { chat: [], deleted: [], unloaded: [] };
+const models = [{ name: 'qwen3:0.6b', size: 5e8, details: {} }, { name: 'gemma3:270m', size: 3e8, details: {} }, { name: 'qwen3-embedding:0.6b', size: 6e8, details: {} }];
+const mock = http.createServer(async (req, res) => {
+  const parts = []; for await (const c of req) parts.push(c);
+  const body = parts.length ? JSON.parse(Buffer.concat(parts).toString()) : {};
+  if (req.url === '/api/tags') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ models })); }
+  if (req.url === '/api/ps') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ models: [{ name: 'gemma3:270m', size: 3e8, size_vram: 0 }] })); }
+  if (req.url === '/api/delete') { seen.deleted.push(body.model); const i = models.findIndex((m) => m.name === body.model); if (i < 0) { res.writeHead(404); return res.end('{}'); } models.splice(i, 1); res.writeHead(200); return res.end(); }
+  if (req.url === '/api/generate' || req.url === '/api/embed') { seen.unloaded.push([req.url, body.model, body.keep_alive]); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{}'); }
+  if (req.url === '/api/chat') {
+    seen.chat.push(body);
+    if (!models.some((m) => m.name === body.model)) { res.writeHead(404); return res.end('{"error":"model not found"}'); }
+    const text = body.model === 'gemma3:270m' ? 'dat_phong' : 'Dạ em kiểm tra phòng cho anh ạ';
+    res.writeHead(200, { 'content-type': 'application/x-ndjson' });
+    res.write(JSON.stringify({ message: { content: text } }) + '\n');
+    return res.end(JSON.stringify({ done: true, prompt_eval_count: 40, eval_count: 5, prompt_eval_duration: 2e8, eval_duration: 5e8, load_duration: 1e6 }) + '\n');
+  }
+  res.writeHead(404); res.end('{}');
+});
+let proc, base, dataDir;
+const call = async (method, p, body) => { const r = await fetch(base + p, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ADMIN }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
+before(async () => {
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thomas-flows-'));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  base = `http://127.0.0.1:${port}`;
+  proc = spawn('node', ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_TOKEN: ADMIN, OLLAMA_URL: `http://127.0.0.1:${mock.address().port}`, MODEL: 'qwen3:0.6b', LLM_BACKEND: 'ollama', ANTHROPIC_API_KEY: '' }, stdio: 'ignore' });
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(base + '/api/health')).ok) return; } catch {} await new Promise((r) => setTimeout(r, 100)); }
+  throw new Error('server không lên');
+});
+after(async () => {
+  if (proc && proc.exitCode === null) { const done = new Promise((r) => proc.once('exit', r)); proc.kill(); await done; }
+  mock.close();
+  fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
+  fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+});
+
+test('FLOW-06 chạy pipeline qua API: mỗi bước gọi đúng model, trả sự kiện từng bước, Monitor ghi key "pipeline"', async () => {
+  const flow = { name: 'thử', columns: [[{ id: 'loai', type: 'llm', model: 'ollama:gemma3:270m', system: 'Phân loại', prompt: '{{input}}', maxTokens: 8 }], [{ id: 'tra_loi', type: 'llm', model: '', prompt: 'Khách muốn {{loai}}: {{input}}', when: { step: 'loai', op: 'contains', value: 'dat_phong' } }]] };
+  const r = await fetch(base + '/api/admin/flows/run', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ADMIN }, body: JSON.stringify({ flow, inputs: ['cho a đặt phòng tối mai'] }) });
+  assert.equal(r.status, 200);
+  const ev = (await r.text()).split('\n\n').filter(Boolean).map((l) => JSON.parse(l.replace(/^data: /, '')));
+  const done = ev.filter((e) => e.type === 'done');
+  assert.deepEqual(done.map((e) => e.id), ['loai', 'tra_loi']);
+  assert.equal(done[0].model, 'ollama:gemma3:270m'); assert.equal(done[1].model, 'ollama:qwen3:0.6b', 'bỏ trống = model đang trả lời khách');
+  assert.equal(done[0].decodeTps, 10); assert.equal(done[0].prefillMs, 200);
+  assert.equal(seen.chat.at(-1).messages.at(-1).content, 'Khách muốn dat_phong: cho a đặt phòng tối mai');
+  assert.equal(ev.find((e) => e.type === 'result').output, 'Dạ em kiểm tra phòng cho anh ạ');
+  const mon = await call('GET', '/api/admin/monitor?range=1h&key=pipeline');
+  assert.equal(mon.json.total.requests, 2); assert.equal(mon.json.keys[0].keyName, "Pipeline (thử)");
+});
+
+test('FLOW-07 model chưa tải: báo lỗi trên bước đó, chỉ chỗ tải; Anthropic không có key thì chặn trước', async () => {
+  const r = await fetch(base + '/api/admin/flows/run', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ADMIN }, body: JSON.stringify({ flow: { columns: [[{ id: 'a', type: 'llm', model: 'ollama:khong-co:1b' }]] }, input: 'x' }) });
+  const err = (await r.text()).split('\n\n').filter(Boolean).map((l) => JSON.parse(l.slice(6))).find((e) => e.type === 'error');
+  assert.match(err.error, /khong-co:1b chưa có trên server/);
+  const a = await call('POST', '/api/admin/flows/run', { flow: { columns: [[{ id: 'a', type: 'llm', model: 'anthropic' }]] }, input: 'x' });
+  assert.equal(a.status, 400); assert.equal(a.json.error.code, 'anthropic_no_key');
+  assert.equal((await call('POST', '/api/admin/flows/run', { flow: { columns: [[{ id: 'a', type: 'llm', prompt: '{{zz}}' }]] }, input: 'x' })).status, 400);
+});
+
+test('FLOW-08 lưu, sửa, xóa pipeline; cần admin', async () => {
+  assert.equal((await fetch(base + '/api/admin/flows')).status, 401);
+  const s = await call('PUT', '/api/admin/flows', { name: 'Của anh', columns: [[{ id: 'a', type: 'llm' }]] });
+  assert.equal(s.status, 200); assert.ok(s.json.id);
+  const u = await call('PUT', '/api/admin/flows', { ...s.json, name: 'Đổi tên' });
+  assert.equal(u.json.id, s.json.id);
+  const l = await call('GET', '/api/admin/flows');
+  assert.deepEqual(l.json.flows.map((f) => f.name), ['Đổi tên']); assert.ok(l.json.presets.length >= 2);
+  assert.equal((await call('DELETE', '/api/admin/flows/' + s.json.id)).status, 200);
+  assert.equal((await call('GET', '/api/admin/flows')).json.flows.length, 0);
+});
+
+test('FLOW-09 Monitor quản lý model: liệt kê kèm RAM; không xóa model đang trả lời khách và model vector; xóa, gỡ RAM được model khác', async () => {
+  const l = await call('GET', '/api/admin/models');
+  assert.equal(l.status, 200); assert.ok(l.json.mem.totalGb > 0); assert.equal(l.json.embedModel, 'qwen3-embedding:0.6b');
+  assert.ok(l.json.models.find((m) => m.name === 'gemma3:270m').loaded);
+  assert.equal((await call('POST', '/api/admin/models/delete', { model: 'qwen3:0.6b' })).json.error.code, 'model_in_use');
+  assert.equal((await call('POST', '/api/admin/models/delete', { model: 'qwen3-embedding:0.6b' })).json.error.code, 'model_in_use');
+  assert.equal((await call('POST', '/api/admin/models/delete', { model: 'a b; rm' })).status, 400);
+  assert.equal((await call('POST', '/api/admin/models/unload', { model: 'gemma3:270m' })).status, 200);
+  assert.deepEqual(seen.unloaded.at(-1), ['/api/generate', 'gemma3:270m', 0]);
+  await call('POST', '/api/admin/models/unload', { model: 'qwen3-embedding:0.6b' });
+  assert.equal(seen.unloaded.at(-1)[0], '/api/embed', 'model vector gỡ qua /api/embed');
+  assert.equal((await call('POST', '/api/admin/models/delete', { model: 'gemma3:270m' })).status, 200);
+  assert.deepEqual(seen.deleted, ['gemma3:270m']);
+  assert.equal((await call('POST', '/api/admin/models/delete', { model: 'gemma3:270m' })).status, 404);
+});

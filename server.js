@@ -23,6 +23,8 @@ import { resolveDomain, domainList, DomainError, withDomainSystem } from './lib/
 import * as turns from './lib/turns.js';
 import * as tenants from './lib/tenants.js';
 import * as exporter from './lib/export.js';
+import * as flows from './lib/flows.js';
+import { memGb } from './lib/load.js';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon' };
 
@@ -289,6 +291,65 @@ async function admin(req, res, pathname) {
     const l = await ollama.listModels();
     if (l.ollama && llm.backend() === 'ollama') ensureActive(l.models.filter((x) => x.chat).map((x) => x.name)); // chưa chọn / model đã chọn không còn: tự chọn một model có thật
     return json(res, 200, { ...l, pull: ollama.pull, active: activeModel() });
+  }
+  // Quản lý model trên Ollama (tab Monitor): gỡ khỏi RAM, xóa hẳn. Tải về dùng /api/admin/model/pull.
+  if (pathname === '/api/admin/models' && m === 'GET') {
+    const l = await ollama.listModels();
+    return json(res, 200, { ...l, pull: ollama.pull, active: activeModel(), embedModel: kb.kbConfig.embedModel, mem: memGb() });
+  }
+  const mm = pathname.match(/^\/api\/admin\/models\/(unload|delete)$/);
+  if (mm && m === 'POST') {
+    const b = await readJson(req);
+    const name = typeof b.model === 'string' ? b.model.trim() : '';
+    if (!/^[\w.\-:\/]{1,160}$/.test(name)) return err(res, 400, 'invalid_model', 'Tên model không hợp lệ');
+    const same = (x) => x === name || x + ':latest' === name || x === name + ':latest';
+    const isEmbed = same(kb.kbConfig.embedModel);
+    if (mm[1] === 'unload') return json(res, 200, await ollama.unloadModel(name, { embed: isEmbed || /embed/i.test(name) }));
+    if (same(activeModel())) return err(res, 409, 'model_in_use', 'Model này đang trả lời khách. Chọn model khác ở tab Tổng quan trước rồi mới xóa.');
+    if (isEmbed) return err(res, 409, 'model_in_use', 'Đây là model vector hóa cho knowledge base và phân loại ý định. Xóa thì các tính năng đó ngừng chạy.');
+    if (ollama.pull.state === 'running' && same(ollama.pull.model || '')) return err(res, 409, 'model_pulling', 'Model này đang tải về, đợi tải xong rồi xóa.');
+    return json(res, 200, await ollama.deleteModel(name));
+  }
+  // Pipeline ghép nhiều model (tab Pipeline): lưu, xóa, chạy thử
+  if (pathname === '/api/admin/flows' && m === 'GET') return json(res, 200, { flows: flows.list(), presets: flows.PRESETS, anthropic: !!config.anthropicApiKey, active: activeModel() });
+  if (pathname === '/api/admin/flows' && m === 'PUT') {
+    try { return json(res, 200, flows.save(await readJson(req))); }
+    catch (e) { if (e instanceof flows.FlowError) return err(res, 400, e.code, e.message); throw e; }
+  }
+  const fd = pathname.match(/^\/api\/admin\/flows\/([\w-]{1,40})$/);
+  if (fd && m === 'DELETE') return flows.remove(fd[1]) ? json(res, 200, { ok: true }) : err(res, 404, 'not_found', 'Không có pipeline này');
+  if (pathname === '/api/admin/flows/run' && m === 'POST') {
+    const b = await readJson(req);
+    let flow, inputs;
+    try { flow = flows.normalize(b.flow); inputs = flows.checkInputs(b.inputs ?? b.input); }
+    catch (e) { if (e instanceof flows.FlowError) return err(res, 400, e.code, e.message); throw e; }
+    if (!config.anthropicApiKey && flow.columns.flat().some((x) => x.model === 'anthropic')) return err(res, 400, 'anthropic_no_key', 'Có bước dùng Anthropic nhưng server chưa cài ANTHROPIC_API_KEY.');
+    const ac = new AbortController();
+    res.on('close', () => ac.abort());
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+    const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+    const chat = async (step, messages) => {
+      const backend = step.model === 'anthropic' ? 'anthropic' : 'ollama';
+      const model = backend === 'anthropic' ? llm.modelFor('anthropic') : 'ollama:' + (step.model ? step.model.slice(7) : activeModel());
+      const t0 = Date.now();
+      try {
+        const r = await llm.chatWith(backend, messages, { maxTokens: step.maxTokens, temperature: step.temperature, think: step.think, signal: ac.signal, ...(backend === 'ollama' ? { model: model.slice(7) } : {}) });
+        const pt = r.usage?.prompt_tokens || 0, ct = r.usage?.completion_tokens || 0;
+        metrics.record({ keyId: 'pipeline', keyName: 'Pipeline (thử)', stage: 'llm', backend, model, mode: step.think ? 'thinking' : 'fast', ms: Date.now() - t0, tokens: pt + ct, promptTokens: pt, completionTokens: ct, timing: r.timing, truncated: r.truncated });
+        return { ...r, model };
+      } catch (e) {
+        if (!ac.signal.aborted) metrics.record({ keyId: 'pipeline', keyName: 'Pipeline (thử)', stage: 'error', model, ms: Date.now() - t0, status: e.status || 500 });
+        if (e.code === 'model_missing') e.message = `Model ${model.slice(7)} chưa có trên server. Tải ở tab Monitor.`;
+        throw e;
+      }
+    };
+    for (let i = 0; i < inputs.length && !ac.signal.aborted; i++) {
+      send({ type: 'input', index: i, input: inputs[i] });
+      const r = await flows.run(flow, inputs[i], { chat, signal: ac.signal, onEvent: (e) => send({ ...e, index: i }) });
+      send({ type: 'result', index: i, output: r.output, outputStep: r.outputStep, ms: r.ms });
+    }
+    send({ type: 'end' });
+    return res.end();
   }
   if (pathname === '/api/admin/lab' && m === 'GET') return json(res, 200, { ...lab.job, script: lab.SCRIPT });
   if (pathname === '/api/admin/lab' && m === 'POST') { const b = await readJson(req); lab.start(b); return json(res, 202, lab.job); }

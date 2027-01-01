@@ -73,6 +73,26 @@
   .cmp td.best{color:var(--ok);font-weight:700}.cmp td.worst{color:var(--bad)}
   .lbar{height:8px;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden}.lbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
   details.turn{border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin-bottom:6px}details.turn summary{cursor:pointer;font-size:14px}
+  #flSec{width:min(1500px,calc(100vw - 32px));position:relative;left:50%;transform:translateX(-50%)}
+  .fl-canvas{display:flex;gap:0;overflow-x:auto;padding:6px 2px 14px;align-items:flex-start}
+  .fl-col{flex:0 0 260px;max-width:260px;min-width:0;display:flex;flex-direction:column;gap:10px}
+  .fl-col.src{flex-basis:170px;max-width:170px}
+  .fl-arrow{flex:0 0 34px;align-self:center;text-align:center;color:var(--muted);font-size:22px;padding-top:30px}
+  .fl-colhead{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .fl-node{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+  .fl-node.vote{border-color:#c792ea}.fl-node.src{border-color:var(--accent)}
+  .fl-node.st-run{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2)}.fl-node.st-done{border-color:var(--ok)}.fl-node.st-error{border-color:var(--bad)}.fl-node.st-skipped{opacity:.55}
+  .fl-node input,.fl-node textarea,.fl-node select{padding:6px 8px;font-size:13px;border-radius:8px}
+  .fl-node textarea{resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  .fl-node .hd{display:flex;gap:6px;align-items:center}.fl-node .hd input{flex:1}
+  .fl-id{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--accent);cursor:pointer;white-space:nowrap}
+  .fl-x{background:transparent;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:0 4px}.fl-x:hover{color:var(--bad)}
+  .fl-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.fl-row label{font-size:12px;color:var(--muted);display:flex;gap:4px;align-items:center}
+  .fl-out{border-top:1px dashed var(--line);padding-top:6px;white-space:pre-wrap;word-break:break-word}
+  .fl-out .m{color:var(--muted);font-size:11px;margin-top:3px}
+  .fl-add{background:transparent;border:1px dashed var(--line);color:var(--muted);border-radius:12px;padding:8px;cursor:pointer;font:inherit;font-size:13px}.fl-add:hover{color:var(--text);border-color:var(--accent)}
+  .fl-res td{vertical-align:top;font-size:13px}.fl-res tr.cur{background:rgba(124,156,255,.08)}.fl-res tbody tr{cursor:pointer}
+  .chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);cursor:pointer;margin:0 4px 4px 0;background:var(--bg);color:var(--text)}.chip:hover{border-color:var(--accent)}
   footer{margin:60px 0 40px;color:var(--muted);font-size:14px}
 </style>
 </head>
@@ -84,7 +104,7 @@
   <p class="sub">Chạy Qwen3 0.6B trên server riêng, mở API tương thích OpenAI cho người khác dùng. Câu hỏi đi qua lớp lọc và cache trước, chỉ câu thật sự cần mới vào LLM.</p>
 
   <div class="tabs" role="tablist" id="tabs">
-    <button data-go="home">Tổng quan</button><button data-go="chat">Chat thử</button><button data-go="lab">Phòng lab<span class="dot" id="labDot" hidden></span></button><button data-go="tenant">Khách hàng</button><button data-go="mon">Monitor</button><button data-go="ana">Phân tích</button><button data-go="keys">API keys</button><button data-go="kb">Knowledge base</button><button data-go="intent">Ý định</button><button data-go="api">Thử nhanh &amp; API</button>
+    <button data-go="home">Tổng quan</button><button data-go="chat">Chat thử</button><button data-go="lab">Phòng lab<span class="dot" id="labDot" hidden></span></button><button data-go="flow">Pipeline<span class="dot" id="flDot" hidden></span></button><button data-go="tenant">Khách hàng</button><button data-go="mon">Monitor</button><button data-go="ana">Phân tích</button><button data-go="keys">API keys</button><button data-go="kb">Knowledge base</button><button data-go="intent">Ý định</button><button data-go="api">Thử nhanh &amp; API</button>
   </div>
 
   <section class="card" id="modelCard" data-tab="home">
@@ -212,6 +232,22 @@
     </div>
   </section>
 
+  <section class="card" id="flSec" data-tab="flow">
+    <div class="mon-head"><h2 style="margin:0">Pipeline ghép model</h2>
+      <div class="row"><select class="sel" id="flPick"></select><button class="btn" id="flNew">Mới</button><button class="btn primary" id="flSave">Lưu</button><button class="btn" id="flDel">Xóa</button></div></div>
+    <p class="muted" style="margin:0 0 10px">Câu khách chạy qua từng cột từ trái sang phải. Các bước <b>cùng một cột chạy song song</b>, cột sau đợi cột trước xong. Trong prompt dùng <code>{{input}}</code> là câu khách, <code>{{mã bước}}</code> là kết quả của bước ở cột trước (bấm vào mã để chép). Bước có thể đặt điều kiện để rẽ nhánh, ví dụ chỉ gọi model lớn khi bước phân loại ra <code>khac</code>. Bước <b>bỏ phiếu</b> lấy câu trả lời được quá nửa số model giống nhau, không thì ra <code>KHONG_THONG_NHAT</code>. Chỉ để thử, không ảnh hưởng chat của khách.</p>
+    <div class="row" style="margin-bottom:10px"><label class="muted" style="display:flex;gap:6px;align-items:center">Tên <input id="flName" style="width:260px;padding:6px 10px"></label><label class="muted" style="display:flex;gap:6px;align-items:center">Kết quả cuối lấy từ <select class="sel" id="flOutput"></select></label><span class="muted" id="flHint"></span></div>
+    <div class="fl-canvas" id="flCanvas"></div>
+    <h3 class="sh">Chạy thử</h3>
+    <textarea id="flInputs" rows="4" placeholder="Mỗi dòng một câu khách (tối đa 20). Các câu chạy lần lượt, mỗi câu đi hết pipeline.">cho a đặt phòng tối mai 2 người
+phòng bãi dứa bao nhiêu 1 đêm
+chào e
+hủy giúp a cái đơn hôm qua</textarea>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="flRun">▶ Chạy</button><button class="btn" id="flStop" hidden>Dừng</button><span class="muted" id="flMsg"></span></div>
+    <p class="muted" style="margin-top:6px">Lưu ý máy chủ chỉ có vài nhân CPU: các bước song song trên Ollama sẽ chia CPU nên mỗi bước chậm hơn khi chạy một mình, và bị giới hạn bởi "Số request model chạy cùng lúc" ở tab Monitor (vượt thì xếp hàng, xem cột "chờ"). Bước dùng Anthropic chạy song song thật.</p>
+    <div class="tw" style="margin-top:10px"><table class="fl-res"><thead id="flResHead"></thead><tbody id="flResBody"></tbody></table></div>
+  </section>
+
   <section class="card" id="tnSec" data-tab="tenant">
     <div class="mon-head"><h2 style="margin:0" id="tnTitle">Khách hàng (tenant)</h2><div class="row"><button class="btn" id="tnBack" hidden>← Quay lại</button><button class="btn" id="tnExportAll" title="Tải file JSON của mọi khách hàng trong khoảng thời gian đang chọn">Xuất dữ liệu</button><div class="seg" id="tnRange"></div></div></div>
     <p class="muted" id="tnSub">Mỗi API key là một khách hàng. Bấm vào một dòng để xem hội thoại và tốc độ riêng của khách đó.</p>
@@ -224,6 +260,15 @@
     </div>
     <div id="tnConv" hidden></div>
     <p class="muted" style="margin-top:14px">Nội dung chat do bên khách gửi qua <code>POST /v1/turns</code>, đã che số điện thoại và email, giữ 30 ngày; thu hồi key thì xóa luôn. Số đo request lấy từ Monitor (giữ 50.000 request gần nhất, nên lượt rất cũ có thể không còn số đo).</p>
+  </section>
+
+  <section class="card" id="mdSec" data-tab="mon">
+    <div class="mon-head"><h2 style="margin:0">Model trên server</h2><div class="row"><span class="muted" id="mdMem"></span><button class="btn" id="mdRefresh">Làm mới</button></div></div>
+    <p class="muted" style="margin:0 0 10px">Mọi model Ollama đang có trên ổ đĩa. <b>Gỡ khỏi RAM</b> chỉ giải phóng bộ nhớ, lần gọi sau tự nạp lại. <b>Xóa</b> là xóa hẳn file model, muốn dùng lại phải tải về. Không xóa được model đang trả lời khách và model vector hóa.</p>
+    <div class="tw"><table><thead><tr><th>Model</th><th class="num">Dung lượng</th><th>Tham số</th><th>Nén</th><th>Trạng thái</th><th></th></tr></thead><tbody id="mdRows"></tbody></table></div>
+    <div class="row" style="margin-top:12px"><input id="mdPullName" placeholder="Tên model để tải, vd gemma3:270m" style="flex:1;min-width:240px"><button class="btn primary" id="mdPull">⬇ Tải về</button></div>
+    <div style="margin-top:8px"><span class="muted" style="font-size:12px;margin-right:6px">Gợi ý model nhẹ:</span><span id="mdSuggest"></span></div>
+    <div class="bar" id="mdBarWrap" hidden><i id="mdBar"></i></div><p class="muted" id="mdMsg"></p>
   </section>
 
   <section class="card" id="tuneSec" data-tab="mon">
@@ -912,7 +957,7 @@ $('tnExport').onclick = () => exportData(tnRange, tnKey, $('tnExport'));
 $('tnExportAll').onclick = () => exportData(tnRange, '', $('tnExportAll'));
 
 // ---------- Tab ----------
-const TABS = ['home','chat','lab','tenant','mon','ana','keys','kb','intent','api'];
+const TABS = ['home','chat','lab','flow','tenant','mon','ana','keys','kb','intent','api'];
 function showTab(t) {
   if (!TABS.includes(t)) t = 'home';
   document.querySelectorAll('[data-tab]').forEach((el) => { el.hidden = el.dataset.tab !== t; });
@@ -921,7 +966,8 @@ function showTab(t) {
   if (t === 'lab') labInit();
   if (t === 'intent') inLoad();
   if (t === 'tenant') tnLoad();
-  if (t === 'mon') { tuneLoad().catch(() => {}); tuneLive(); }
+  if (t === 'mon') { tuneLoad().catch(() => {}); tuneLive(); mdLoad().catch(() => {}); }
+  if (t === 'flow') flInit();
 }
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { showTab(b.dataset.go); window.scrollTo({ top: 0 }); }));
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
@@ -1009,6 +1055,214 @@ $('labRun').onclick = async () => {
   catch (e) { $('labMsg').textContent = '✗ ' + e.message; }
 };
 $('labStop').onclick = () => api('/api/admin/lab', 'DELETE').then(labTick);
+
+// ---------- Model trên server (Monitor) ----------
+const MD_SUGGEST = [['smollm2:135m', '135M, nhỏ nhất, gần như chỉ tiếng Anh'], ['gemma3:270m', '270M, nhanh, đa ngôn ngữ'], ['smollm2:360m', '360M'], ['qwen2.5:0.5b', '0.5B, có tiếng Việt'], ['qwen3:0.6b', '0.6B, đang dùng'], ['gemma3:1b', '1B'], ['qwen3:1.7b', '1.7B, chậm trên máy 2 nhân']];
+let mdPoll = null;
+async function mdLoad() {
+  const j = await api('/api/admin/models');
+  $('mdMem').textContent = j.mem ? `RAM trống ${j.mem.freeGb}/${j.mem.totalGb} GB` : '';
+  const tb = $('mdRows'); tb.replaceChildren();
+  if (!j.ollama) { tb.innerHTML = '<tr><td colspan="6" class="muted">Không kết nối được Ollama.</td></tr>'; }
+  const same = (a, b) => a === b || a === b + ':latest' || a + ':latest' === b;
+  for (const m of j.models) {
+    const tr = document.createElement('tr');
+    const isActive = same(m.name, j.active), isEmbed = same(m.name, j.embedModel);
+    const st = [m.loaded ? 'đang nạp trong RAM · ' + (m.processor || '') : 'trên ổ đĩa', isActive ? 'đang trả lời khách' : '', isEmbed ? 'vector hóa (KB, ý định)' : ''].filter(Boolean).join(' · ');
+    [m.name, mb(m.size), m.params || '–', m.quant || '–', st].forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i === 1) td.className = 'num'; if (i === 4 && m.loaded) td.style.color = 'var(--ok)'; tr.append(td); });
+    const act = document.createElement('td'); act.style.whiteSpace = 'nowrap';
+    if (m.loaded) { const b = document.createElement('button'); b.className = 'btn'; b.style.cssText = 'padding:5px 12px;font-size:12px'; b.textContent = 'Gỡ khỏi RAM'; b.onclick = () => mdAct('unload', m.name, b); act.append(b); }
+    const d = document.createElement('button'); d.className = 'btn'; d.style.cssText = 'padding:5px 12px;font-size:12px;margin-left:6px;color:var(--bad);border-color:var(--bad)'; d.textContent = 'Xóa';
+    if (isActive || isEmbed) { d.disabled = true; d.title = isActive ? 'Đang trả lời khách: chọn model khác ở Tổng quan trước' : 'Model vector hóa đang dùng cho KB và ý định'; }
+    d.onclick = () => { if (confirm(`Xóa hẳn ${m.name} (${mb(m.size)}) khỏi server? Muốn dùng lại phải tải về.`)) mdAct('delete', m.name, d); };
+    act.append(d); tr.append(act); tb.append(tr);
+  }
+  const have = new Set(j.models.map((m) => m.name));
+  const sg = $('mdSuggest'); sg.replaceChildren();
+  for (const [n, t] of MD_SUGGEST) { if (have.has(n)) continue; const c = document.createElement('span'); c.className = 'chip'; c.textContent = n; c.title = t; c.onclick = () => { $('mdPullName').value = n; }; sg.append(c); }
+  const p = j.pull;
+  $('mdBarWrap').hidden = p.state !== 'running';
+  clearTimeout(mdPoll);
+  if (p.state === 'running') { $('mdBar').style.width = (p.total ? Math.round((p.completed / p.total) * 100) : 5) + '%'; $('mdMsg').textContent = 'Đang tải ' + (p.model || '') + ': ' + p.status + (p.total ? ' · ' + mb(p.completed) + '/' + mb(p.total) : ''); mdPoll = setTimeout(() => { if (!$('mdSec').hidden) mdLoad().catch(() => {}); }, 2000); }
+  else if (p.state === 'error') $('mdMsg').textContent = '✗ ' + p.error;
+  else if (p.state === 'done' && p.model) $('mdMsg').textContent = '✓ Đã tải ' + p.model + '. Dùng ở tab Pipeline hoặc Phòng lab.';
+}
+async function mdAct(kind, name, btn) {
+  btn.disabled = true;
+  try { await api('/api/admin/models/' + kind, 'POST', { model: name }); $('mdMsg').textContent = kind === 'delete' ? '✓ Đã xóa ' + name : '✓ Đã gỡ ' + name + ' khỏi RAM'; }
+  catch (e) { $('mdMsg').textContent = '✗ ' + e.message; }
+  mdLoad().catch(() => {});
+}
+$('mdRefresh').onclick = () => mdLoad().catch((e) => ($('mdMsg').textContent = '✗ ' + e.message));
+$('mdPull').onclick = async () => {
+  const name = $('mdPullName').value.trim(); if (!name) return;
+  try { await api('/api/admin/model/pull', 'POST', { model: name }); $('mdMsg').textContent = 'Bắt đầu tải ' + name + '…'; setTimeout(() => mdLoad().catch(() => {}), 800); } catch (e) { $('mdMsg').textContent = '✗ ' + e.message; }
+};
+
+// ---------- Pipeline ----------
+const fl = { flow: null, saved: [], presets: [], models: [], anthropic: false, active: '', res: [], cur: 0, ctl: null, inited: false };
+const flClone = (o) => JSON.parse(JSON.stringify(o));
+const flSteps = () => fl.flow.columns.flat();
+const flNewId = (base) => { const ids = new Set(flSteps().map((s) => s.id)); let i = 1; while (ids.has(base + i)) i++; return base + i; };
+const flNewStep = () => ({ id: flNewId('b'), name: '', type: 'llm', model: '', system: '', prompt: '{{input}}', maxTokens: 64, temperature: 0.2, think: false, when: null });
+function el(tag, props = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e[k] = v; else if (k in e) e[k] = v; else e.setAttribute(k, v); } for (const c of kids) if (c != null) e.append(c); return e; }
+
+async function flInit() {
+  const [f, m] = await Promise.all([api('/api/admin/flows'), api('/api/admin/models').catch(() => ({ models: [] }))]);
+  fl.saved = f.flows; fl.presets = f.presets; fl.anthropic = f.anthropic; fl.active = f.active;
+  fl.models = m.models.filter((x) => x.chat).map((x) => x.name);
+  if (!fl.flow) fl.flow = flClone(fl.presets[0]);
+  flPickRender(); flRender();
+}
+function flPickRender() {
+  const p = $('flPick'); p.replaceChildren();
+  const g1 = el('optgroup', { label: 'Đã lưu' }); fl.saved.forEach((f) => g1.append(el('option', { value: 's:' + f.id, textContent: f.name })));
+  const g2 = el('optgroup', { label: 'Mẫu có sẵn' }); fl.presets.forEach((f) => g2.append(el('option', { value: 'p:' + f.preset, textContent: f.name })));
+  if (fl.saved.length) p.append(g1); p.append(g2);
+  p.value = fl.flow.id ? 's:' + fl.flow.id : fl.flow.preset ? 'p:' + fl.flow.preset : '';
+  $('flDel').disabled = !fl.flow.id;
+}
+$('flPick').onchange = () => {
+  const v = $('flPick').value, [k, id] = [v.slice(0, 1), v.slice(2)];
+  fl.flow = flClone(k === 's' ? fl.saved.find((f) => f.id === id) : fl.presets.find((f) => f.preset === id));
+  fl.res = []; flPickRender(); flRender(); flResRender();
+};
+$('flNew').onclick = () => { fl.flow = { name: 'Pipeline mới', columns: [[flNewStep()]], output: null }; fl.res = []; flPickRender(); flRender(); flResRender(); };
+$('flSave').onclick = async () => {
+  const body = flClone(fl.flow); delete body.preset; delete body.hint;
+  try { const r = await api('/api/admin/flows', 'PUT', body); fl.flow = flClone(r); const j = await api('/api/admin/flows'); fl.saved = j.flows; flPickRender(); $('flMsg').textContent = '✓ Đã lưu'; }
+  catch (e) { $('flMsg').textContent = '✗ ' + e.message; }
+};
+$('flDel').onclick = async () => {
+  if (!fl.flow.id || !confirm('Xóa pipeline "' + fl.flow.name + '"?')) return;
+  await api('/api/admin/flows/' + fl.flow.id, 'DELETE'); fl.flow = flClone(fl.presets[0]); await flInit(); $('flMsg').textContent = '✓ Đã xóa';
+};
+$('flName').oninput = () => { fl.flow.name = $('flName').value; };
+$('flOutput').onchange = () => { fl.flow.output = $('flOutput').value || null; };
+
+function flModelSelect(step) {
+  const s = el('select', { onchange: () => { step.model = s.value; } });
+  s.append(el('option', { value: '', textContent: 'Model đang trả lời khách (' + fl.active + ')' }));
+  const names = [...new Set([...fl.models, ...(step.model.startsWith('ollama:') ? [step.model.slice(7)] : [])])];
+  names.forEach((n) => s.append(el('option', { value: 'ollama:' + n, textContent: n + (fl.models.includes(n) ? '' : ' (chưa tải)') })));
+  if (fl.anthropic || step.model === 'anthropic') s.append(el('option', { value: 'anthropic', textContent: 'Anthropic API' + (fl.anthropic ? '' : ' (chưa có key)') }));
+  s.value = step.model; return s;
+}
+function flRender() {
+  const f = fl.flow; $('flName').value = f.name || ''; $('flHint').textContent = f.hint || '';
+  const out = $('flOutput'); out.replaceChildren(el('option', { value: '', textContent: 'bước cuối đã chạy' }));
+  flSteps().forEach((s) => out.append(el('option', { value: s.id, textContent: s.name ? s.name + ' (' + s.id + ')' : s.id })));
+  out.value = f.output || '';
+  const cv = $('flCanvas'); cv.replaceChildren();
+  const r = fl.res[fl.cur]?.steps || {};
+  cv.append(el('div', { className: 'fl-col src' }, el('div', { className: 'fl-colhead', textContent: 'Vào' }), el('div', { className: 'fl-node src' }, el('b', { textContent: 'Câu khách' }), el('span', { className: 'fl-id', textContent: '{{input}}', title: 'Bấm để chép', onclick: () => navigator.clipboard?.writeText('{{input}}') }), el('div', { className: 'muted', style: 'font-size:12px;white-space:pre-wrap', textContent: fl.res[fl.cur]?.input || '' }))));
+  f.columns.forEach((col, ci) => {
+    cv.append(el('div', { className: 'fl-arrow', textContent: '→' }));
+    const earlier = f.columns.slice(0, ci).flat();
+    const c = el('div', { className: 'fl-col' });
+    c.append(el('div', { className: 'fl-colhead' }, el('span', { textContent: 'Cột ' + (ci + 1) + (col.length > 1 ? ' · ' + col.length + ' bước song song' : '') }),
+      el('button', { className: 'fl-x', title: 'Xóa cột', textContent: '×', onclick: () => { if (f.columns.length > 1 && confirm('Xóa cả cột ' + (ci + 1) + '?')) { f.columns.splice(ci, 1); flFixRefs(); flRender(); } } })));
+    col.forEach((step, si) => c.append(flNode(step, earlier, r[step.id], () => { col.splice(si, 1); if (!col.length) f.columns.splice(ci, 1); if (!f.columns.length) f.columns.push([flNewStep()]); flFixRefs(); flRender(); })));
+    c.append(el('button', { className: 'fl-add', textContent: '+ Bước song song', onclick: () => { if (col.length >= 6) return alert('Mỗi cột tối đa 6 bước'); col.push(flNewStep()); flRender(); } }));
+    cv.append(c);
+  });
+  cv.append(el('div', { className: 'fl-arrow', textContent: '' }), el('div', { className: 'fl-col', style: 'flex-basis:150px' }, el('button', { className: 'fl-add', style: 'margin-top:22px', textContent: '+ Thêm cột', onclick: () => { if (f.columns.length >= 8) return alert('Tối đa 8 cột'); f.columns.push([flNewStep()]); flRender(); } })));
+}
+/** Sau khi xóa bước: bỏ điều kiện/bỏ phiếu trỏ tới bước không còn hoặc không còn ở cột trước. */
+function flFixRefs() {
+  const f = fl.flow, before = new Set();
+  for (const col of f.columns) { for (const s of col) { if (s.when && !before.has(s.when.step)) s.when = null; if (s.type === 'vote') s.from = (s.from || []).filter((x) => before.has(x)); } col.forEach((s) => before.add(s.id)); }
+  if (f.output && !before.has(f.output)) f.output = null;
+}
+function flNode(step, earlier, res, onDel) {
+  const n = el('div', { className: 'fl-node' + (step.type === 'vote' ? ' vote' : '') + (res ? ' st-' + (res.status === 'start' ? 'run' : res.status) : '') });
+  const idIn = el('span', { className: 'fl-id', textContent: '{{' + step.id + '}}', title: 'Bấm để chép. Dùng trong prompt của bước ở cột sau.', onclick: () => navigator.clipboard?.writeText('{{' + step.id + '}}') });
+  n.append(el('div', { className: 'hd' }, el('input', { value: step.name, placeholder: 'Tên bước', oninput: (e) => { step.name = e.target.value; } }), idIn, el('button', { className: 'fl-x', textContent: '×', title: 'Xóa bước', onclick: onDel })));
+  const type = el('select', { onchange: () => { step.type = type.value; if (step.type === 'vote') step.from = step.from || []; else Object.assign(step, { model: step.model ?? '', system: step.system ?? '', prompt: step.prompt || '{{input}}', maxTokens: step.maxTokens || 64, temperature: step.temperature ?? 0.2 }); flRender(); } },
+    el('option', { value: 'llm', textContent: 'Gọi model' }), el('option', { value: 'vote', textContent: 'Bỏ phiếu' }));
+  type.value = step.type; n.append(type);
+  if (step.type === 'llm') {
+    n.append(flModelSelect(step));
+    const sys = el('textarea', { rows: 3, value: step.system || '', placeholder: 'System prompt (vai trò, luật, nhãn cần trả về)', oninput: () => { step.system = sys.value; } });
+    const pr = el('textarea', { rows: 2, value: step.prompt, placeholder: '{{input}}', oninput: () => { step.prompt = pr.value; } });
+    n.append(el('details', {}, el('summary', { className: 'muted', style: 'cursor:pointer;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', textContent: 'System prompt' + (step.system ? ': ' + step.system.split('\n')[0] : ' (trống)') }), sys), el('span', { className: 'muted', style: 'font-size:12px', textContent: 'Prompt gửi model' }), pr);
+    const mx = el('input', { type: 'number', min: 1, max: 2048, value: step.maxTokens, style: 'width:70px', oninput: () => { step.maxTokens = +mx.value; } });
+    const tp = el('input', { type: 'number', min: 0, max: 2, step: 0.1, value: step.temperature, style: 'width:60px', oninput: () => { step.temperature = +tp.value; } });
+    const th = el('input', { type: 'checkbox', checked: !!step.think, style: 'width:auto', onchange: () => { step.think = th.checked; } });
+    n.append(el('div', { className: 'fl-row' }, el('label', {}, 'max token', mx), el('label', {}, 'nhiệt độ', tp), el('label', { title: 'Chế độ suy nghĩ (Qwen3, Claude): chính xác hơn, chậm hơn nhiều' }, th, 'suy nghĩ')));
+  } else {
+    const box = el('div', { className: 'fl-row' });
+    if (!earlier.length) box.append(el('span', { className: 'muted', textContent: 'Cần các bước ở cột trước để bỏ phiếu' }));
+    earlier.filter((e) => e.type === 'llm').forEach((e) => { const cb = el('input', { type: 'checkbox', style: 'width:auto', checked: (step.from || []).includes(e.id), onchange: () => { step.from = cb.checked ? [...new Set([...(step.from || []), e.id])] : step.from.filter((x) => x !== e.id); } }); box.append(el('label', {}, cb, e.name || e.id)); });
+    n.append(el('span', { className: 'muted', style: 'font-size:12px', textContent: 'So kết quả của:' }), box);
+  }
+  if (earlier.length) {
+    const w = step.when || { step: '', op: 'always', value: '' };
+    const ws = el('select', { onchange: () => { w.step = ws.value; sync(); } }, ...earlier.map((e) => el('option', { value: e.id, textContent: e.name || e.id })));
+    const wo = el('select', { onchange: () => { w.op = wo.value; sync(); } }, ...[['always', 'luôn chạy'], ['contains', 'chứa'], ['not_contains', 'không chứa'], ['equals', 'bằng'], ['not_equals', 'khác']].map(([v, t]) => el('option', { value: v, textContent: t })));
+    const wv = el('input', { value: w.value, placeholder: 'chữ (nhiều chữ: cách nhau dấu phẩy)', oninput: () => { w.value = wv.value; sync(); } });
+    const sync = () => { if (!w.step) w.step = earlier[0].id; step.when = w.op === 'always' ? null : { ...w }; ws.hidden = wv.hidden = w.op === 'always'; };
+    ws.value = w.step || earlier[0].id; wo.value = w.op; ws.hidden = wv.hidden = w.op === 'always';
+    n.append(el('div', { className: 'fl-row' }, el('span', { className: 'muted', style: 'font-size:12px', textContent: 'Chạy khi' }), ws, wo), wv);
+  }
+  if (res) {
+    const o = el('div', { className: 'fl-out' });
+    if (res.status === 'start') o.append(el('span', { className: 'muted', textContent: '⏳ đang chạy…' }));
+    else if (res.status === 'skipped') o.append(el('span', { className: 'muted', textContent: '⤼ bỏ qua (điều kiện không khớp)' }));
+    else if (res.status === 'error') o.append(el('span', { style: 'color:var(--bad)', textContent: '✗ ' + res.error }), el('div', { className: 'm', textContent: fmtMs(res.ms) }));
+    else {
+      o.append(el('span', { textContent: res.text || '(trống)' }));
+      const m = res.vote ? [res.vote.votes.map((v) => v.text + ' ×' + v.n).join(', '), res.vote.agreed ? 'thống nhất ' + res.vote.votes[0].n + '/' + res.vote.of : 'không thống nhất']
+        : [fmtMs(res.ms), res.model?.replace(/^ollama:/, ''), res.promptTokens ? res.promptTokens + '→' + res.completionTokens + ' token' : '', res.prefillMs != null ? 'đọc ' + fmtMs(res.prefillMs) : '', res.decodeTps ? res.decodeTps + ' tok/s' : '', res.queueMs ? 'chờ ' + fmtMs(res.queueMs) : '', res.busyPeak ? 'chạy cùng ' + res.busyPeak + ' việc' : '', res.truncated ? 'bị cắt' : ''];
+      o.append(el('div', { className: 'm', textContent: m.filter(Boolean).join(' · ') }));
+    }
+    n.append(o);
+  }
+  return n;
+}
+function flResRender() {
+  const steps = flSteps();
+  $('flResHead').replaceChildren(el('tr', {}, el('th', { textContent: 'Câu khách' }), ...steps.map((s) => el('th', { textContent: s.name || s.id })), el('th', { textContent: 'Kết quả cuối' }), el('th', { className: 'num', textContent: 'Tổng' })));
+  const tb = $('flResBody'); tb.replaceChildren();
+  fl.res.forEach((r, i) => {
+    const tr = el('tr', { className: i === fl.cur ? 'cur' : '', onclick: () => { fl.cur = i; flRender(); flResRender(); } });
+    tr.append(el('td', { textContent: r.input }));
+    for (const s of steps) { const x = r.steps[s.id]; tr.append(el('td', { textContent: !x ? '' : x.status === 'start' ? '⏳' : x.status === 'skipped' ? '⤼' : x.status === 'error' ? '✗' : (x.text || '').slice(0, 60) + (x.vote ? '' : ' · ' + fmtMs(x.ms)) })); }
+    tr.append(el('td', { textContent: r.output ?? '' }), el('td', { className: 'num', textContent: r.ms != null ? fmtMs(r.ms) : '' }));
+    tb.append(tr);
+  });
+}
+$('flRun').onclick = async () => {
+  const inputs = $('flInputs').value.split('\n').map((x) => x.trim()).filter(Boolean);
+  if (!inputs.length) { $('flMsg').textContent = 'Nhập ít nhất một câu.'; return; }
+  const body = flClone(fl.flow); delete body.preset; delete body.hint;
+  fl.res = []; fl.cur = 0; fl.ctl = new AbortController(); $('flRun').hidden = true; $('flStop').hidden = false; $('flDot').hidden = false; $('flMsg').textContent = 'Đang chạy…';
+  flRender(); flResRender();
+  const t0 = performance.now();
+  try {
+    const r = await fetch('/api/admin/flows/run', { method: 'POST', credentials: 'same-origin', signal: fl.ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ flow: body, inputs }) });
+    if (r.status === 401) location.reload();
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error?.message || r.status);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true }); let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/^data: /, ''); buf = buf.slice(i + 2); if (!line) continue;
+        const e = JSON.parse(line);
+        if (e.type === 'input') { fl.res[e.index] = { input: e.input, steps: {} }; fl.cur = e.index; $('flMsg').textContent = `Đang chạy câu ${e.index + 1}/${inputs.length}…`; }
+        else if (e.type === 'start') fl.res[e.index].steps[e.id] = { status: 'start' };
+        else if (e.type === 'skip') fl.res[e.index].steps[e.id] = { status: 'skipped' };
+        else if (e.type === 'done' || e.type === 'error') fl.res[e.index].steps[e.id] = { ...e, status: e.type };
+        else if (e.type === 'result') Object.assign(fl.res[e.index], { output: e.output, ms: e.ms });
+        if (e.type !== 'end') { flRender(); flResRender(); }
+      }
+    }
+    $('flMsg').textContent = `✓ Xong ${fl.res.length} câu trong ${fmtMs(Math.round(performance.now() - t0))}. Bấm vào một dòng để xem kết quả trên từng bước.`;
+  } catch (e) { $('flMsg').textContent = e.name === 'AbortError' ? '■ Đã dừng' : '✗ ' + e.message; }
+  fl.ctl = null; $('flRun').hidden = false; $('flStop').hidden = true; $('flDot').hidden = true;
+};
+$('flStop').onclick = () => fl.ctl?.abort();
 
 // ---------- Thông số tốc độ ----------
 let tuneLoaded = false;

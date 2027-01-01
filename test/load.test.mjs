@@ -12,3 +12,10 @@ test('LOAD-01 đếm việc khác chạy cùng lúc trên Ollama: lúc bắt đ�
   assert.equal(b.atStart, 1); assert.equal(c.atStart, 2);
   end(a); assert.equal(inflight().total, 0);
 });
+
+test('LOAD-02 RAM còn dùng được: Linux đọc MemAvailable (gồm cache giải phóng được), không có thì dùng os.freemem', async () => {
+  const { memGb } = await import('../lib/load.js');
+  assert.equal(memGb(() => 'MemTotal: 4026532 kB\nMemFree: 157286 kB\nMemAvailable: 2097152 kB\n').freeGb, 2);
+  const m = memGb(() => { throw new Error('không phải Linux'); });
+  assert.ok(m.freeGb > 0 && m.freeGb <= m.totalGb);
+});
