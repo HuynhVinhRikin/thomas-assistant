@@ -87,3 +87,24 @@ test('QA2-M2P đặt nhiều phòng: "a đặt 2 phòng đc k" ở bước đồ
   assert.match(r.reply, /4 khách cần 2 phòng/); assert.doesNotMatch(r.reply, /mấy khách/, 'giữ số khách, không hỏi lại');
   assert.match((await say('Bãi Sau')).reply, /4 khách, Bãi Trước \+ Bãi Sau \(2 phòng\)/);
 });
+
+test('QA2-FOCUS xem chi tiết Bãi Dâu rồi "okie a đặt phòng này": đặt Bãi Dâu, không hỏi lại chọn phòng', async () => {
+  const say = here();
+  await say('Cho mình xem chi tiết phòng Bãi Dâu');
+  let r = await say('okie a đặt phòng này');
+  assert.equal(r.source, 'booking');
+  r = await say('2 khách');
+  assert.doesNotMatch(r.reply, /chọn phòng nào/);
+  r = await say('10/1 đến 12/1');
+  assert.match(r.reply, /Bãi Dâu/); assert.doesNotMatch(r.reply, /Bãi Trước/);
+  const s2 = here();
+  await s2('Cho mình xem chi tiết phòng Bãi Dâu');
+  await s2('đặt Bãi Trước cho a'); await s2('2 khách');
+  r = await s2('10/1 đến 12/1');
+  assert.match(r.reply, /Bãi Trước/, 'nêu phòng khác thì theo phòng khách nêu'); assert.doesNotMatch(r.reply, /Bãi Dâu/);
+  const s3 = here();
+  await s3('Cho mình xem chi tiết phòng Bãi Dâu');
+  await s3('wifi mạnh không em');
+  await s3('đặt phòng'); await s3('2 khách'); r = await s3('10/1 đến 12/1');
+  assert.doesNotMatch(r.reply, /Bãi Dâu/, 'cách một lượt thì không tự chọn');
+});

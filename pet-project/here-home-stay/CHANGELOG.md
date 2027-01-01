@@ -1,5 +1,9 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.6.4
+- Xem chi tiết một phòng rồi nhắn "okie a đặt phòng này" / "đặt luôn": đặt đúng phòng vừa xem, không hỏi lại "chọn phòng nào" (ảnh chụp Bãi Dâu). Chỉ áp dụng cho lượt ngay sau; khách nêu phòng khác hoặc nguyên căn thì theo lời khách.
+- scripts/qa-local.ts không vào bản build (server không có tests/).
+
 ## 0.6.3
 Đặt nhiều phòng trong một lần (ảnh chụp: "a đặt 2 phòng đc k e" ở bước đồng ý, bot chỉ lặp lại tóm tắt):
 - "đặt 2 phòng" (kể cả ở bước đồng ý) → hỏi thêm phòng nào, nút gợi ý chỉ có phòng chưa chọn (trước ghi cứng 4 tên phòng).

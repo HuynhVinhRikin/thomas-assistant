@@ -38,6 +38,7 @@ export interface Draft {
   roomsWanted?: number; // khách nói "đặt 2 phòng": số phòng muốn đặt, thiếu phòng nào thì hỏi thêm
   roomsAuto?: boolean;  // roomsWanted do em tự gợi ý vì vượt sức chứa (khách giảm số khách thì bỏ)
   compare?: string[]; // các phòng khách đang so sánh
+  focusRoom?: string; // phòng khách vừa xem chi tiết ở lượt trước: "đặt phòng này" ngay sau đó là đặt phòng này
   // Khách đã cho trong cuộc chat, giữ qua mọi lần đặt/hủy để khỏi hỏi lại. Chuyến đi (số khách, ngày, phòng) luôn giữ;
   // tên/SĐT chỉ có khi KHÁCH TỰ ĐƯA, và bị xóa ngay khi khách từ chối để lại liên hệ hoặc bảo xóa.
   known?: { name?: string; contact?: string; guests?: number; checkIn?: string; checkOut?: string; roomId?: string };
@@ -929,6 +930,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   let humanRequested = false;
   let degraded = false;
   let reply: string;
+  const focusRoom = draft.focusRoom; delete draft.focusRoom; // chỉ giữ một lượt
 
   const unk = () => unknownReply(h, scripts.replies.unknown);
   // Khách đã chọn phòng (lúc tra lịch/đặt) rồi hỏi WC, view, tiện nghi mà không nói tên phòng: trả lời cho đúng phòng đó
@@ -1336,6 +1338,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     const room = findRoom(h, message)!;
     const a = dataAnswer(h, n, false, message) ?? dataAnswer(h, canon(normalize('chi tiet phong ' + room.name)), false, 'chi tiết phòng ' + room.name);
     source = 'data';
+    if (!draft.active) draft.focusRoom = room.id;
     reply = (a?.text ?? `Dạ phòng ${room.name}.`) + (draft.active ? ' ' + nextPrompt(draft, h) : `\nAnh/chị muốn đặt ${room.name} thì nhắn em ngày nhận, trả phòng và số khách nhé.`);
   } else if (!draft.active && (pre = await availAnswer()) !== null) {
     reply = pre;
@@ -1375,6 +1378,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         draft.checkIn = draft.known.checkIn; draft.checkOut = draft.known.checkOut;
         if (!draft.roomId && draft.known.roomId && !findRoom(h, message)) draft.roomId = draft.known.roomId;
       }
+      // Vừa xem chi tiết Bãi Dâu rồi nhắn "okie a đặt phòng này": đặt Bãi Dâu, không hỏi lại chọn phòng nào
+      if (startedNow && focusRoom && !draft.roomId && !draft.whole && !findRoom(h, message) && !/\b(\d|hai|ba|bon)\s*phong\b|nguyen can/.test(normalize(message))) draft.roomId = focusRoom;
       source = 'booking';
       // Đang đặt mà khách hỏi chen (giá, WC, cọc...) hoặc hỏi thử "nếu đổi qua…": nhờ AI hiểu để trả lời ĐỦ các ý, câu giả định không đổi yêu cầu đặt
       const askish = /\?/.test(message) || /\b(bao nhieu|bn|nhieu|sao|the nao|gi|nao|khong|ko|k|hong|chua)$|\b(neu|gia su|so sanh)\b/.test(n);
