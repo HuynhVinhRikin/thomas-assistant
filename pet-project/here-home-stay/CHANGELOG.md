@@ -1,5 +1,18 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.6.2
+Sửa 10 case fail trong phiếu test QA (02/01/2027):
+- **Ngày:** đọc được khoảng ngày chung tháng "08–10/01/2027", "8-10/1", "từ 8 đến 10/1" (trước chỉ lấy được 10/01, còn "08-10" bị đọc thành ngày 8 tháng 10); hiểu "Mốt a về", "tới mốt" là ngày kia. "Mai anh đi 2 người. Mốt a về" tra lịch luôn, không rơi xuống AI chào lại (C05, C06, C23).
+- **Hỏi phòng trống:** "có trống … không", "có phòng … không em" là hỏi lịch, trả phòng trống luôn thay vì mở luồng đặt và hỏi số khách.
+- **Chọn phòng:** nhắn mỗi tên phòng ("Bãi Trước nhé e") sau khi xem danh sách = chọn phòng, hỏi ngày; không liệt kê lại 4 phòng (C03).
+- **Xem chi tiết tách khỏi đặt phòng:** nút "Xem chi tiết" trên thẻ phòng chỉ hiện chi tiết, không chọn phòng hay mở luồng đặt (C14).
+- **Thuê nguyên căn:** "đổi kế hoạch, 10 người thuê nguyên căn" chuyển sang nguyên căn, bỏ phòng cũ, giữ ngày; "11 người được không" báo nguyên căn tối đa 10 (trước báo 8), giữ 10 khách thay vì hỏi lại; nhóm 9 người gợi ý nguyên căn (C07, C09).
+- **Xin hotline kèm câu hỏi:** "Có chỗ đậu ô tô không? Cho anh địa chỉ và hotline" trả đủ đậu xe, địa chỉ, hotline (trước chỉ hotline) (C10).
+- **Phòng đã kín:** không mời đặt phòng kín, thẻ phòng chỉ có phòng còn trống.
+- **Gọn chữ:** danh sách phòng bỏ câu "chi tiết đang chờ xác nhận" lặp ở từng phòng, gom một câu cuối.
+- **Website (here-vt-crm/site.html):** thông báo kiểm tra form bằng tiếng Việt (nhập 11 khách, ngày sai), thay thông báo tiếng Anh của trình duyệt (W04); bấm menu tới mục không bị header che tiêu đề (W05).
+- `scripts/qa-local.ts`: chạy nhanh câu khách trên máy để tái hiện lỗi; `tests/qa-round2.test.ts`: test hồi quy cho các case trên.
+
 ## 0.6.1
 Bổ sung kbase dần theo câu khách hỏi thật:
 - **Trang "Chưa có dữ liệu"** (Trợ lý AI, cả trong CRM): gom câu khách đã hỏi mà bot phải trả lời "chưa có thông tin" trong 30 ngày, chia theo chủ đề (giờ nhận trả, thú cưng, cọc, hủy, phụ thu, trẻ em, sức chứa, khoảng cách ra biển, giảm giá, câu khác), kèm số lần hỏi, câu mẫu và chỗ điền. Mục FAQ điền và lưu ngay trên trang; mục chính sách / phòng có nút mở đúng trang CRM. Mục đã điền xuống cuối, đánh dấu "Đã điền".

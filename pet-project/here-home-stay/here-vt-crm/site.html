@@ -18,6 +18,8 @@ h2{font-size:clamp(34px,4.4vw,58px)}
 /* đầu trang */
 header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid transparent;transition:border-color .2s}
 header.scr{border-color:var(--line)}
+/* Bấm menu tới mục: chừa chỗ cho header dính phía trên, khỏi che tiêu đề (--hd đo bằng JS theo chiều cao thật) */
+section[id],form[id]{scroll-margin-top:calc(var(--hd,150px) + 12px)}
 .row1{display:flex;align-items:center;gap:24px;padding:24px 0 16px}
 .logo{display:flex;align-items:center;gap:12px;color:var(--ink)}.logo svg{width:46px;height:46px}
 .logo b{font-weight:500;font-size:32px;letter-spacing:.04em;line-height:1}.logo small{display:block;font-size:11px;letter-spacing:.32em;color:var(--mute);margin-top:4px}
@@ -86,7 +88,7 @@ footer h4{margin:0 0 12px;font-size:13px;letter-spacing:.2em;text-transform:uppe
     <p>Bốn phòng ngủ tông gỗ giữa xóm chài Vũng Tàu, để nghỉ ngơi, đọc sách, xem phim và đi dạo.</p>
   </div></div>
 </main>
-<form class="search" id="tim-phong" aria-label="Tìm phòng trống">
+<form class="search" id="tim-phong" aria-label="Tìm phòng trống" novalidate>
   <label>Nhận phòng<input type="date" id="ci" required></label>
   <label>Trả phòng<input type="date" id="co" required></label>
   <label>Số khách<input type="number" id="g" min="1" max="10" value="2"></label>
@@ -156,7 +158,15 @@ function cards(av,nights){
 const vn=(n=0)=>new Date(Date.now()+7*36e5+n*864e5).toISOString().slice(0,10);
 {const d=new Date(Date.now()+7*36e5),add=((5-d.getUTCDay()+7)%7)||7;$("ci").value=vn(add);$("co").value=vn(add+1);$("ci").min=$("co").min=vn()}
 $("ci").onchange=()=>{if($("co").value<=$("ci").value){const d=new Date($("ci").value);d.setUTCDate(d.getUTCDate()+1);$("co").value=d.toISOString().slice(0,10)}};
-$("tim-phong").onsubmit=async e=>{e.preventDefault();const r=$("result");r.className="";r.textContent="Đang xem lịch phòng…";
+$("tim-phong").onsubmit=async e=>{e.preventDefault();const r=$("result");
+  // Kiểm tra bằng tiếng Việt (form để novalidate: thông báo mặc định của trình duyệt theo ngôn ngữ máy, thường là tiếng Anh)
+  const g=+$("g").value,bad=!$("ci").value||!$("co").value?"Chọn ngày nhận phòng và ngày trả phòng giúp Here nhé."
+    :$("co").value<=$("ci").value?"Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm."
+    :$("ci").value<vn()?"Ngày nhận phòng đã qua, chọn từ hôm nay trở đi nhé."
+    :!Number.isInteger(g)||g<1?"Nhập số khách từ 1 trở lên."
+    :g>10?"Cả nhà ở tối đa 10 khách. Nhóm đông hơn vui lòng gọi Here 0326 088 399 để sắp xếp.":"";
+  if(bad){r.className="err";r.textContent=bad;$("g").setAttribute("aria-invalid",g>10||g<1?"true":"false");return}
+  $("g").removeAttribute("aria-invalid");r.className="";r.textContent="Đang xem lịch phòng…";
   try{const res=await fetch(`/public/availability?check_in=${$("ci").value}&check_out=${$("co").value}&guests=${$("g").value}`),d=await res.json();
     if(!res.ok){r.className="err";r.textContent=(d.error?.message||"Chưa xem được lịch").replace(/ Nói với khách.*$/,"");cards();return}
     const av=Object.fromEntries(d.results.map(x=>[x.room_id,x])),ok=d.results.filter(x=>x.available).length;
@@ -164,6 +174,7 @@ $("tim-phong").onsubmit=async e=>{e.preventDefault();const r=$("result");r.class
     cards(av,d.nights);$("luu-tru").scrollIntoView({behavior:"smooth"});
   }catch{r.className="err";r.textContent="Mất kết nối, vui lòng thử lại."}};
 addEventListener("scroll",()=>$("hd").classList.toggle("scr",scrollY>10),{passive:true});
+const hdH=()=>document.documentElement.style.setProperty("--hd",$("hd").offsetHeight+"px");hdH();addEventListener("resize",hdH);
 fetch("/public/rooms").then(r=>r.json()).then(d=>{ROOMS=d.rooms;cards();
   $("pol").innerHTML=Object.values(d.policies).map(p=>`<div><h3 class="it">${esc(p.label)}</h3>${p.confirmed?`<p>${esc(p.value)}</p>`:`<p class="ask">Here đang cập nhật. Nhắn @here.vt hoặc gọi 0326 088 399.</p>`}</div>`).join("");
 }).catch(()=>{});

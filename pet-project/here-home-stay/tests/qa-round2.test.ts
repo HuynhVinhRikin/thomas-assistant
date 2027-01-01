@@ -1,0 +1,70 @@
+// Phiếu test QA (02/01/2027): 8 case chatbot fail, giữ lại làm test hồi quy. Dữ liệu Here thật, không AI, không CRM.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeCtx } from './helpers.js';
+import { seedIfEmpty } from '../src/knowledge.js';
+import { handleChat } from '../src/chat.js';
+
+function here() {
+  const ctx = makeCtx();
+  seedIfEmpty(ctx.db, 'data/homestay.herevt.json', true);
+  ctx.clock = { now: () => new Date('2027-01-02T03:00:00Z') };
+  let cid: string | null = null;
+  return async (m: string) => { const r: any = await handleChat(ctx, { conversationId: cid, message: m }); cid = r.conversationId; return r; };
+}
+
+test('QA2-C03 xem danh sách rồi nhắn "Bãi Trước nhé e": ghi nhận phòng, hỏi ngày, không liệt kê lại', async () => {
+  const say = here();
+  await say('cho anh xem các phòng');
+  const r = await say('Bãi Trước nhé e');
+  assert.equal(r.source, 'booking'); assert.match(r.reply, /ngày nhận phòng/); assert.doesNotMatch(r.reply, /Bãi Dứa|Bãi Dâu/);
+});
+
+test('QA2-C05/C06 "08–10/01/2027" và "08-10/01" là nhận 8, trả 10 (không phải tháng 10), hỏi trống thì tra luôn', async () => {
+  for (const q of ['Bãi Dâu có trống 08–10/01/2027 không em?', 'Bãi Dâu có trống 08-10/01 không em?', 'có phòng từ 8 đến 10/1 không em']) {
+    const r = await here()(q);
+    assert.match(r.reply, /08\/01\/2027 → 10\/01\/2027 \(2 đêm/, q);
+  }
+  const r = await here()('đặt phòng từ 20/6 đến 18/6');
+  assert.match(r.reply, /sau ngày nhận/, '"20/6 đến 18/6": số 6 của ngày đầu không bị đọc thành khoảng 6–18');
+});
+
+test('QA2-C07/C09 đổi sang 10 người thuê nguyên căn: bỏ phòng cũ, giữ ngày; 11 người: nguyên căn tối đa 10, giữ 10', async () => {
+  const say = here();
+  await say('đặt Bãi Dâu 08-10/01 cho 2 người');
+  let r = await say('Anh đổi kế hoạch, 10 người thuê nguyên căn');
+  assert.match(r.reply, /10 khách, thuê nguyên căn/); assert.doesNotMatch(r.reply, /mấy khách|Bãi Dâu nhận tối đa/);
+  r = await say('Vậy nhóm anh đổi thành 11 người được không?');
+  assert.match(r.reply, /tối đa 10 khách/); assert.doesNotMatch(r.reply, /tối đa 8|mấy khách/); assert.match(r.reply, /giữ 10 khách/);
+  r = await here()('nhóm 9 người có phòng không em');
+  assert.match(r.reply, /nguyên căn/); assert.doesNotMatch(r.reply, /ít nhất 5 phòng/);
+});
+
+test('QA2-C10 "Có chỗ đậu ô tô không? Cho anh địa chỉ và hotline": đủ ba ý', async () => {
+  const r = await here()('Có chỗ đậu ô tô không? Cho anh địa chỉ và hotline nhé');
+  assert.match(r.reply, /ô tô/); assert.match(r.reply, /444\/67 Trần Phú/); assert.match(r.reply, /Hotline chủ homestay: 0326 088 399/);
+  assert.equal((await here()('cho anh xin hotline')).source, 'handoff', 'chỉ xin số thì vẫn như cũ');
+});
+
+test('QA2-C14 bấm "Xem chi tiết" sau khi tra lịch: hiện chi tiết, không chọn phòng / mở luồng đặt', async () => {
+  const say = here();
+  await say('có phòng 08-10/01 không em');
+  const r = await say('Cho mình xem chi tiết phòng Bãi Dứa');
+  assert.equal(r.source, 'data'); assert.match(r.reply, /máy chiếu/i); assert.doesNotMatch(r.reply, /mấy khách|đã cập nhật/);
+});
+
+test('QA2-C23 "Mai anh đi 2 người. Mốt a về" sau lời chào: tra lịch mai → mốt, 2 khách, không chào lại', async () => {
+  const say = here();
+  await say('chào em');
+  const r = await say('Mai anh đi 2 người. Mốt a về');
+  assert.match(r.reply, /03\/01\/2027 → 04\/01\/2027 \(1 đêm, 2 khách\)/); assert.doesNotMatch(r.reply, /Xin chào|ở mấy đêm/);
+});
+
+test('QA2-H3 phòng khách hỏi đã kín: không mời đặt phòng đó, thẻ phòng chỉ có phòng còn trống', async () => {
+  const say = here();
+  for (const m of ['đặt Bãi Dâu 08-10/01 cho 2 người', 'đồng ý', 'Tên Lan', '0901234567']) await say(m);
+  const r = await say('Bãi Dâu có trống 08-10/01 không em?');
+  assert.match(r.reply, /Bãi Dâu: (đã kín|không còn|hết)/i, r.reply);
+  assert.doesNotMatch(r.reply, /muốn đặt Bãi Dâu/);
+  assert.ok(!r.cards || r.cards.items.every((x: any) => x.name !== 'Bãi Dâu'), 'thẻ không có Bãi Dâu');
+});

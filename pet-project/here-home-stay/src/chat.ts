@@ -32,6 +32,7 @@ export interface Draft {
   availNoted?: boolean;
   availAsk?: boolean; // khách HỎI phòng trống (chưa muốn đặt): chờ ngày + số khách để tra lịch, không mở luồng đặt
   availIn?: string;   // ngày nhận phòng khách đã nói khi hỏi phòng trống (để không hỏi lại)
+  availGuess?: boolean; // ngày trả đang là em tự đoán (1 đêm): khách nói thêm số người thì tra lại vẫn coi là đoán
   whole?: boolean;    // đặt thuê nguyên căn (không chọn phòng lẻ)
   compare?: string[]; // các phòng khách đang so sánh
   // Khách đã cho trong cuộc chat, giữ qua mọi lần đặt/hủy để khỏi hỏi lại. Chuyến đi (số khách, ngày, phòng) luôn giữ;
@@ -101,6 +102,8 @@ function relativeDates(t: string, today: string): string[] {
   for (const m of t.matchAll(/\bhom nay\b/g)) hits.push({ i: m.index!, d: today });
   for (const m of t.matchAll(/\b(?:ngay mai|(?<!sang |toi |chieu )mai)\b/g)) hits.push({ i: m.index!, d: addDay(today, 1) });
   for (const m of t.matchAll(/\b(?:ngay|bua) (?:mot|kia)\b/g)) hits.push({ i: m.index!, d: addDay(today, 2) });
+  // "Mốt a về", "mốt về", "tới mốt": chữ "mốt" đứng một mình (không có "ngày") = ngày kia; tránh "một" (số 1) bằng ngữ cảnh đi/về/trả
+  for (const m of t.matchAll(/\b(?:(?:toi|den|qua) mot|mot(?= (?:(?:a|anh|c|chi|e|em|minh|toi|tui|nha|ca nha) )?(?:ve|tra|di|check)\b))\b/g)) hits.push({ i: m.index!, d: addDay(today, 2) });
   return [...new Set(hits.sort((a, b) => a.i - b.i).map((x) => x.d))];
 }
 
@@ -125,8 +128,17 @@ export function checkoutFrom(text: string, checkIn: string): string | null {
 }
 
 export function extractDates(text: string, today: string, relative = false): string[] {
-  const t = normalize(text.replace(PHONE_FIND, ' '));
+  let t = normalize(text.replace(PHONE_FIND, ' '));
   const found: { idx: number; d: number; m: number; y?: number }[] = [];
+  // Khoảng ngày chung tháng: "08–10/01/2027", "8-10/1", "từ 8 đến 10/1" → hai ngày. Làm trước rồi xóa khỏi câu,
+  // kẻo "08-10" bị đọc thành ngày 8 tháng 10. Ngày đầu lớn hơn ngày sau thì ngày đầu thuộc tháng trước ("30–2/1").
+  t = t.replace(/(?<![\d\/.\-]\s*)\b(\d{1,2})\s*(?:[-–—~]|den|toi)\s*(?:ngay\s*)?(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?:\s*[\/.\-]\s*(\d{2,4}))?\b/g, (all, a, b, mo, yr, idx: number) => {
+    const y = yr ? +yr : undefined, m2 = +mo, d1 = +a, d2 = +b;
+    const m1 = d1 > d2 ? (m2 === 1 ? 12 : m2 - 1) : m2;
+    const y1 = d1 > d2 && m2 === 1 && y != null ? y - 1 : y;
+    found.push({ idx, d: d1, m: m1, y: y1 }, { idx: idx + 1, d: d2, m: m2, y });
+    return ' '.repeat(all.length);
+  });
   for (const m of t.matchAll(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})(?:\s*[\/\-.]\s*(\d{2,4}))?/g)) {
     found.push({ idx: m.index!, d: +m[1], m: +m[2], y: m[3] ? +m[3] : undefined });
   }
@@ -216,7 +228,9 @@ const CANCEL_Q = /\bhuy\b/;
 const POLICY_Q = /(chinh sach|the nao|nhu the nao|co duoc|duoc khong|mat phi|hoan coc|hoan tien|bao lau|truoc may ngay|neu )/;
 // Muốn xem lại đơn đã đặt: hỏi số điện thoại rồi tra
 const LOOKUP_Q = /(tra cuu|tra|kiem tra|xem lai|xem|check|tim)( lai)? (don|booking|phong da dat|thong tin dat)|(don|phong|booking) (cua (minh|toi|em|anh|chi|mk) )?(da|vua|hom truoc|hom qua) dat|\bma don\b|\bhr\d{3,}\b|(da|vua) dat (phong )?(roi|ben)/;
-const AVAIL_Q = /(con phong|phong trong|con trong|trong khong|het phong|kin phong|gia|bao nhieu)/;
+/** Xem chi tiết một phòng (nút trên thẻ phòng, "phòng X như nào"): chỉ hỏi thông tin */
+const DETAIL_Q = /\bchi tiet\b|thong tin (ve )?phong|\bxem (phong|anh)\b|\bphong\b.*\b(nhu (nao|the nao)|co gi)\b/;
+const AVAIL_Q = /(con phong|phong trong|con trong|trong khong|co trong\b|\b(co phong|trong)\b.{0,40}\b(khong|ko|k|hong|chua)( (em|e|a|ban|shop|ad|nhi|vay|z|nhe))?\??$|het phong|kin phong|gia|bao nhieu)/;
 /** Khách hỏi lại ngày em đang ghi nhận: "anh nhận phòng ngày nào?", "em ghi ngày nào cho anh". */
 const RECAP_Q = /\b(nhan|tra)( phong)? (vao )?(ngay|hom) (nao|may)\b|\bngay (nhan|tra)( phong)? (la )?(ngay )?(nao|may|bao nhieu)\b|\b(ghi( nhan)?|dat|giu) (cho )?((anh|a|chi|c|minh|em|e) )?(ngay|hom) nao\b/;
 const AVAIL_ONLY = /(con phong|phong trong|con trong|trong khong|het phong|kin phong|phong nao trong)/; // chỉ HỎI lịch, chưa phải đặt
@@ -261,12 +275,15 @@ export function recommendRooms(h: Homestay, n: string, original = ''): string | 
   const g = n.match(/\b(\d{1,2})\s*(nguoi|khach)\b/);
   if (g) rooms = rooms.filter((r) => r.maxGuests == null || r.maxGuests >= Number(g[1]));
   if (g && !rooms.length) {
-    const k = Number(g[1]), caps = h.rooms.map((r) => r.maxGuests ?? 0), cap = Math.max(0, ...caps), all = caps.reduce((a, b) => a + b, 0);
+    // Cả nhà: thuê nguyên căn (FAQ "tối đa 10 người") có thể nhận nhiều hơn tổng các phòng cộng lại
+    const k = Number(g[1]), caps = h.rooms.map((r) => r.maxGuests ?? 0), cap = Math.max(0, ...caps), all = Math.max(caps.reduce((a, b) => a + b, 0), wholeCap(h));
+    const whole = wholeCap(h) > caps.reduce((a, b) => a + b, 0);
     const c = contactLine(h);
     const need = cap ? Math.ceil(k / cap) : 0;
     const unc = h.rooms.every((r) => (r.unconfirmed ?? []).some((u) => /suc chua/.test(normalize(u)))) ? ' (sức chứa chủ homestay chưa xác nhận)' : '';
-    return `Dạ mỗi phòng bên em nhận tối đa ${cap} khách${unc}, nên ${k} người cần ít nhất ${need} phòng.` +
-      (all >= k ? ` Bên em có ${h.rooms.length} phòng (tổng tối đa ${all} khách):\n` + h.rooms.map(roomLine).join('\n') + '\nAnh/chị đi ngày nào để em kiểm tra còn đủ phòng không ạ?' : ` Cả homestay nhận tối đa ${all} khách, chưa đủ cho ${k} người ạ.`) +
+    const sum = caps.reduce((a, b) => a + b, 0);
+    return (need > h.rooms.length ? `Dạ mỗi phòng bên em nhận tối đa ${cap} khách${unc}, ${h.rooms.length} phòng tổng ${sum} khách.` : `Dạ mỗi phòng bên em nhận tối đa ${cap} khách${unc}, nên ${k} người cần ít nhất ${need} phòng.`) +
+      (all >= k ? (whole && k > caps.reduce((a, b) => a + b, 0) ? ` Nhóm ${k} người thì hợp thuê nguyên căn: nhà ở tối đa ${all} người.` : ` Bên em có ${h.rooms.length} phòng (tổng tối đa ${all} khách${whole ? ' khi thuê nguyên căn' : ''}):\n` + h.rooms.map(roomLine).join('\n')) + '\nAnh/chị đi ngày nào để em kiểm tra lịch ạ?' : ` Cả nhà (thuê nguyên căn) nhận tối đa ${all} khách, chưa đủ cho ${k} người ạ.`) +
       (c ? ` Đoàn đông thì anh/chị có thể trao đổi trực tiếp với chủ homestay qua ${c} để sắp xếp nhé.` : '');
   }
   const m = n.match(/\bco\s+(.+?)\s*\??$/);
@@ -498,7 +515,11 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   const nn = n.replace(/^(cho )?(minh|toi|em|anh|chi|mk|tui) (xin |muon )?/, '');
   if (strict ? /^(xem|cho xem|danh sach|cac|nhung)? ?(cac |nhung )?(loai )?phong( nao| gi| the nao)?( co)?( o day| cua homestay)?$|^xem (cac )?phong|\bco (nhung|may|bao nhieu) phong\b|\bco phong nao\b/.test(nn) : has(/(phong|loai phong)/)) {
     const rIntro = `Dạ homestay có ${h.rooms.length} phòng:`;
-    return ans('rooms', rIntro + '\n' + rs.map((r) => roomLine(r) + (r.description ? ` – ${r.description}` : '')).join('\n'), cardsOf(rs, rIntro));
+    // Mô tả tạm ("chi tiết đang chờ Here xác nhận") lặp ở nhiều phòng: bỏ khỏi danh sách cho gọn, gom thành một câu cuối
+    const stub = (r: (typeof rs)[number]) => !r.description || /(chờ|chua|chưa).{0,30}xác nhận/i.test(r.description);
+    const waiting = rs.filter(stub);
+    const rOut = waiting.length >= 2 ? `${waiting.map((r) => r.name).join(', ')}: chi tiết phòng Here đang cập nhật.` : undefined;
+    return ans('rooms', rIntro + '\n' + rs.map((r) => roomLine(r) + (!stub(r) ? ` – ${r.description}` : (r.description?.match(/Giá cuối tuần.*?(?:\.(?!\d)|$)/)?.[0] ? ` – ${r.description.match(/Giá cuối tuần.*?(?:\.(?!\d)|$)/)![0]}` : ''))).join('\n') + (rOut ? '\n' + rOut : ''), cardsOf(rs, rIntro, rOut));
   }
   return null;
 }
@@ -714,7 +735,10 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
     if (g < 1 || g > 20) errors.push('Số khách chưa hợp lệ ạ (từ 1 đến 20 khách).');
     else d.guests = g;
   }
+  // "đổi kế hoạch, 10 người thuê nguyên căn": chuyển sang nguyên căn, bỏ phòng đang chọn (không hỏi lại số khách)
+  if (/nguyen can/.test(n) && !/\b(khong|ko|k|dung|chua|thoi) (thue |lay |dat )?nguyen can\b|\bnguyen can (khong|ko|k|hong|a)\s*\??$|nguyen can (gia|bao nhieu|bn|sao|the nao)/.test(n)) { d.whole = true; delete d.roomId; }
   const room = findRoom(h, text);
+  if (room && /\bphong\b|\b(dat|lay|chon|doi (qua|sang))\b/.test(n) && d.whole && !/nguyen can/.test(n)) d.whole = false; // quay lại đặt một phòng
   if (room && !d.whole) d.roomId = room.id;
   // Sức chứa: không nhận số khách vượt quá phòng đã chọn (hoặc vượt quá mọi phòng)
   if (d.guests) {
@@ -733,8 +757,11 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
       errors.push(`${chosen.name} nhận tối đa ${chosen.maxGuests} khách, không đủ chỗ cho ${want} khách ạ.${alt}${more}${keep ? ` Em tạm giữ ${keep} khách như trước, anh/chị muốn đổi phòng${need > 1 ? ', đặt thêm phòng hay thuê nguyên căn' : ''} thì nhắn em nhé.` : ''}`);
       d.guests = keep;
     } else if (!chosen && maxAll > 0 && d.guests > maxAll) {
-      errors.push(d.whole ? `Cả nhà nhận tối đa ${maxAll} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}` : `Mỗi phòng bên em nhận tối đa ${maxAll} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}`);
-      d.guests = undefined;
+      // Giữ số khách hợp lệ trước đó (vd 10 khi khách hỏi đổi lên 11), không bắt khai lại từ đầu
+      const keep = prevGuests && prevGuests <= maxAll ? prevGuests : undefined;
+      const moreW = c ? ` Nhóm đông hơn thì anh/chị trao đổi trực tiếp với chủ homestay qua ${c} nhé.` : '';
+      errors.push(d.whole ? `Thuê nguyên căn nhà ở tối đa ${maxAll} khách, chưa nhận được ${d.guests} khách ạ.${moreW}${keep ? ` Em vẫn giữ ${keep} khách như trước ạ.` : ''}` : `Mỗi phòng bên em nhận tối đa ${maxAll} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}`);
+      d.guests = keep;
     }
   }
 
@@ -956,7 +983,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     const gSaid = extractGuests(message, false);
     if (gSaid && !draft.active && !/\?/.test(message) && !/\b(k|ko|khong|hong|khg|chua|nao|sao|gi|nhi|ha|dc|duoc)( e| em| a| ah| nhe)?$/.test(n) && !/co phong|phong nao|con cho|du (phong|cho)/.test(n) && !INFO_MID.test(n) && !AVAIL_Q.test(n) && !isBookIntent(n) && !extractDates(message, today, true).length && wordCount(message) <= 20) {
       // Vừa tra phòng trống theo ngày (chưa đặt): khách nói thêm số người thì tra lại đúng ngày đó, không hỏi lại ngày
-      if (draft.checkIn && draft.checkOut && draft.checkIn >= today) { const again = await availAnswer([draft.checkIn, draft.checkOut]); if (again) return again; }
+      if (draft.checkIn && draft.checkOut && draft.checkIn >= today) { const again = await availAnswer([draft.checkIn, draft.checkOut], !!draft.availGuess); if (again) return again; }
       source = 'guests_noted';
       const cap = Math.max(0, ...h.rooms.map((r) => r.maxGuests ?? 0));
       const kid = CHILD.test(normalize(message)) || /\b(be|chau)\b(?! boi)/.test(n);
@@ -1049,7 +1076,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
 
   // Hỏi phòng trống/giá theo ngày: tra CRM (hoặc dữ liệu chat nếu chưa nối CRM) rồi trả thẳng, không nhờ AI đoán
   // force: khách chỉ hỏi "mai còn phòng không" (mới có ngày nhận): tra luôn 1 đêm, không bắt khai ngày trả, số khách trước
-  const availAnswer = async (force?: [string, string]): Promise<string | null> => {
+  // guessed: ngày trả do em tự đoán (khách mới nói ngày nhận) → mời khách nói thêm số đêm; khách đã nói đủ ngày thì không
+  const availAnswer = async (force?: [string, string], guessed = !!force): Promise<string | null> => {
     let ds = force ?? extractDates(message, today, !!draft.availAsk || AVAIL_ONLY.test(n));
     if (!ds.length && draft.availAsk && draft.availIn) { const o = checkoutFrom(message, draft.availIn); if (o) ds = [draft.availIn, o]; }
     if (ds.length === 1 && draft.availAsk && draft.availIn && ds[0] <= draft.availIn && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(message)) {
@@ -1063,7 +1091,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       source = 'avail_ask';
       return `Dạ em đang hiểu là nhận phòng ${fmtDate(ds[0])}, trả phòng ${fmtDate(ds[1])} (${nightsBetween(ds[0], ds[1])} đêm), quá 30 đêm cho một yêu cầu ạ. Anh/chị xem lại giúp em ngày trả phòng nhé?`;
     }
-    delete draft.availAsk; delete draft.availIn;
+    delete draft.availAsk; delete draft.availIn; delete draft.availGuess;
     const g = extractGuests(message, false) ?? draft.guests ?? null;
     let av: AvailResult;
     try { av = await T('crm', () => checkAvailability(db, ds[0], ds[1], g, fetchImpl, ctx.crm)); } catch { return null; }
@@ -1085,13 +1113,14 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         ? `Nhà mình ${g} người có thể đặt ${need} phòng (mỗi phòng tối đa ${capMax} khách), các phòng còn trống: ${freeAll.map((r) => r.name).join(', ')}.`
         : `Nhà mình ${g} người cần ${need} phòng nhưng chỉ còn ${freeAll.length} phòng trống: ${freeAll.map((r) => r.name).join(', ')}.`);
     }
-    const tail = force && av.nights === 1
+    const tail = guessed && av.nights === 1
       ? 'Em đang xem 1 đêm. Anh/chị ở mấy đêm hay đi mấy người thì nhắn em, em xem lại cho đúng nhé.'
-      : want ? `Đây chưa phải giữ chỗ, chủ homestay sẽ xác nhận lại. Anh/chị muốn đặt ${want.name} thì nhắn em nhé.` : 'Đây chưa phải giữ chỗ, chủ homestay sẽ xác nhận lại. Anh/chị muốn đặt phòng nào ạ?';
-    if (force && av.nights === 1) { draft.availAsk = true; draft.availIn = ds[0]; } // khách nói thêm "ở 2 đêm", "trả ngày 5" thì tra lại từ cùng ngày nhận
+      : want && mine.some((r) => r.available && r.fitsGuests !== false) ? `Đây chưa phải giữ chỗ, chủ homestay sẽ xác nhận lại. Anh/chị muốn đặt ${want.name} thì nhắn em nhé.`
+      : want && av.rooms.some((r) => r.available && r.fitsGuests !== false) ? `${want.name} đã kín ngày này ạ. Anh/chị muốn xem phòng khác còn trống ở trên, hoặc đổi ngày thì nhắn em nhé.` : 'Đây chưa phải giữ chỗ, chủ homestay sẽ xác nhận lại. Anh/chị muốn đặt phòng nào ạ?';
+    if (guessed && av.nights === 1) { draft.availAsk = true; draft.availIn = ds[0]; draft.availGuess = true; } // khách nói thêm "ở 2 đêm", "trả ngày 5" thì tra lại từ cùng ngày nhận
     const full = `${head}\n${lines.join('\n')}\n${tail}`;
     // Thẻ phòng: chỉ phòng còn trống; phòng kín/không đủ chỗ vẫn nói bằng chữ ở phần mở đầu
-    const shown = mine.length ? mine.filter((r) => r.available && r.fitsGuests !== false).map((r) => r.roomId).concat(av.rooms.filter((r) => r.roomId !== want!.id).map((r) => r.roomId)) : null;
+    const shown = mine.length ? mine.filter((r) => r.available && r.fitsGuests !== false).map((r) => r.roomId).concat(av.rooms.filter((r) => r.roomId !== want!.id && r.available && r.fitsGuests !== false).map((r) => r.roomId)) : null;
     const busy = av.rooms.filter((r) => !r.available || r.fitsGuests === false).map(line1);
     const c = availCards(h, av, shown, busy.length ? `${head}\n${busy.join('\n')}\nCác phòng còn trống:` : `${head} các phòng còn trống:`, tail);
     if (c) cards = c;
@@ -1214,6 +1243,15 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     reply = pre;
   } else if (SECRET_Q.test(n) && !/wifi/.test(n)) {
     reply = await answerQuestion();
+  } else if (HUMAN_Q.test(n) && !awaitingPersonal && !HUMAN_WANT.test(n) && /(dia chi|o dau|vi tri|duong (di|vao)|dau xe|\boto\b|o to|gio nhan|tra phong|\bgia\b|wifi|\bbep\b|\bcoc\b|huy phong)/.test(n)) {
+    // "Có chỗ đậu ô tô không? Cho anh địa chỉ và hotline": xin số kèm hỏi thông tin → trả lời đủ các ý rồi kèm hotline
+    source = 'data_multi';
+    const parts = message.split(/[?!.;\n]|,|\s(?:và|với|va|voi)\s/i).map((x) => x.trim()).filter((x) => x && !/^(cho )?(anh|chị|em|mình|a|c)?\s*(xin )?(số )?(hotline|zalo|sđt|số điện thoại)( (nhé|nha|nhe|ạ|luôn|với))?$/i.test(x));
+    const got: string[] = [];
+    for (const x of parts) { const a = dataAnswer(h, canon(normalize(x)), false, x); if (a && !got.includes(a.text)) got.push(a.text); }
+    const c = contactLine(h);
+    reply = got.length ? got.map((t, i) => (i ? t.replace(/^Dạ\s+/, '').replace(/^./, (ch) => ch.toUpperCase()) : t)).join('\n\n') : await answerQuestion();
+    if (c) reply += `\n\nHotline chủ homestay: ${h.contact.phone ?? c}.`;
   } else if (HUMAN_Q.test(n) && !awaitingPersonal) {
     handoff = true; source = 'handoff'; humanRequested = HUMAN_WANT.test(n);
     const c = contactLine(h);
@@ -1246,6 +1284,16 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     reply = held.length ? `Dạ em đang ghi nhận: ${held.join(', ')} ạ.` : 'Dạ em chưa ghi nhận ngày nào ạ.';
     const next = draft.active ? nextPrompt(draft, h) : draft.checkOut ? 'Anh/chị muốn đặt phòng nào ạ?' : 'Anh/chị trả phòng ngày nào để em kiểm tra phòng trống nhé?';
     reply += ` Chưa đúng thì anh/chị nhắn em "nhận phòng ngày …" để em sửa nhé. ${next}`;
+  } else if (!draft.active && !extractDates(message, today).length && relativeDates(n, today).length >= 2 && /\b(di|ve|tra|nhan|o|check)\b/.test(n) && !BOOK_NEG.test(n)
+    && (pre = await availAnswer(relativeDates(n, today).slice(0, 2) as [string, string], false)) !== null) {
+    // "Mai anh đi 2 người. Mốt a về": đủ ngày đi và về (nói kiểu mai/mốt) → tra phòng trống luôn, không để AI chào lại
+    reply = pre;
+  } else if (DETAIL_Q.test(n) && findRoom(h, message) && !BOOK_STRONG.test(n)) {
+    // Nút "Xem chi tiết" trên thẻ phòng ("Cho mình xem chi tiết phòng Bãi Dứa"): chỉ xem, không chọn phòng hay mở luồng đặt
+    const room = findRoom(h, message)!;
+    const a = dataAnswer(h, n, false, message) ?? dataAnswer(h, canon(normalize('chi tiet phong ' + room.name)), false, 'chi tiết phòng ' + room.name);
+    source = 'data';
+    reply = (a?.text ?? `Dạ phòng ${room.name}.`) + (draft.active ? ' ' + nextPrompt(draft, h) : `\nAnh/chị muốn đặt ${room.name} thì nhắn em ngày nhận, trả phòng và số khách nhé.`);
   } else if (!draft.active && (pre = await availAnswer()) !== null) {
     reply = pre;
   } else {
@@ -1254,9 +1302,11 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     let midAnswer: ReturnType<typeof dataAnswer> = null;
     // "đặt Bãi Dứa giúp mình": chữ "đặt" + tên phòng cũng là ý đặt phòng
     const pickAfterAvail = !!draft.checkIn && !!draft.checkOut && !/\?/.test(message) && !BOOK_NEG.test(n) && !INFO_MID.test(n) && !/\b(sao|the nao|khong|ko|k|gi|nao|hong|chua|a)$/.test(n) && wordCount(message) <= 12 && (/\bdat\b|\blay\b|\bchot\b/.test(n) || !!findRoom(h, message));
+    const bare = n.replace(/\b(phong|nhe|nha|nhé|e|em|a|anh|chi|c|minh|di|luon|lay|chon|cho|vay|thi|ok|oke)\b/g, ' ').trim();
+    const pickRoomOnly = !wasActive && !/\?/.test(message) && wordCount(message) <= 6 && !!findRoom(h, message) && normalize(findRoom(h, message)!.name) === bare.replace(/\s+/g, ' ');
     const wholeBook = !wasActive && !BOOK_NEG.test(n) && !/\?/.test(message) && /\b(chot|dat|lay|book|giu)\b.{0,12}nguyen can|\b(chot|dat|lay|giu)\b.{0,20}nguyen can (luon|nha|nhe|di)\b/.test(n);
     if (wholeBook) { draft.whole = true; delete draft.roomId; }
-    if (!wasActive && (wholeBook || isBookIntent(n) || (/\b(dat|chot|lay)\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || pickAfterAvail || (extractDates(message, today).length && !(/nguyen can/.test(n) && !wholeBook)))) {
+    if (!wasActive && (wholeBook || isBookIntent(n) || (/\b(dat|chot|lay)\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || pickAfterAvail || pickRoomOnly || (extractDates(message, today).length && !(/nguyen can/.test(n) && !wholeBook)))) {
       draft.active = true; startedNow = true;
     }
     const dsNow = extractDates(message, today, AVAIL_ONLY.test(n));
@@ -1336,7 +1386,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         reply = text + '\n\n' + soft; // khách hỏi giá/tiện nghi giữa chừng: trả lời trước, rồi hỏi tiếp bước còn thiếu
       } else if (step.consumed || startedNow) {
         reply = [...step.errors, step.prompt].join(' ');
-        if (changed && !u?.nlu?.gia_dinh) reply = 'Dạ em đã cập nhật ạ. ' + reply;
+        if (changed && !u?.nlu?.gia_dinh) reply = (draft.roomId && draft.roomId !== prevRoom && !draft.whole ? `Dạ em đã cập nhật phòng ${h.rooms.find((r) => r.id === draft.roomId)?.name}. ` : 'Dạ em đã cập nhật ạ. ') + reply;
         if (startedNow && !step.errors.length) reply = /^Dạ/.test(step.prompt) ? step.prompt : 'Dạ ' + step.prompt.replace(/^Anh/, 'anh');
         if (startedNow) {
           const asks = splitClauses(message).filter((x) => INFO_MID.test(fixTypos(x)) && !isBookIntent(fixTypos(x)) && !/\b(chot|lay|dat)\b/.test(fixTypos(x)))
