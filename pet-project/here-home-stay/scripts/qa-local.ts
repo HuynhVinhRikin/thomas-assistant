@@ -1,4 +1,5 @@
 // Chạy nhanh các câu khách trên máy (dữ liệu Here, không LLM, không CRM) để tái hiện lỗi từ phiếu test.
+// Chỉ chạy bằng tsx trên máy dev (dùng tests/helpers): tsconfig loại file này khỏi bản build, vì server không có thư mục tests/.
 // Dùng: npx tsx scripts/qa-local.ts "câu 1" "câu 2" -- "phiên mới câu 1" ...   ("--" = mở phiên chat mới)
 import { makeCtx } from '../tests/helpers.js';
 import { seedIfEmpty } from '../src/knowledge.js';
