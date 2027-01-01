@@ -3,7 +3,9 @@ import { addDays, dayDiff, fold, toHHMM, toMin, viDate } from './text.js';
 export const ACTIVE = (b) => !/huy|hủy|huỷ/i.test(b.status || '');
 
 export const servicesOf = (shop, ids) => ids.map((id) => shop.menu.find((s) => s.id === id)).filter(Boolean);
-export const total = (list) => ({ price: list.reduce((a, s) => a + s.price, 0), minutes: list.reduce((a, s) => a + s.minutes, 0) });
+/** Món được miễn phí khi làm kèm (freeWith trong shop.json), vd tháo gel khi làm bộ mới. Thời gian vẫn tính đủ. */
+export const isGift = (s, list) => Boolean(s.freeWith?.some((id) => list.some((x) => x.id === id)));
+export const total = (list) => ({ price: list.reduce((a, s) => a + (isGift(s, list) ? 0 : s.price), 0), minutes: list.reduce((a, s) => a + s.minutes, 0) });
 
 export const staffById = (shop, id) => shop.staff.find((x) => x.id === id);
 

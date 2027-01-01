@@ -2,7 +2,7 @@
 import { addDays, fold, money, nowVN, parseDate, parsePhone, parseTime, toHHMM, toMin, viDate } from './text.js';
 import { randomUUID } from 'node:crypto';
 import { redact } from './turns.js';
-import { checkSlot, freeSlots, freeStaff, servicesOf, staffById, total } from './booking.js';
+import { checkSlot, freeSlots, freeStaff, isGift, servicesOf, staffById, total } from './booking.js';
 
 const YES = /^(ok|oke|okay|okie|dung|dung roi|dong y|xac nhan|chot|duoc|u|uh|um|yes|co|vang|da)\b/;
 const NO = /^(khong|ko|k|huy|thoi|chua|doi|sai)\b/;
@@ -44,13 +44,14 @@ export function matchStaff(shop, text, { asked = false, naming = false } = {}) {
 const staffText = (shop) => `Dạ tiệm có ${shop.staff.length} thợ:\n${shop.staff.map((s) => `• ${s.name}: ${s.desc}`).join('\n')}`;
 
 function extractName(text, expecting) {
-  const m = /(?:tên(?: mình| em| chị| anh)?(?: là)?|(?:mình|em|chị|anh) là)\s+([\p{L} ]{2,30})/iu.exec(text);
+  const clean = text.replace(/\([^)]*\)/g, ' '); // bỏ ghi chú trong ngoặc
+  const m = /(?:tên(?: mình| em| chị| anh)?(?: là)?(?=[\s:])|(?:mình|em|chị|anh) là(?=\s))[\s:]*([\p{L} ]{2,30})/iu.exec(clean);
   let raw = m?.[1];
-  if (!raw && expecting) raw = text.replace(/(?:\+?84|0)(?:[ .-]?\d){9}/, ' ').replace(/[,.;:-]|\b(sđt|sdt|số|điện thoại)\b/giu, ' ');
+  if (!raw && expecting) raw = clean.replace(/\+?\d[\d .-]*/g, ' ').replace(/(?<!\p{L})(số điện thoại|điện thoại|sđt|sdt|số|tên|phone)(?!\p{L})/giu, ' ').replace(/[,.;:-]/g, ' ');
   if (!raw) return null;
   raw = raw.replace(/\s+(nha|nhé|nhe|ạ|á|đó|nè)(?=\s|$)/giu, ' ').replace(/\s+/g, ' ').trim();
   if (!/^[\p{L} ]{2,30}$/u.test(raw) || raw.split(' ').length > 5) return null;
-  if (/^(ok|oke|da|vang|khong|ko|co|duoc|dat lich|bang gia|huy|thoi)\b/.test(fold(raw))) return null;
+  if (/^(ok|oke|da|vang|khong|ko|co|duoc|dat lich|bang gia|huy|thoi)\b/.test(fold(raw)) || /^((cua|la|chi|anh|em|minh) ?)+$/.test(fold(raw))) return null;
   return raw.replace(/(^| )\p{L}/gu, (c) => c.toUpperCase());
 }
 
@@ -105,18 +106,36 @@ export function createChat({ shop, store, llm, report, clock = () => new Date() 
     return out(`Em chốt lại nha:\n• ${names}\n• ${toHHMM(d.time)}–${toHHMM(d.time + minutes)}, ${viDate(d.date)}\n• Thợ: ${d.staff === 'any' ? 'tiệm sắp xếp' : d.staff ? staffById(shop, d.staff).name : ''}\n• ${d.name}, ${d.phone}\n• Tạm tính ${money(price)}\nChị/anh đồng ý để tiệm lưu thông tin và giữ lịch này không ạ?`, ['Đồng ý', 'Đổi giờ', 'Đổi thợ', 'Thôi']);
   }
 
+  const PRICE_Q = /(gia(?! han)|bao nhieu|nhiu|may tien|bn tien|bao lau|mat may tieng)/;
+  const TOPICS = [
+    [/bao hanh|bong|troc/, 'Bảo hành'], [/di tre|den tre|tre gio|tre lich|(tre|muon) \d+ ?(p\b|phut)|den muon/, 'Đi trễ'], [/khu khuan|dung cu|ve sinh|sach khong/, 'Dụng cụ'],
+    [/thanh toan|chuyen khoan|quet the|tien mat/, 'Thanh toán'], [/\b(gui|dau|do|de) (xe|oto|o to)\b|\bbai (do |dau |gui )?xe\b/, 'Gửi xe'],
+  ];
+
+  function priceText(ids) {
+    const list = servicesOf(shop, ids);
+    const rows = list.map((x) => `${line(x)}. ${x.desc}`);
+    if (list.length > 1) {
+      const { price, minutes } = total(list);
+      const gift = list.filter((x) => isGift(x, list)).map((x) => x.name.toLowerCase());
+      rows.push(`Tổng: ${money(price)}, khoảng ${minutes} phút${gift.length ? ` (${gift.join(', ')} được miễn phí)` : ''}.`);
+    }
+    return rows.join('\n');
+  }
+
+  /** Một tin có thể hỏi nhiều ý (giá và bảo hành, bảo hành và đi trễ): gom đủ, không dừng ở ý đầu. */
   function info(t, s) {
     const picked = matchServices(shop, t);
-    if (/(bang gia|menu|dich vu gi|co nhung dich vu|gia ca)/.test(t)) return menuText(shop);
-    if (/(gia|bao nhieu|nhiu|may tien|bn tien|bao lau|mat may tieng)/.test(t) && picked.length) return servicesOf(shop, picked).map((x) => `${line(x)}. ${x.desc}`).join('\n');
-    if (/(gia|bao nhieu tien)\b/.test(t)) return menuText(shop);
-    if (/\b(dia chi|o dau|duong nao|cho nao)\b/.test(t)) return `Dạ tiệm ở ${shop.address} ạ.`;
-    if (/(may gio (mo|dong)|gio mo cua|mo cua|dong cua|lam den may gio)/.test(t)) return `Dạ tiệm mở ${shop.open}–${shop.close} tất cả các ngày ạ.`;
-    if (/(hotline|so dien thoai|lien he|gap nhan vien|gap nguoi|noi chuyen voi)/.test(t)) return `Dạ chị/anh gọi tiệm theo số ${shop.phone} nha.`;
-    if (/\btho\b|nhan vien nao/.test(t) && !ANY_STAFF.test(t) && !matchStaff(shop, t)) return staffText(shop);
-    const topic = [[/bao hanh|bong|troc/, 'Bảo hành'], [/di tre|den tre|tre gio/, 'Đi trễ'], [/khu khuan|dung cu|ve sinh|sach khong/, 'Dụng cụ'], [/thanh toan|chuyen khoan|quet the|tien mat/, 'Thanh toán'], [/\b(gui|dau|do|de) (xe|oto|o to)\b|\bbai (do |dau |gui )?xe\b/, 'Gửi xe']].find(([re]) => re.test(t));
-    if (topic) return shop.policies.find(([k]) => k === topic[1])?.[1];
-    return null;
+    const out = [];
+    if (/(bang gia|menu|dich vu gi|co nhung dich vu|gia ca)/.test(t)) out.push(menuText(shop));
+    else if (PRICE_Q.test(t) && picked.length) out.push(priceText(picked));
+    else if (/(gia|bao nhieu tien)\b/.test(t)) out.push(menuText(shop));
+    if (/\b(dia chi|o dau|duong nao|cho nao)\b/.test(t) && !TOPICS[4][0].test(t)) out.push(`Dạ tiệm ở ${shop.address} ạ.`);
+    if (/(may gio (mo|dong)|gio mo cua|mo cua|dong cua|lam den may gio)/.test(t)) out.push(`Dạ tiệm mở ${shop.open}–${shop.close} tất cả các ngày ạ.`);
+    if (/(hotline|so dien thoai (cua )?(tiem|shop)|lien he|gap nhan vien|gap nguoi|noi chuyen voi)/.test(t)) out.push(`Dạ chị/anh gọi tiệm theo số ${shop.phone} nha.`);
+    if (/\btho\b|nhan vien nao/.test(t) && !ANY_STAFF.test(t) && !matchStaff(shop, t)) out.push(staffText(shop));
+    for (const [re, key] of TOPICS) if (re.test(t)) out.push(shop.policies.find(([k]) => k === key)?.[1]);
+    return out.filter(Boolean).join('\n') || null;
   }
 
   async function handle(s, id, text) {
@@ -168,18 +187,25 @@ export function createChat({ shop, store, llm, report, clock = () => new Date() 
 
     const inBooking = s.booking || wants;
     if (answer) {
-      if (picked.length && !s.booking) s.draft.services = picked; // nhớ món khách vừa hỏi để khỏi hỏi lại
+      if (picked.length && !s.booking && PRICE_Q.test(t)) s.draft.services = picked; // nhớ món khách vừa hỏi giá để khỏi hỏi lại
       return s.booking ? out(`${answer}\n\n${nextStep(s, now).reply}`) : out(answer, ['Đặt lịch', 'Bảng giá']);
     }
 
     const expectingName = naming && !asking && !picked.length && !date && !staff;
     const name = inBooking || phone ? extractName(text, expectingName) : null;
+    // đang chờ số điện thoại mà khách gõ số không hợp lệ: nói rõ, giữ lại tên đã đưa
+    const digits = noPhone.replace(/\([^)]*\)/g, ' ').match(/\d[\d .-]*\d|\d/)?.[0].replace(/\D/g, '') ?? '';
+    if (s.booking && d.time !== undefined && d.staff && !d.phone && !phone && !date && time === null && digits.length >= 3 && (/\b(sdt|so|dien thoai|phone)\b/.test(t) || digits.length >= 7 || /^\D*\d[\d .-]*\D{0,6}$/.test(t))) {
+      if (name) d.name = name;
+      return out(`Dạ số điện thoại chưa đúng ạ (cần 10 số, ví dụ 09xx xxx xxx). ${d.name ? `Chị/anh ${d.name} gửi lại giúp em số nha.` : 'Chị/anh gửi lại tên và số giúp em nha.'}`);
+    }
     const got = picked.length || staff || date || time !== null || phone || name;
 
     if (inBooking || (picked.length && !asking)) {
       s.booking = true;
       s.confirm = false;
-      if (picked.length) d.services = /\b(them|voi|va)\b/.test(t) ? [...new Set([...d.services, ...picked])] : picked;
+      const adding = !/\bdoi\b/.test(t) && (/\b(them|nua|kem)\b/.test(t) || /^(va|voi) /.test(t));
+      if (picked.length) d.services = adding ? [...new Set([...d.services, ...picked])] : picked;
       if (date) d.date = date;
       if (staff) d.staff = staff;
       if (time !== null) d.time = time;
