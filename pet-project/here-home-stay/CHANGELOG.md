@@ -1,5 +1,12 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.6.6
+Bộ regression mở rộng R01–R20 (qa/qa-tesc.md mục 4), chạy trên live 0.6.5: 15 pass, sửa các case chưa đạt:
+- R19 "máy sấy tóc" không còn bị hiểu là giặt sấy.
+- R04 hỏi đúng một tiện nghi chưa có dữ liệu ("wifi mạnh không"): nói thẳng chưa có thông tin wifi, không đưa bảng tiện nghi chung.
+- R09 "a đặt 2 phòng được không em": xác nhận "em ghi nhận đặt 2 phòng" rồi mới hỏi ngày.
+- R15 "bãi sau có đông không": nói rõ chưa có thông tin bãi biển đông hay vắng.
+
 ## 0.6.5
 - Xem chi tiết Bãi Dâu rồi "a chọn phòng nà" / "lấy phòng này" / "phòng đó nha e": đặt đúng phòng vừa xem, nói rõ "em ghi nhận phòng Bãi Dâu" (ảnh admin: câu này rơi xuống AI 6,8 giây, AI còn xin tên + SĐT).
 - Chặn ở lớp đầu ra: AI tự xin tên/SĐT/Zalo thì không gửi câu đó (chỉ luồng đặt phòng được hỏi, sau khi khách đồng ý).

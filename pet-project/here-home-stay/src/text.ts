@@ -77,7 +77,7 @@ const CANON: [RegExp, string][] = [
   [/\bso (cua )?chu( nha| homestay)?\b/g, 'so dien thoai cua chu'],
   [/\b(bao nhiu|bnhieu|may tien|bao nhieu tien|nhieu tien)\b/g, 'bao nhieu'],
   [/\b(nau an|tu nau|nau nuong|cho nau)\b/g, 'bep'],
-  [/\b(giat say|may say|giat do|giat ui)\b/g, 'may giat'],
+  [/\b(giat say|may say(?! toc| ton)|giat do|giat ui)\b/g, 'may giat'],
   [/\b(nha ve sinh|toilet|wc)\b/g, 've sinh'],
   [/\b(do xe|gui xe|de xe|cho dau)\b/g, 'dau xe'],
   [/\b(xe hoi|xe \d{1,2} cho|o to)\b/g, 'oto'],

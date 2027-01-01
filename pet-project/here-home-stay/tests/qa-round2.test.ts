@@ -144,3 +144,15 @@ test('GUARD-CONTACT AI tự xin tên/SĐT thì chặn', async () => {
   assert.equal(guardReply('Dạ anh/chị chọn phòng nà, cho em xin tên và số điện thoại để em kiểm tra phòng ạ.'), null);
   assert.ok(guardReply('Dạ phòng Bãi Dứa có máy chiếu ạ.'));
 });
+
+test('QA-R04/R09/R15/R19 bộ mở rộng: wifi chưa có dữ liệu, "đặt 2 phòng", bãi biển đông, máy sấy tóc ≠ giặt sấy', async () => {
+  let r = await here()('wifi mạnh không em');
+  assert.match(r.reply, /wifi em chưa có/); assert.doesNotMatch(r.reply, /Dạ tiện nghi:/);
+  r = await here()('a đặt 2 phòng được không em');
+  assert.match(r.reply, /ghi nhận đặt 2 phòng/);
+  r = await here()('bãi sau có đông không em');
+  assert.match(r.reply, /đông hay vắng em chưa có thông tin/);
+  r = await here()('phòng có máy sấy tóc không em');
+  assert.match(r.reply, /máy sấy tóc/); assert.doesNotMatch(r.reply, /giặt sấy: Bãi Dứa/);
+  assert.match((await here()('có máy giặt không')).reply, /giặt sấy: Bãi Dứa/, 'máy giặt vẫn như cũ');
+});

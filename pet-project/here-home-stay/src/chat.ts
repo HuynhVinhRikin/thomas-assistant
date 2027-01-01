@@ -475,6 +475,11 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
     if (f) return ans('faq', 'Dạ ' + lowerHead(h, f.answer));
     const sent = h.description.split(/(?<=\.)\s+/).find((x) => normalize(x).includes(kw));
     if (sent) return ans('amenities', 'Dạ ' + lowerHead(h, sent));
+    // Hỏi đúng một tiện nghi mà không phòng nào ghi (vd "wifi mạnh không"): nói thẳng chưa có thông tin, không đưa bảng tiện nghi chung
+    const label: Record<string, string> = { wifi: 'wifi', 'dieu hoa': 'điều hòa', bep: 'bếp', 'may giat': 'máy giặt', 'bon tam': 'bồn tắm' };
+    if (!rs.some((r) => normalize(r.amenities.join(' ')).includes(kw))) {
+      return ans('amenities', `Dạ thông tin ${label[kw] ?? kw} em chưa có ạ.${owner ? ` Anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
+    }
   }
   if (has(/\b(tien nghi|tien ich|wifi|dieu hoa|bep|may giat|bon tam)\b/)) {
     return ans('amenities', 'Dạ tiện nghi:\n' + rs.map((r) => `• ${r.name}: ${r.amenities.length ? r.amenities.join(', ') : 'chưa có thông tin xác nhận'}`).join('\n'));
@@ -491,7 +496,8 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
   if (NEARBY_Q.test(n)) {
     const f = h.faq.find((x) => /(gan nha|xung quanh|ca phe|choi|an uong)/.test(normalize(x.question)));
     const more = owner ? ` Cần gợi ý thêm thì anh/chị hỏi chủ homestay qua ${owner} nhé.` : '';
-    return ans('nearby', f ? 'Dạ ' + lowerHead(h, f.answer) + more : `Dạ thông tin quanh homestay em chưa có ạ.${more}`);
+    const crowd = has(/\bbai (truoc|sau|dau|dua)\b.{0,15}\b(dong|vang)\b/) ? 'bãi biển đông hay vắng em chưa có thông tin ạ. ' : '';
+    return ans('nearby', f ? 'Dạ ' + crowd + (crowd ? f.answer : lowerHead(h, f.answer)) + more : `Dạ ${crowd}thông tin quanh homestay em chưa có ạ.${more}`);
   }
   if (has(/\b(gia(?! dinh)|bao nhieu|nhieu tien|bn|chi phi|tien phong)\b/) && !has(/(dat coc|tien coc|\bcoc\b|phu thu|hoan coc|hoan tien|huy phong)/) && (room || has(/\b(phong|homestay|dem|dat|khach|nguoi|thue|nguyen can)\b/) || n.split(' ').length <= 3)) {
     const pIntro = 'Dạ giá tham khảo:', pOutro = h.policies.extraGuests ? `Phụ thu khách: ${h.policies.extraGuests}` : undefined;
@@ -1490,6 +1496,10 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         reply = [...step.errors, step.prompt].join(' ');
         if (changed && !u?.nlu?.gia_dinh) reply = (addedRoom ? `Dạ em thêm phòng ${addedRoom}. ` : draft.roomId && draft.roomId !== prevRoom && !draft.whole ? `Dạ em đã cập nhật phòng ${h.rooms.find((r) => r.id === draft.roomId)?.name}. ` : 'Dạ em đã cập nhật ạ. ') + reply;
         if (startedNow && !step.errors.length) reply = /^Dạ/.test(step.prompt) ? step.prompt : 'Dạ ' + step.prompt.replace(/^Anh/, 'anh');
+        // "a đặt 2 phòng được không em": xác nhận số phòng trước khi hỏi ngày (trước chỉ hỏi ngày, khách không biết em đã hiểu 2 phòng chưa)
+        if (startedNow && !step.errors.length && (draft.roomsWanted ?? 1) > 1 && !draft.roomId && !draft.roomsAuto) {
+          reply = `Dạ được ạ, em ghi nhận đặt ${draft.roomsWanted} phòng. ` + reply.replace(/^Dạ\s+/, '').replace(/^anh/, 'Anh');
+        }
         // "Bãi trước nhé e": nói rõ đã ghi nhận phòng nào rồi mới hỏi tiếp (QA C03: khách không biết em đã nhớ phòng chưa)
         if (startedNow && !step.errors.length && draft.roomId && !draft.moreRooms?.length && !draft.checkIn && (findRoom(h, message)?.id === draft.roomId || (!findRoom(h, message) && focusRoom === draft.roomId))) {
           reply = `Dạ em ghi nhận phòng ${h.rooms.find((r) => r.id === draft.roomId)!.name} ạ. ` + reply.replace(/^Dạ\s+/, '').replace(/^anh/, 'Anh');

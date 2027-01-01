@@ -14,7 +14,7 @@ const ATTRS = [
 
 // Tiện nghi khách hay hỏi. Có trong danh sách tiện nghi của phòng → có; phòng chưa xác nhận tiện nghi → chưa xác nhận.
 const AMENITY_WORDS: [RegExp, string][] = [
-  [/\bmay chieu|projector\b/, 'máy chiếu'], [/\bban lam viec|desk\b/, 'bàn làm việc'], [/\b(may giat|giat say|may say)\b/, 'giặt sấy'],
+  [/\bmay chieu|projector\b/, 'máy chiếu'], [/\bban lam viec|desk\b/, 'bàn làm việc'], [/\b(may giat|giat say|may say(?! toc))\b/, 'giặt sấy'],
   [/\bban cong\b/, 'ban công'], [/\bbon tam\b/, 'bồn tắm'], [/\b(tu lanh|fridge)\b/, 'tủ lạnh'], [/\b(tivi|tv|smart tv)\b/, 'tivi'],
   [/\b(may lanh|dieu hoa|air ?con)\b/, 'máy lạnh'], [/\b(nuoc nong|binh nong lanh)\b/, 'nước nóng'], [/\b(may say toc)\b/, 'máy sấy tóc'],
   [/\b(phong khach)\b/, 'phòng khách'], [/\b(san thuong)\b/, 'sân thượng'], [/\b(netflix)\b/, 'netflix'],
