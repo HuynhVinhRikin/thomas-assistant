@@ -189,7 +189,10 @@ details.peek summary { cursor: pointer; }
 
 /* nhúng trong CRM (?embed=1): chỉ còn nội dung, không thanh bên/tiêu đề, nền trong suốt để hòa với trang CRM */
 body.embed{background:transparent}
-body.embed aside,body.embed .ph{display:none}
+body.embed aside,body.embed .ph>div:first-child{display:none}
+/* giữ thanh nút (Lưu, chọn khoảng thời gian…) khi nhúng; trang nào không có nút thì ẩn cả thanh */
+body.embed .ph{margin-bottom:10px}
+body.embed .ph:has(.acts:empty){display:none}
 body.embed #app{display:block}
 body.embed main{padding:4px 2px 24px;max-width:none}
 
