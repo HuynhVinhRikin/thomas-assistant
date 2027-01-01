@@ -659,6 +659,7 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   }
 
   const dg = guestDelta(text);
+  const prevGuests = d.guests;
   const g = extractGuests(text, d.awaiting === 'guests') ?? (dg && d.guests ? d.guests + dg : null);
   if (g != null) {
     if (g < 1 || g > 20) errors.push('Số khách chưa hợp lệ ạ (từ 1 đến 20 khách).');
@@ -673,8 +674,15 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
     const c = contactLine(h);
     const more = c ? ` Đoàn đông hơn thì anh/chị liên hệ chủ homestay qua ${c} để sắp xếp nhiều phòng ạ.` : ' Đoàn đông hơn thì anh/chị liên hệ chủ homestay để sắp xếp nhiều phòng ạ.';
     if (chosen?.maxGuests != null && d.guests > chosen.maxGuests) {
-      errors.push(`${chosen.name} nhận tối đa ${chosen.maxGuests} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}`);
-      d.guests = undefined;
+      const want = d.guests;
+      const fit = h.rooms.filter((r) => (r.maxGuests ?? 0) >= want).map((r) => r.name);
+      const need = maxAll > 0 ? Math.ceil(want / maxAll) : 0;
+      const alt = fit.length ? ` Phòng đủ chỗ cho ${want} khách: ${fit.join(', ')}.`
+        : need > 1 ? ` Mỗi phòng bên em tối đa ${maxAll} khách, ${want} khách cần đặt ${need} phòng${wholeCap(h) >= want ? ' hoặc thuê nguyên căn' : ''} ạ.` : '';
+      // Đã có số khách hợp lệ thì GIỮ số cũ, không bắt khách khai lại từ đầu
+      const keep = prevGuests && prevGuests <= chosen.maxGuests ? prevGuests : undefined;
+      errors.push(`${chosen.name} nhận tối đa ${chosen.maxGuests} khách, không đủ chỗ cho ${want} khách ạ.${alt}${more}${keep ? ` Em tạm giữ ${keep} khách như trước, anh/chị muốn đổi phòng${need > 1 ? ', đặt thêm phòng hay thuê nguyên căn' : ''} thì nhắn em nhé.` : ''}`);
+      d.guests = keep;
     } else if (!chosen && maxAll > 0 && d.guests > maxAll) {
       errors.push(d.whole ? `Cả nhà nhận tối đa ${maxAll} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}` : `Mỗi phòng bên em nhận tối đa ${maxAll} khách, không đủ chỗ cho ${d.guests} khách ạ.${more}`);
       d.guests = undefined;

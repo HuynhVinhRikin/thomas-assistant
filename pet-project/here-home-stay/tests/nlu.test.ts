@@ -349,7 +349,11 @@ test('CONV-05 đổi giữa chừng: "thêm 1 người nữa thành 3 người" 
   assert.match(r.reply, /đã cập nhật/); assert.match(r.reply, /21\/01\/2099 → 23\/01\/2099, 2 khách, Bãi Dứa/);
   r = await say(ctx, r.conversationId, 'thêm 1 người nữa thành 3 người được ko');
   assert.match(r.reply, /Bãi Dứa nhận tối đa 2 khách, không đủ chỗ cho 3 khách/); assert.doesNotMatch(r.reply, /1 khách/);
+  // live 0.4.4: vượt sức chứa thì giữ 2 khách cũ, nói cần 2 phòng/nguyên căn, không hỏi lại "đi mấy khách", không "đã cập nhật"
+  assert.match(r.reply, /cần đặt 2 phòng/); assert.match(r.reply, /tạm giữ 2 khách/);
+  assert.doesNotMatch(r.reply, /đi mấy khách|đã cập nhật/);
   r = await say(ctx, r.conversationId, 'vậy đổi qua Bãi Sau luôn');
+  assert.match(r.reply, /đã cập nhật/); assert.match(r.reply, /21\/01\/2099 → 23\/01\/2099, 2 khách, Bãi Sau/); assert.doesNotMatch(r.reply, /đi mấy khách/);
   r = await say(ctx, r.conversationId, 'thôi lấy lại Bãi Dứa, 2 người như cũ, 1 đêm thôi');
   assert.equal(r.state, 'collecting_booking'); assert.doesNotMatch(r.reply, /chưa chắc ý/);
   assert.match(r.reply, /21\/01\/2099 → 22\/01\/2099, 2 khách, Bãi Dứa/);
