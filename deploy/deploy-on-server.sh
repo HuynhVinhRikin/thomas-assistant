@@ -68,7 +68,7 @@ deploy_classifier() {
   say "PhoBERT classifier → $PLATFORM_DIR/classifier (service thomas-classifier, cổng 3100, chỉ nghe 127.0.0.1)"
   [ -f "$PLATFORM_DIR/classifier/server.py" ] || die "chưa có $PLATFORM_DIR/classifier: chạy deploy-on-server.sh platform trước"
   command -v python3 >/dev/null || die "máy chưa có python3"
-  python3 -c 'import venv, ensurepip' 2>/dev/null || { echo "   cài python3-venv…"; apt-get install -y python3-venv >/dev/null || die "không cài được python3-venv"; }
+  python3 -c 'import venv, ensurepip' 2>/dev/null || { echo "   cài python3-venv…"; DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv >/dev/null || die "không cài được python3-venv"; }
   [ -x "$PLATFORM_DIR/classifier/venv/bin/python" ] || python3 -m venv "$PLATFORM_DIR/classifier/venv"
   "$PLATFORM_DIR/classifier/venv/bin/pip" install -q --upgrade pip
   "$PLATFORM_DIR/classifier/venv/bin/pip" install -q -r "$PLATFORM_DIR/classifier/requirements.txt" || die "pip install lỗi (xem thông báo phía trên)"
