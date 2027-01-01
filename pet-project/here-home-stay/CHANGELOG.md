@@ -1,5 +1,10 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.6.5
+- Xem chi tiết Bãi Dâu rồi "a chọn phòng nà" / "lấy phòng này" / "phòng đó nha e": đặt đúng phòng vừa xem, nói rõ "em ghi nhận phòng Bãi Dâu" (ảnh admin: câu này rơi xuống AI 6,8 giây, AI còn xin tên + SĐT).
+- Chặn ở lớp đầu ra: AI tự xin tên/SĐT/Zalo thì không gửi câu đó (chỉ luồng đặt phòng được hỏi, sau khi khách đồng ý).
+- "Mốt a về" trúng đúng ngày em vừa tạm tính: xác nhận ngắn, không in lại cả bảng phòng trống.
+
 ## 0.6.4
 - Xem chi tiết một phòng rồi nhắn "okie a đặt phòng này" / "đặt luôn": đặt đúng phòng vừa xem, không hỏi lại "chọn phòng nào" (ảnh chụp Bãi Dâu). Chỉ áp dụng cho lượt ngay sau; khách nêu phòng khác hoặc nguyên căn thì theo lời khách.
 - Test lần 2 trên live (có CRM): phòng khách chọn đã kín thì nói rõ "Bãi Dâu đã kín …", gợi ý phòng còn trống và hỏi đổi phòng, không mời đồng ý đặt phòng kín nữa.

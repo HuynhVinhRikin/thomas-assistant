@@ -128,3 +128,19 @@ test('QA2-C03b/C15 chọn phòng thì nói rõ tên phòng; "Không" trơn ngoà
   const r = await s2('Không');
   assert.equal(r.source, 'smalltalk');
 });
+
+test('QA2-FOCUS2 xem chi tiết Bãi Dâu rồi "a chọn phòng nà": đặt Bãi Dâu, nói rõ tên phòng, không gọi AI', async () => {
+  const say = here();
+  await say('Cho mình xem chi tiết phòng Bãi Dâu');
+  const r = await say('a chọn phòng nà');
+  assert.equal(r.source, 'booking'); assert.match(r.reply, /ghi nhận phòng Bãi Dâu/); assert.doesNotMatch(r.reply, /số điện thoại/);
+  const s2 = here();
+  await s2('Cho mình xem chi tiết phòng Bãi Dứa');
+  assert.match((await s2('phòng đó nha e')).reply, /ghi nhận phòng Bãi Dứa/);
+});
+
+test('GUARD-CONTACT AI tự xin tên/SĐT thì chặn', async () => {
+  const { guardReply } = await import('../src/chat.js');
+  assert.equal(guardReply('Dạ anh/chị chọn phòng nà, cho em xin tên và số điện thoại để em kiểm tra phòng ạ.'), null);
+  assert.ok(guardReply('Dạ phòng Bãi Dứa có máy chiếu ạ.'));
+});

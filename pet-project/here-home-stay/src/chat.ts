@@ -556,6 +556,8 @@ export function isGibberish(text: string): boolean {
 export function guardReply(text: string): string | null {
   if (/(^|[\s,.!?])(tôi|Tôi|bạn|Bạn)(?=[\s,.!?]|$)/.test(text)) return null; // model nhỏ chép prompt "Bạn là trợ lý…", xưng sai vai
   if (UNSAFE_CLAIM.test(text) && !/(chưa|không|sẽ|để|nếu)/i.test(text)) return null;
+  // AI tự xin tên/SĐT ("cho em xin tên và số điện thoại"): chỉ luồng đặt phòng được hỏi, và phải hỏi khách đồng ý trước
+  if (/(xin|gửi|để lại|cung cấp|cho em)[^.?!\n]{0,30}(tên|số điện thoại|sđt|sdt|zalo|email|số đt)/i.test(text)) return null;
   return text;
 }
 
@@ -1148,6 +1150,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       source = 'avail_ask';
       return `Dạ em đang hiểu là nhận phòng ${fmtDate(ds[0])}, trả phòng ${fmtDate(ds[1])} (${nightsBetween(ds[0], ds[1])} đêm), quá 30 đêm cho một yêu cầu ạ. Anh/chị xem lại giúp em ngày trả phòng nhé?`;
     }
+    const sameAsGuess = !force && !!draft.availGuess && draft.checkIn === ds[0] && draft.checkOut === ds[1]; // "Mốt a về" trúng đúng ngày em vừa tạm tính
     delete draft.availAsk; delete draft.availIn; delete draft.availGuess;
     const g = extractGuests(message, false) ?? draft.guests ?? null;
     let av: AvailResult;
@@ -1160,6 +1163,10 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     const mine = want ? av.rooms.filter((r) => r.roomId === want.id) : [];
     const others = want ? av.rooms.filter((r) => r.roomId !== want.id && r.available && r.fitsGuests !== false).map((r) => r.name) : [];
     if (want) draft.roomId = want.id;
+    if (sameAsGuess && !want) {
+      const fr = av.rooms.filter((r) => r.available && r.fitsGuests !== false).map((r) => r.name);
+      return `Dạ vậy là ${fmtDate(ds[0])} → ${fmtDate(ds[1])} (${av.nights} đêm${g ? `, ${g} khách` : ''}), đúng như em vừa xem ạ. ` + (fr.length ? `Còn trống: ${fr.join(', ')}. Anh/chị muốn đặt phòng nào ạ?` : 'Ngày này các phòng đều đã kín, anh/chị đổi ngày giúp em nhé.');
+    }
     const lines = mine.length ? [...mine.map(line1), ...(others.length ? [`Các phòng khác còn trống: ${others.join(', ')}.`] : [])] : av.rooms.map(line1);
     const head = `Dạ theo ${av.source === 'crm' ? 'lịch hiện tại' : 'những yêu cầu em ghi nhận qua chat (chưa nối lịch thật)'}, ${fmtDate(ds[0])} → ${fmtDate(ds[1])} (${av.nights} đêm${g ? `, ${g} khách` : ''}):`;
     const capMax = Math.max(0, ...av.rooms.map((r) => r.maxGuests ?? 0));
@@ -1364,7 +1371,10 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     const pickRoomOnly = !wasActive && !/\?/.test(message) && wordCount(message) <= 6 && !!findRoom(h, message) && normalize(findRoom(h, message)!.name) === bare.replace(/\s+/g, ' ');
     const wholeBook = !wasActive && !BOOK_NEG.test(n) && !/\?/.test(message) && /\b(chot|dat|lay|book|giu)\b.{0,12}nguyen can|\b(chot|dat|lay|giu)\b.{0,20}nguyen can (luon|nha|nhe|di)\b/.test(n);
     if (wholeBook) { draft.whole = true; delete draft.roomId; }
-    if (!wasActive && (wholeBook || isBookIntent(n) || (/\b(dat|chot|lay)\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || pickAfterAvail || pickRoomOnly || (extractDates(message, today).length && !(/nguyen can/.test(n) && !wholeBook)))) {
+    // Vừa xem chi tiết một phòng rồi "a chọn phòng nà" / "lấy phòng này" / "phòng đó nhé": là chọn phòng đó để đặt (trước rơi xuống AI, AI còn xin SĐT luôn)
+    const pickFocus = !wasActive && !!focusRoom && !BOOK_NEG.test(n) && !/\?/.test(message) && !findRoom(h, message)
+      && (/\b(chon|lay|dat|chot|book|giu)\b.{0,12}\b(nay|na|ni|do|day)\b/.test(n) || /^(phong )?(nay|na|ni|do)( (nha|nhe|di|e|em|a|luon))*$/.test(n));
+    if (!wasActive && (wholeBook || isBookIntent(n) || pickFocus || (/\b(dat|chot|lay)\b/.test(n) && !BOOK_NEG.test(n) && !!findRoom(h, message)) || pickAfterAvail || pickRoomOnly || (extractDates(message, today).length && !(/nguyen can/.test(n) && !wholeBook)))) {
       draft.active = true; startedNow = true;
     }
     const dsNow = extractDates(message, today, AVAIL_ONLY.test(n));
@@ -1481,8 +1491,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         if (changed && !u?.nlu?.gia_dinh) reply = (addedRoom ? `Dạ em thêm phòng ${addedRoom}. ` : draft.roomId && draft.roomId !== prevRoom && !draft.whole ? `Dạ em đã cập nhật phòng ${h.rooms.find((r) => r.id === draft.roomId)?.name}. ` : 'Dạ em đã cập nhật ạ. ') + reply;
         if (startedNow && !step.errors.length) reply = /^Dạ/.test(step.prompt) ? step.prompt : 'Dạ ' + step.prompt.replace(/^Anh/, 'anh');
         // "Bãi trước nhé e": nói rõ đã ghi nhận phòng nào rồi mới hỏi tiếp (QA C03: khách không biết em đã nhớ phòng chưa)
-        if (startedNow && !step.errors.length && draft.roomId && !draft.moreRooms?.length && !draft.checkIn && findRoom(h, message)?.id === draft.roomId) {
-          reply = `Dạ em ghi nhận phòng ${findRoom(h, message)!.name} ạ. ` + reply.replace(/^Dạ\s+/, '').replace(/^anh/, 'Anh');
+        if (startedNow && !step.errors.length && draft.roomId && !draft.moreRooms?.length && !draft.checkIn && (findRoom(h, message)?.id === draft.roomId || (!findRoom(h, message) && focusRoom === draft.roomId))) {
+          reply = `Dạ em ghi nhận phòng ${h.rooms.find((r) => r.id === draft.roomId)!.name} ạ. ` + reply.replace(/^Dạ\s+/, '').replace(/^anh/, 'Anh');
         }
         if (startedNow) {
           const asks = splitClauses(message).filter((x) => INFO_MID.test(fixTypos(x)) && !isBookIntent(fixTypos(x)) && !/\b(chot|lay|dat)\b/.test(fixTypos(x)))
