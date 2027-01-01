@@ -16,10 +16,19 @@
   let lastText = '';
   let cfg = null;
 
+  // Số điện thoại trong tin của bot: bấm gọi được và không bị gãy giữa số. Chỉ ghép text node: chống XSS
+  const PHONE = /(\b0\d{2,3}(?:[ .]?\d{3}){2}\b)/;
+  function setText(d, text, cls) {
+    if (!/\bbot\b/.test(cls)) { d.textContent = text; return; }
+    d.replaceChildren(...String(text).split(PHONE).map((part, i) => {
+      if (i % 2 === 0) return document.createTextNode(part);
+      const a = document.createElement('a'); a.className = 'tel'; a.href = 'tel:' + part.replace(/\D/g, ''); a.textContent = part; return a;
+    }));
+  }
   function add(text, cls) {
     const d = document.createElement('div');
     d.className = 'msg ' + cls;
-    d.textContent = text; // luôn textContent: chống XSS
+    setText(d, text, cls);
     list.appendChild(d);
     list.scrollTop = list.scrollHeight;
     return d;
@@ -31,7 +40,7 @@
   // Luật AI: khách phải biết đang nói chuyện với AI. Dòng này cố định trong mã, chủ nhà không sửa/tắt được.
   function addAiNotice() {
     const d = document.createElement('div'); d.className = 'notice';
-    d.textContent = 'Bạn đang trò chuyện với trợ lý AI, không phải nhân viên thật. Thông tin giá, phòng trống và chính sách chỉ để tham khảo, chủ nhà sẽ xác nhận lại khi nhận yêu cầu đặt phòng.';
+    d.textContent = 'Trợ lý AI, không phải nhân viên. Giá và phòng trống chỉ để tham khảo.';
     list.appendChild(d);
   }
   const consented = () => { try { return !!localStorage.getItem(CONSENT); } catch { return false; } };
@@ -40,7 +49,7 @@
   function addConsent() {
     setLocked(true);
     const box = document.createElement('div'); box.className = 'consent';
-    box.append(document.createTextNode('Khi trò chuyện, tin nhắn của bạn (có thể gồm tên, số điện thoại, ngày ở) được lưu để tư vấn và chuyển yêu cầu đặt phòng cho chủ nhà, và được xử lý bởi dịch vụ AI. Xem '));
+    box.append(document.createTextNode('Tin nhắn của anh/chị (có thể gồm tên, SĐT, ngày ở) được lưu và xử lý bằng AI để tư vấn, chuyển yêu cầu đặt phòng cho chủ nhà. Xem '));
     const a = document.createElement('a'); a.href = '/privacy.html'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Chính sách bảo mật'; box.append(a, document.createTextNode('.'));
     const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Đồng ý và bắt đầu';
     b.onclick = () => { try { localStorage.setItem(CONSENT, new Date().toISOString()); } catch { /* bỏ qua */ } box.remove(); setLocked(false); input.focus(); };
@@ -57,11 +66,11 @@
   const monEl2 = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
   const vnd = (n) => n.toLocaleString('vi-VN') + 'đ';
   const pick = (t, re) => { const m = re.exec(t || ''); return m ? m[1] : null; };
-  // Danh sách phòng kiểu Orchexa: "N sản phẩm", thẻ trượt ngang (mỗi phòng một thẻ), chấm báo vị trí, nút Xem chi tiết / Đặt ngay
+  // Danh sách phòng kiểu Orchexa: "N phòng", thẻ trượt ngang (mỗi phòng một thẻ), chấm báo vị trí, nút Xem chi tiết / Đặt ngay
   function addCards(c) {
     if (c.intro) add(c.intro, 'bot');
     const cap = document.createElement('div'); cap.className = 'cards-cap';
-    cap.textContent = c.items.length + ' sản phẩm'; list.appendChild(cap);
+    cap.textContent = c.items.length + ' phòng'; list.appendChild(cap);
     const track = document.createElement('div'); track.className = 'cards';
     for (const it of c.items) {
       const d = document.createElement('div'); d.className = 'card';
@@ -94,7 +103,9 @@
     if (!h) return;
     const box = document.createElement('div');
     box.className = 'handoff';
-    if (h.phone) { const a = document.createElement('a'); a.href = 'tel:' + h.phone.replace(/[^\d+]/g, ''); a.textContent = 'Gọi ' + h.phone; box.appendChild(a); }
+    const digits = (x) => x.replace(/\D/g, '');
+    const said = [...list.querySelectorAll('.msg.bot')].pop();
+    if (h.phone && !(said && [...said.querySelectorAll('a.tel')].some((a) => digits(a.textContent) === digits(h.phone)))) { const a = document.createElement('a'); a.href = 'tel:' + h.phone.replace(/[^\d+]/g, ''); a.textContent = 'Gọi ' + h.phone; box.appendChild(a); }
     const z = safeUrl(h.zaloUrl);
     if (z) { const a = document.createElement('a'); a.href = z; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Nhắn Zalo'; box.appendChild(a); }
     if (box.children.length) { list.appendChild(box); list.scrollTop = list.scrollHeight; }
@@ -102,10 +113,10 @@
   function setBusy(b) { busy = b; send.disabled = b || input.disabled; }
 
   // Nút gợi ý chỉ có tác dụng một lần: bấm xong thì thay bằng gợi ý của lượt sau
-  function setQuick(listIn) {
+  function setQuick(listIn, booking) {
     const q = $('quick');
     q.replaceChildren();
-    const items = listIn && listIn.length ? listIn : (cfg && cfg.widget.quickReplies) || [];
+    const items = listIn && listIn.length ? listIn : booking ? [] : (cfg && cfg.widget.quickReplies) || []; // đang đặt phòng thì không bày lại gợi ý chung
     for (const text of items) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
       b.onclick = () => { q.replaceChildren(); submit(text); };
@@ -169,10 +180,10 @@
       convId = r.conversationId; if (!preview) localStorage.setItem(KEY, convId);
       typing.remove();
       if (r.cards && r.cards.items.length) { if (live) live.remove(); addCards(r.cards); }
-      else if (live) { live.textContent = r.reply; list.scrollTop = list.scrollHeight; } // câu cuối có thể khác bản đang hiện (bộ lọc chặn, ghép thêm bước đặt phòng)
+      else if (live) { setText(live, r.reply, 'bot'); list.scrollTop = list.scrollHeight; } // câu cuối có thể khác bản đang hiện (bộ lọc chặn, ghép thêm bước đặt phòng)
       else add(r.reply, 'bot');
       addHandoff(r.handoff);
-      setQuick(r.quickReplies);
+      setQuick(r.quickReplies, r.state === 'collecting_booking');
     } catch (e) {
       typing.remove(); if (live) live.remove();
       if (e.code === 'conversation_not_found') { convId = null; localStorage.removeItem(KEY); return submitAgain(text); }

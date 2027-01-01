@@ -106,3 +106,22 @@ test('CRMX-08 ảnh phòng từ CRM hiện trên thẻ phòng của chat (đư�
   const img = await fetch(srv.base + '/img/photo-bai-truoc.jpg');
   assert.equal(img.status, 200); assert.match(img.headers.get('content-type') ?? '', /image/);
 });
+
+test('CRMX-09 đặt qua chat: xác nhận ngay trên lịch, không chờ chủ nhà', async () => {
+  let id: string | null = null, reply = '';
+  for (const m of ['đặt phòng ngày 10/05/2027 đến 12/05/2027 2 khách', 'Bãi Dứa', 'đồng ý', 'Khách Thử', '0911222555']) {
+    const r = await say(ctx, id, m); id = r.conversationId; reply = r.reply;
+  }
+  assert.match(reply, /đặt phòng thành công/); assert.match(reply, /HR\d+/); assert.doesNotMatch(reply, /chờ/);
+  const d = await admin('GET', '/crm/api/dashboard');
+  const b = d.json.bookings.find((x: any) => x.customer_phone === '0911222555');
+  assert.equal(b.status_code, 'confirmed'); assert.equal(d.json.requests, undefined);
+  assert.match((await say(ctx, id, 'đơn của mình xác nhận chưa')).reply, /đã xác nhận/);
+});
+
+test('CRMX-10 phòng vừa bị người khác lấy: không báo thành công, không ghi đơn treo', async () => {
+  const args = { roomId: 'BAI_SAU', checkIn: '2027-05-20', checkOut: '2027-05-22', guestCount: 2, customerName: 'A', consent: true };
+  createBooking(ctx, { ...args, contact: '0911222666' });
+  assert.throws(() => createBooking(ctx, { ...args, contact: '0911222777' }), /không trống/);
+  assert.equal((ctx.db.prepare('SELECT COUNT(*) n FROM bookings WHERE contact = ?').get('0911222777') as any).n, 0);
+});

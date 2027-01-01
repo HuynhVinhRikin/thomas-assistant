@@ -175,7 +175,7 @@ test('Nhớ thông tin khách trong cuộc chat: SĐT đưa từ trước, đặ
   assert.equal(r.state, 'booking_requested');
   // đơn thứ 2 cùng cuộc chat: không hỏi lại tên, SĐT, số khách
   r = await go('đặt thêm phòng Bãi Sau 20/01/2099 đến 21/01/2099');
-  assert.doesNotMatch(r.reply, /mấy khách/); assert.match(r.reply, /tên Minh Anh và số 0912345678/);
+  assert.doesNotMatch(r.reply, /mấy khách/); assert.match(r.reply, /tên Minh Anh, số 0912345678/);
   r = await go('đồng ý');
   assert.equal(r.state, 'booking_requested');
   // tra đơn: dùng luôn số đã biết
@@ -191,7 +191,7 @@ test('Giữ chuyến đi, tôn trọng quyền riêng tư: từ chối để l�
   const known = () => JSON.parse((ctx.db.prepare('SELECT draft FROM conversations WHERE id = ?').get(id) as any).draft).known ?? {};
   await go('sđt a 0912345678');
   let r = await go('đặt phòng Bãi Dứa 12/01/2099 đến 14/01/2099 2 khách');
-  assert.match(r.reply, /dùng lại số 0912345678/);
+  assert.match(r.reply, /liên hệ qua số 0912345678/);
   r = await go('không');                                   // từ chối để lại liên hệ
   assert.match(r.reply, /không lưu thông tin liên hệ/);
   assert.equal(known().contact, undefined);                // đã quên SĐT
@@ -314,9 +314,9 @@ test('CONV-04 so sánh phòng: bảng từng mục; câu sau áp cặp phòng; "
   assert.equal(badMoney(here, 'gọi hotline 0326 088 399'), false);
   const { ctx, writer } = ctxWith({});
   let r: any = await say(ctx, null, 'e ơi a đang phân vân giữa Bãi Dứa với Bãi Sau, khác nhau sao e');
-  assert.match(r.reply, /so sánh Bãi Dứa và Bãi Sau/); assert.match(r.reply, /Nhà vệ sinh: Bãi Dứa dùng chung; Bãi Sau chưa xác nhận/);
+  assert.match(r.reply, /so sánh Bãi Dứa và Bãi Sau/); assert.match(r.reply, /Nhà vệ sinh dùng chung[\s\S]*Chưa xác nhận: nhà vệ sinh/);
   r = await say(ctx, r.conversationId, 'phòng nào rẻ hơn, cuối tuần thì sao');
-  assert.match(r.reply, /cuối tuần 750\.000đ/); assert.match(r.reply, /Bãi Dứa rẻ hơn 50\.000đ/);
+  assert.match(r.reply, /cuối tuần 750k/); assert.match(r.reply, /Bãi Dứa rẻ hơn 50k/);
   r = await say(ctx, r.conversationId, 'để a so với bên khác đã, bên kia có 450k thôi');
   assert.match(r.reply, /so sánh thoải mái/); assert.doesNotMatch(r.reply, /450/);
   assert.equal(writer.length, 0);
@@ -330,7 +330,7 @@ test('CONV-04b: "cuối tuần cái nào rẻ hơn" so theo giá cuối tuần; 
   const { ctx } = ctxWith({});
   let r: any = await say(ctx, null, 'a đang phân vân Bãi Dứa hay Bãi Dâu, cái nào ok hơn e');
   r = await say(ctx, r.conversationId, 'cuối tuần cái nào rẻ hơn');
-  assert.match(r.reply, /rẻ hơn 50\.000đ\/đêm \(giá cuối tuần\)/);
+  assert.match(r.reply, /rẻ hơn 50k\/đêm \(giá cuối tuần\)/);
   r = await say(ctx, r.conversationId, 'trên agoda thấy có chỗ 400k à');
   assert.match(r.reply, /so sánh thoải mái/); assert.doesNotMatch(r.reply, /400/);
   r = await say(ctx, r.conversationId, 'thôi để a tính lại rồi nhắn e sau nha');

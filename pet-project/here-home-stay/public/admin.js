@@ -45,8 +45,9 @@
   const STATUS = { pending: 'Chờ xử lý', contacted: 'Đã liên hệ', closed: 'Đã đóng' };
   const pill = (s) => el('span', { class: 'pill s-' + s }, STATUS[s] || s);
 
+  // KHÔNG gán lại data bằng kết quả trả về: các ô nhập đang ghi vào object hiện tại, gán lại thì lần lưu sau mất thay đổi
   async function save() {
-    try { data = await api('/admin/config', 'PUT', data); flash('Đã lưu'); return true; } catch (e) { flash(e.message, false); return false; }
+    try { await api('/admin/config', 'PUT', data); flash('Đã lưu'); return true; } catch (e) { flash(e.message, false); return false; }
   }
   const saveBtn = (label = 'Lưu thay đổi', after) => el('button', { class: 'btn main', onclick: async () => { if (await save() && after) after(); } }, label);
 
@@ -499,11 +500,17 @@
       pos.onchange = () => { w.position = pos.value; };
       const preview = el('iframe', { src: '/chat.html?embed=1&preview=1', class: 'preview', title: 'Xem trước' });
       setActs(saveBtn('Lưu và xem lại', () => preview.contentWindow.location.reload()));
+      // Chọn màu là khung xem trước đổi ngay; nhắc bấm Lưu để chữ "Đã lưu" cũ không gây hiểu lầm
+      const color = Object.assign(txt(data, 'brandColor'), { type: 'color' });
+      color.addEventListener('input', () => {
+        preview.contentDocument?.documentElement.style.setProperty('--brand', color.value);
+        flash('Chưa lưu, bấm "Lưu và xem lại" để áp dụng', false);
+      });
       tab.replaceChildren(el('div', { class: 'split' },
         el('div', {},
           card('Giao diện', null,
             el('p', { class: 'hint' }, 'Áp dụng cho cả nút chat nổi trên website lẫn trang chat. Website không cần sửa mã nhúng.'),
-            field('Màu chủ đạo', Object.assign(txt(data, 'brandColor'), { type: 'color' })),
+            field('Màu chủ đạo', color),
             field('Vị trí nút chat trên website', pos),
             field('Chữ trên nút chat (để trống = nút tròn chỉ có biểu tượng)', txt(w, 'buttonLabel', 'Chat với chúng tôi')),
             el('label', { class: 'check' }, (() => { const c = el('input', { type: 'checkbox', checked: w.teaser }); c.onchange = () => { w.teaser = c.checked; }; return c; })(), 'Hiện bong bóng chào nhỏ cạnh nút chat (khách đóng thì không hiện lại)')),

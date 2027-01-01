@@ -221,7 +221,7 @@ test('CHAT-03c hỏi "cuối tuần này là ngày nào" (gõ telex dư phím) t
   for (const q of ['cuối tuần nyaf la fngyaf nào?', 'cuối tuần nyaf là ngày nào ?', 'cuối tuần này là ngày mấy']) {
     const r = await say(ctx, a.conversationId, q);
     assert.match(r.reply, /thứ Bảy 06\/06\/2026 và Chủ nhật 07\/06\/2026/, q);
-    assert.doesNotMatch(r.reply, /750\.000|950\.000/, q);
+    assert.doesNotMatch(r.reply, /750\.000|950\.000|750k|950k/, q);
     assert.match(r.reply, /ngày nhận phòng/, q); // vẫn hỏi tiếp bước đang dở
   }
   const m = await say(ctx, null, 'ngày mai là thứ mấy');

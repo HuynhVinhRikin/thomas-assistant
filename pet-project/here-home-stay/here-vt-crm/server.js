@@ -1,4 +1,4 @@
-// CRM giả lập của homestay Here Vũng Tàu, để agent Orchexa tra phòng trống, ghi yêu cầu đặt phòng và chuyển câu hỏi cho chủ nhà.
+// CRM giả lập của homestay Here Vũng Tàu, để agent Orchexa tra phòng trống, đặt phòng (xác nhận ngay).
 // Node >= 20, không cần cài gói. Website: /   CRM chủ nhà: /crm   REST: /api/*   MCP (Streamable HTTP): /mcp
 // Dữ kiện về nhà và phòng lấy từ Here_Vung_Tau_KBase.txt (29/12/2026). Giá, sức chứa, giờ nhận trả phòng... là SỐ MẪU
 // để demo chạy được: chủ nhà sửa ở CRM > Cài đặt. Mục nào chưa xác nhận thì công cụ báo rõ để agent không tự khẳng định.
@@ -21,7 +21,7 @@ const HOME = "Here Vũng Tàu";
 const PHONE = "0326 088 399", IG = "https://www.instagram.com/here.vt/";
 const CONTACT = `nhắn Instagram @here.vt hoặc gọi ${PHONE}`;
 const DAYS_AHEAD = 180; // lịch mở trước bao nhiêu ngày
-const UNKNOWN = `Chưa xác nhận. Không tự trả lời có/không: mời khách ${CONTACT}, hoặc ghi yêu cầu bằng gui_yeu_cau_cho_here.`;
+const UNKNOWN = `Chưa xác nhận. Không tự trả lời có/không: mời khách ${CONTACT}.`;
 
 class ApiError extends Error {
   constructor(status, code, message, extra = {}) { super(message); Object.assign(this, { status, code, extra }); }
@@ -59,7 +59,6 @@ function seed() {
       reschedule_count: 0, source: "mẫu", created_at: at, updated_at: at };
   });
   db.blocks = db.blocks.map(({ in_days, nights, ...rest }) => ({ ...rest, from: addDays(t0, in_days), to: addDays(t0, in_days + nights) }));
-  db.requests = db.requests.map((r) => ({ ...r, created_at: at, updated_at: at }));
   db.activity = [];
   act("Hệ thống", "", "Đưa dữ liệu về mẫu");
   save();
@@ -131,8 +130,6 @@ const text = (v, max = 500) => String(v ?? "").trim().slice(0, max);
 
 // ---------- hiển thị ----------
 const STATUS = { pending: "Chờ Here xác nhận", confirmed: "Đã xác nhận", checked_in: "Đang ở", checked_out: "Đã trả phòng", cancelled: "Đã hủy", no_show: "Không đến" };
-const REQ_STATUS = { new: "Mới", contacted: "Đã liên hệ", done: "Đã xong" };
-const TOPICS = ["Đặt phòng / giá", "Đậu ô tô / đường vào", "Thuê nguyên căn", "Phòng có WC riêng", "Đổi / hủy đơn", "Trẻ em / thú cưng", "Khác"];
 const policy = (k) => S().policies[k]?.trim() || null;
 const policiesView = () => Object.fromEntries(Object.entries(S().policy_labels).map(([k, label]) => [k, { label, value: policy(k) || UNKNOWN, confirmed: !!policy(k) }]));
 const viewRoom = (r) => ({ room_id: r.id, room_name: r.name, image_url: imageOf(r), ...(r.image_note ? { image_note: r.image_note } : {}), summary: r.summary, features: r.features,
@@ -147,8 +144,6 @@ const viewBooking = (b) => {
     currency: "VND", ...(b.arrival_time ? { arrival_time: b.arrival_time } : {}), ...(b.vehicle ? { vehicle: b.vehicle } : {}),
     note: b.note || "", ...(b.cancel_reason ? { cancel_reason: b.cancel_reason } : {}) };
 };
-const viewRequest = (q) => ({ request_id: q.id, status: REQ_STATUS[q.status], customer_name: q.customer_name, customer_phone: q.customer_phone,
-  topic: q.topic, question: q.question, ...(q.booking_id ? { booking_id: q.booking_id } : {}), ...(q.answer ? { answer: q.answer } : {}), created_at: q.created_at });
 const changePolicy = () => policy("cancel") || "Here chưa công bố chính sách đổi hủy và hoàn cọc. Không hứa hoàn tiền: nói với khách Here sẽ liên hệ để thống nhất.";
 
 function bookingsOfPhone(phone) {
@@ -192,7 +187,7 @@ function changeBooking(b, x, staff) {
   }
   if (room.id !== b.room && b.status === "checked_in") throw new ApiError(409, "in_house", "Khách đang ở: đổi phòng thì làm trực tiếp tại nhà, không đổi trong hệ thống.");
   const guests = has("guests") ? intOf(x.guests, b.guests, "guests", 1) : b.guests;
-  if (guests > room.max_guests && !staff) throw new ApiError(400, "over_capacity", `Phòng ${room.name} nhận tối đa ${room.max_guests} khách. Gợi ý đặt thêm phòng hoặc ghi yêu cầu cho chủ nhà.`);
+  if (guests > room.max_guests && !staff) throw new ApiError(400, "over_capacity", `Phòng ${room.name} nhận tối đa ${room.max_guests} khách. Gợi ý đặt thêm phòng hoặc mời khách ${CONTACT}.`);
   const moved = room.id !== b.room || checkIn !== b.check_in || checkOut !== b.check_out;
   if (moved) {
     const q = quote(room, checkIn, checkOut, b.id);
@@ -208,10 +203,8 @@ function changeBooking(b, x, staff) {
   if (x.arrival_time !== undefined) { const t = x.arrival_time === "" ? "" : timeOf(x.arrival_time); if (t !== b.arrival_time) { changes.push(`giờ đến ${t || "bỏ trống"}`); b.arrival_time = t; } }
   if (x.vehicle !== undefined && text(x.vehicle, 40) !== b.vehicle) { b.vehicle = text(x.vehicle, 40); changes.push(`phương tiện ${b.vehicle || "bỏ trống"}`); }
   if (x.note !== undefined && text(x.note) !== b.note) { b.note = text(x.note); changes.push("ghi chú"); }
-  const reconfirm = !staff && b.status === "confirmed" && (moved || guests !== previous.guests);
-  if (reconfirm) b.status = "pending";
   if (changes.length) b.updated_at = new Date().toISOString();
-  return { changes, previous, reconfirm };
+  return { changes, previous };
 }
 
 // ---------- công cụ (REST và MCP dùng chung) ----------
@@ -246,7 +239,7 @@ const tools = [
       const main = want ? all.filter((q) => q.room_id === want.id) : all;
       const out = { check_in: checkIn, check_out: checkOut, nights: daysBetween(checkIn, checkOut), ...(guests ? { guests } : {}), results: main,
         free_rooms: all.filter((q) => q.available).map((q) => q.room_name), price_note: priceNote(),
-        hold_note: "Kết quả chỉ để tư vấn, chưa giữ chỗ. Muốn đặt thì gọi create_booking để gửi yêu cầu; Here xác nhận rồi mới chắc chắn." };
+        hold_note: "Kết quả chỉ để tư vấn, chưa giữ chỗ. Muốn đặt thì gọi create_booking, đơn được xác nhận ngay." };
       if (want && !main[0].available) out.alternatives = all.filter((q) => q.room_id !== want.id && q.available).map(({ nights, ...q }) => q);
       if (guests && !all.some((q) => q.fits_guests)) out.group_note = `Không phòng nào nhận ${guests} khách (sức chứa ${S().capacity_confirmed ? "" : "tham khảo, "}tối đa ${Math.max(...rooms().map((r) => r.max_guests))} khách/phòng). Gợi ý chia nhiều phòng, hoặc mời khách hỏi Here về thuê nguyên căn.`;
       return out;
@@ -256,13 +249,13 @@ const tools = [
     props: { room: P.room, check_in: P.check_in, check_out: P.check_out, guests: P.guests, customer_name: str("Họ tên khách"), customer_phone: P.phone,
       arrival_time: str("Giờ dự kiến đến, HH:mm, nếu khách nói"), vehicle: str("Phương tiện: xe máy / ô tô / taxi, nếu khách nói. Đi ô tô thì nhắc khách gọi Here hỏi chỗ đậu"), note: str("Yêu cầu riêng, nếu có") },
     required: ["room", "check_in", "check_out", "guests", "customer_name", "customer_phone"],
-    description: "Gửi yêu cầu đặt phòng tới Here, trạng thái Chờ Here xác nhận. Chỉ gọi khi khách đã đồng ý sau khi nghe phòng và giá, và đã có tên phòng, ngày nhận, ngày trả, số khách, họ tên, SĐT. Với Bãi Dứa phải nói trước là dùng nhà vệ sinh chung. Trả về booking_id: đọc đúng mã cho khách. Nói rõ chưa giữ chỗ chắc chắn cho tới khi Here gọi hoặc nhắn xác nhận. Không đọc số tài khoản, không nhận số thẻ.",
+    description: "Đặt phòng, đơn được xác nhận và giữ chỗ ngay. Chỉ gọi khi khách đã đồng ý sau khi nghe phòng và giá, và đã có tên phòng, ngày nhận, ngày trả, số khách, họ tên, SĐT. Với Bãi Dứa phải nói trước là dùng nhà vệ sinh chung. Trả về booking_id: đọc đúng mã cho khách. Không đọc số tài khoản, không nhận số thẻ.",
     outcome: "appointment.booked",
     run: (x) => {
       const r = roomOf(x.room), { checkIn, checkOut } = stayOf(x), guests = intOf(x.guests, 0, "guests", 1);
       const phone = phoneOf(x.customer_phone), name = text(x.customer_name, 80);
       if (!name) throw new ApiError(400, "missing_name", "Thiếu họ tên khách.");
-      if (guests > r.max_guests && !x._staff) throw new ApiError(400, "over_capacity", `Phòng ${r.name} nhận tối đa ${r.max_guests} khách${r.max_guests_confirmed ? "" : " (số tham khảo, chưa xác nhận)"}. Gợi ý đặt thêm phòng, hoặc ghi yêu cầu cho Here bằng gui_yeu_cau_cho_here.`);
+      if (guests > r.max_guests && !x._staff) throw new ApiError(400, "over_capacity", `Phòng ${r.name} nhận tối đa ${r.max_guests} khách${r.max_guests_confirmed ? "" : " (số tham khảo, chưa xác nhận)"}. Gợi ý đặt thêm phòng, hoặc mời khách ${CONTACT}.`);
       const same = db.bookings.find((b) => holds(b) && b.customer_phone === phone && b.room === r.id && b.check_in === checkIn && b.check_out === checkOut);
       if (same) return { ...viewBooking(same), already_existed: true }; // agent gọi lặp thì không tạo đơn thứ hai
       const q = quote(r, checkIn, checkOut);
@@ -272,35 +265,35 @@ const tools = [
       }
       const now = new Date().toISOString();
       const b = { id: nextId(db.bookings, "HR", 1000), customer_name: name, customer_phone: phone, room: r.id, check_in: checkIn, check_out: checkOut, guests,
-        status: x._staff ? "confirmed" : "pending", total: q.total, price_confirmed: !!S().prices_confirmed, paid_amount: 0, payments: [],
+        status: "confirmed", total: q.total, price_confirmed: !!S().prices_confirmed, paid_amount: 0, payments: [],
         arrival_time: x.arrival_time ? timeOf(x.arrival_time) : "", vehicle: text(x.vehicle, 40), note: text(x.note),
         reschedule_count: 0, source: x._staff ? "chủ nhà" : "agent", created_at: now, updated_at: now };
       db.bookings.push(b); save();
       return { ...viewBooking(b), price_note: priceNote(),
         ...(r.bathroom === "Dùng chung" ? { reminder: `Phòng ${r.name} dùng nhà vệ sinh chung.` } : {}),
         ...(/o ?to|oto|xe hoi|car/.test(fold(b.vehicle)) ? { parking_note: `Khách đi ô tô: nhắc khách gọi ${PHONE} hỏi điểm đậu trước khi đến (đường vào có dốc).` } : {}),
-        next_step: `Yêu cầu đã gửi, CHƯA giữ chỗ chắc chắn. Here sẽ gọi hoặc nhắn khách để xác nhận phòng, giá và cọc. Khách cần gấp thì ${CONTACT}.` };
+        next_step: `Đặt phòng thành công, đã giữ phòng.${S().prices_confirmed ? "" : " Giá đang là giá tham khảo, Here chốt lại với khách."} Cần hỗ trợ thì ${CONTACT}.` };
     } },
 
   { name: "tra_cuu_don", method: "GET", path: "/api/bookings/lookup", props: { booking_id: { ...P.id, description: "Không bắt buộc. Mã đơn HR1001 nếu khách có" }, customer_phone: P.phone },
     required: ["customer_phone"],
-    description: "Xem lại đơn của khách. CHỈ CẦN số điện thoại: có SĐT là gọi ngay. Không truyền mã thì trả mọi đơn và yêu cầu của số đó (đơn còn hiệu lực xếp trước). Có mã thì trả đúng đơn đó, mã phải khớp SĐT. Kết quả có change_policy để giải thích trước khi khách đổi hay hủy. Chỉ đọc.",
+    description: "Xem lại đơn của khách. CHỈ CẦN số điện thoại: có SĐT là gọi ngay. Không truyền mã thì trả mọi đơn của số đó (đơn còn hiệu lực xếp trước). Có mã thì trả đúng đơn đó, mã phải khớp SĐT. Kết quả có change_policy để giải thích trước khi khách đổi hay hủy. Chỉ đọc.",
     run: (x) => {
       const id = String(x.booking_id ?? "").trim().toUpperCase();
       if (id) { const b = ownedBooking(x); return { type: "one", ...viewBooking(b), change_policy: changePolicy() }; }
       if (!String(x.customer_phone ?? "").trim()) throw new ApiError(400, "missing_phone", "Cần số điện thoại khách đã dùng khi đặt. Hỏi khách.");
-      const phone = phoneOf(x.customer_phone), L = bookingsOfPhone(phone), Q = db.requests.filter((y) => y.customer_phone === phone);
-      if (!L.length && !Q.length) throw new ApiError(404, "not_found", "Số điện thoại này chưa có đơn hay yêu cầu nào. Nhờ khách kiểm tra lại số đã dùng.");
+      const phone = phoneOf(x.customer_phone), L = bookingsOfPhone(phone);
+      if (!L.length) throw new ApiError(404, "not_found", "Số điện thoại này chưa có đơn nào. Nhờ khách kiểm tra lại số đã dùng.");
       const active = L.filter((b) => ["checked_in", "confirmed", "pending"].includes(b.status));
-      return { type: "by_phone", customer_phone: phone, customer_name: (L[0] || Q[0]).customer_name, active_bookings: active.length,
-        bookings: L.map(viewBooking), requests: Q.map(viewRequest), change_policy: changePolicy(),
+      return { type: "by_phone", customer_phone: phone, customer_name: L[0].customer_name, active_bookings: active.length,
+        bookings: L.map(viewBooking), change_policy: changePolicy(),
         hint: active.length > 1 ? "Khách có nhiều đơn còn hiệu lực: đọc tóm tắt từng đơn (mã, phòng, ngày) rồi hỏi khách muốn xem đơn nào." : "Đọc lại cho khách: phòng, ngày nhận/trả, số khách, trạng thái, tiền." };
     } },
 
   { name: "reschedule_booking", method: "POST", path: "/api/bookings/{booking_id}/reschedule",
     props: { booking_id: P.id, customer_phone: P.phone, check_in: { ...P.check_in, description: "Ngày nhận phòng MỚI, YYYY-MM-DD" }, check_out: { ...P.check_out, description: "Ngày trả phòng MỚI, YYYY-MM-DD" } },
     required: ["booking_id", "customer_phone", "check_in", "check_out"],
-    description: "Đổi ngày của đơn, giữ nguyên mã và phòng. Chỉ gọi khi khách đã xác nhận ngày mới. Công cụ kiểm tra phòng còn trống ngày mới và trả chênh lệch giá. Đơn đã xác nhận thì việc đổi chuyển về Chờ Here xác nhận lại.",
+    description: "Đổi ngày của đơn, giữ nguyên mã và phòng. Chỉ gọi khi khách đã xác nhận ngày mới. Công cụ kiểm tra phòng còn trống ngày mới và trả chênh lệch giá. Ngày mới được xác nhận ngay.",
     outcome: "appointment.rescheduled",
     run: (x) => {
       const b = ownedBooking(x);
@@ -312,25 +305,24 @@ const tools = [
         throw new ApiError(409, "not_available", `Phòng ${r.name} không trống các đêm ${q.busy_nights.join(", ")}.`, { busy_nights: q.busy_nights, other_free_rooms: alt });
       }
       const previous = { check_in: b.check_in, check_out: b.check_out, total: b.total };
-      const reconfirm = b.status === "confirmed";
-      Object.assign(b, { check_in: checkIn, check_out: checkOut, total: q.total, status: "pending", reschedule_count: b.reschedule_count + 1, updated_at: new Date().toISOString() }); save();
+      Object.assign(b, { check_in: checkIn, check_out: checkOut, total: q.total, status: "confirmed", reschedule_count: b.reschedule_count + 1, updated_at: new Date().toISOString() }); save();
       return { ...viewBooking(b), previous, price_difference: q.total - previous.total, change_policy: changePolicy(),
-        next_step: reconfirm ? "Đơn chuyển về Chờ Here xác nhận lại ngày mới. Tiền cọc đã chuyển giữ nguyên cho đơn." : "Here sẽ xác nhận ngày mới với khách." };
+        next_step: "Đã đổi ngày thành công. Tiền đã đóng giữ nguyên cho đơn." };
     } },
 
   { name: "update_booking", method: "POST", path: "/api/bookings/{booking_id}/update",
     props: { booking_id: P.id, customer_phone: P.phone, room: { ...P.room, description: "Phòng MỚI nếu khách muốn đổi phòng" }, guests: { ...P.guests, description: "Số khách MỚI" },
       arrival_time: str("Giờ đến dự kiến mới, HH:mm"), vehicle: str("Phương tiện mới: xe máy / ô tô / taxi"), note: str("Ghi chú hoặc yêu cầu riêng mới (thay ghi chú cũ)") },
     required: ["booking_id", "customer_phone"],
-    description: "Sửa đơn đã có: đổi phòng, số khách, giờ đến, phương tiện hoặc ghi chú. Chỉ truyền mục khách muốn đổi. Đổi NGÀY thì dùng reschedule_booking. Công cụ kiểm tra phòng mới còn trống, sức chứa, rồi trả giá mới. Đơn đã xác nhận mà đổi phòng hay số khách thì chuyển về chờ chủ nhà xác nhận lại. Chỉ gọi khi khách đã xác nhận thay đổi.",
+    description: "Sửa đơn đã có: đổi phòng, số khách, giờ đến, phương tiện hoặc ghi chú. Chỉ truyền mục khách muốn đổi. Đổi NGÀY thì dùng reschedule_booking. Công cụ kiểm tra phòng mới còn trống, sức chứa, rồi trả giá mới. Chỉ gọi khi khách đã xác nhận thay đổi.",
     run: (x) => {
       const b = ownedBooking(x);
       if (x.check_in !== undefined || x.check_out !== undefined) throw new ApiError(400, "use_reschedule", "Đổi ngày thì gọi reschedule_booking.");
-      const { changes, previous, reconfirm } = changeBooking(b, x, false);
+      const { changes, previous } = changeBooking(b, x, false);
       if (!changes.length) return { ...viewBooking(b), changed: false, message: "Không có gì thay đổi so với đơn hiện tại." };
       save();
       return { ...viewBooking(b), changed: true, changes, previous, price_difference: b.total - previous.total,
-        next_step: reconfirm ? "Đơn chuyển về chờ xác nhận lại. Chủ nhà sẽ liên hệ khách để xác nhận thay đổi." : "Đã cập nhật đơn." };
+        next_step: "Đã cập nhật đơn." };
     } },
 
   { name: "cancel_booking", method: "POST", path: "/api/bookings/{booking_id}/cancel", props: { booking_id: P.id, customer_phone: P.phone, reason: str("Lý do hủy, nếu khách nói") },
@@ -346,38 +338,19 @@ const tools = [
         refund_note: b.paid_amount ? `Đơn đã đóng ${b.paid_amount.toLocaleString("vi-VN")}đ. Here sẽ liên hệ khách về khoản này theo chính sách, không hứa hoàn tiền.` : "Đơn chưa đóng tiền." };
     } },
 
-  { name: "gui_yeu_cau_cho_here", method: "POST", path: "/api/requests",
-    props: { customer_name: str("Họ tên khách"), customer_phone: P.phone, topic: str(`Chủ đề, một trong: ${TOPICS.join("; ")}`), question: str("Câu hỏi hoặc yêu cầu của khách, ghi đủ ý để Here trả lời"),
-      booking_id: { ...P.id, description: "Không bắt buộc. Mã đơn liên quan, nếu có" } },
-    required: ["customer_name", "customer_phone", "question"],
-    description: "Ghi câu hỏi hoặc yêu cầu của khách để chủ nhà Here gọi lại: chỗ đậu ô tô, thuê nguyên căn, cần WC riêng, giá ở dài ngày, trẻ em, thú cưng, hay mọi điều chưa có trong dữ liệu. Gọi khi khách muốn được Here liên hệ. Trả về request_id.",
-    outcome: "lead.created",
-    run: (x) => {
-      const phone = phoneOf(x.customer_phone), name = text(x.customer_name, 80), question = text(x.question, 1000);
-      if (!name) throw new ApiError(400, "missing_name", "Thiếu họ tên khách.");
-      if (!question) throw new ApiError(400, "missing_question", "Thiếu nội dung câu hỏi.");
-      const topic = TOPICS.find((t) => fold(t) === fold(x.topic)) || TOPICS.find((t) => fold(x.topic) && fold(t).includes(fold(x.topic))) || "Khác";
-      const same = db.requests.find((q) => q.status === "new" && q.customer_phone === phone && q.question === question);
-      if (same) return { ...viewRequest(same), already_existed: true };
-      const now = new Date().toISOString();
-      const q = { id: nextId(db.requests, "YC", 500), customer_name: name, customer_phone: phone, topic, question, booking_id: text(x.booking_id, 20).toUpperCase(), status: "new", answer: "", source: "agent", created_at: now, updated_at: now };
-      db.requests.push(q); save();
-      return { ...viewRequest(q), next_step: `Here sẽ gọi hoặc nhắn khách theo số ${phone}. Cần gấp thì khách gọi ${PHONE}.` };
-    } },
 ];
 
 // Ghi nhật ký khi trợ lý (MCP / REST) thay đổi dữ liệu
 const DESCRIBE = {
-  create_booking: (d) => d.already_existed ? null : `Yêu cầu đặt ${d.booking_id}: ${d.customer_name}, phòng ${d.room_name}, ${d.check_in} → ${d.check_out}, ${d.guests} khách`,
+  create_booking: (d) => d.already_existed ? null : `Đặt phòng ${d.booking_id}: ${d.customer_name}, phòng ${d.room_name}, ${d.check_in} → ${d.check_out}, ${d.guests} khách`,
   update_booking: (d) => d.changed ? `Sửa đơn ${d.booking_id}: ${d.changes.join("; ")}` : null,
   reschedule_booking: (d) => `Đổi ngày đơn ${d.booking_id} từ ${d.previous.check_in} sang ${d.check_in} → ${d.check_out}`,
   cancel_booking: (d) => d.already_cancelled ? null : `Hủy đơn ${d.booking_id}${d.cancel_reason ? `, lý do: ${d.cancel_reason}` : ""}`,
-  gui_yeu_cau_cho_here: (d) => d.already_existed ? null : `Yêu cầu ${d.request_id} (${d.topic}): ${d.customer_name}: ${d.question.slice(0, 120)}`,
 };
 function runTool(t, args, actor) {
   const data = t.run(args);
   const msg = DESCRIBE[t.name]?.(data);
-  if (msg) { act(actor, data.booking_id || data.request_id, msg); save(); }
+  if (msg) { act(actor, data.booking_id, msg); save(); }
   return data;
 }
 
@@ -393,8 +366,7 @@ function staff(req, p, url, body) {
         rooms: Object.fromEntries(rooms().map((r) => [r.id, { ...nightState(r, d), price: priceOf(r, d) }])) })),
       bookings: db.bookings.map((b) => ({ ...viewBooking(b), source: b.source, reschedule_count: b.reschedule_count, payments: b.payments || [],
         balance: ["cancelled", "no_show"].includes(b.status) ? 0 : b.total - (b.paid_amount || 0), created_at: b.created_at, updated_at: b.updated_at })),
-      requests: db.requests.map((q) => ({ ...viewRequest(q), status_code: q.status, source: q.source, updated_at: q.updated_at })),
-      blocks: db.blocks, activity: db.activity.slice(0, 200), topics: TOPICS, statuses: STATUS };
+      blocks: db.blocks, activity: db.activity.slice(0, 200), statuses: STATUS };
   }
   let m;
   if (req.method === "POST" && p === "/api/admin/bookings") {
@@ -438,14 +410,6 @@ function staff(req, p, url, body) {
     if (body.note !== undefined && text(body.note) !== b.note) { b.note = text(body.note); changes.push("ghi chú"); }
     if (body.total !== undefined && body.total !== "") { const t = Math.round(Number(body.total)); if (!(t >= 0)) throw new ApiError(400, "invalid_amount", "Tổng tiền không hợp lệ."); if (t !== b.total) { b.total = t; changes.push(`tổng tiền ${t.toLocaleString("vi-VN")}đ`); } }
     touch(b); act(OWNER, b.id, `Sửa đơn ${b.id}${changes.length ? `: ${changes.join("; ")}` : ""}`); save(); return viewBooking(b);
-  }
-  if (req.method === "POST" && (m = p.match(/^\/api\/admin\/requests\/([^/]+)$/))) {
-    const q = db.requests.find((x) => x.id === decodeURIComponent(m[1]));
-    if (!q) throw new ApiError(404, "not_found", "Không có yêu cầu này.");
-    if (body.status !== undefined && !REQ_STATUS[body.status]) throw new ApiError(400, "invalid_status", "Trạng thái không hợp lệ.");
-    if (body.status) q.status = body.status;
-    if (body.answer !== undefined) q.answer = text(body.answer, 1000);
-    touch(q); act(OWNER, q.id, `Yêu cầu ${q.id}: ${REQ_STATUS[q.status]}`); save(); return viewRequest(q);
   }
   if (req.method === "POST" && p === "/api/admin/blocks") {
     const r = roomOf(body.room), from = dateOf(body.from, "from"), to = dateOf(body.to, "to");
@@ -594,7 +558,7 @@ const server = http.createServer(async (req, res) => {
     throw new ApiError(404, "not_found", "Không có đường dẫn này.");
   } catch (e) {
     if (!(e instanceof ApiError)) { console.error(e); return send(res, 500, { error: { code: "internal", message: "Lỗi máy chủ." } }); }
-    log(`${req.method} ${p.replace(/(HR|YC)\d+/i, "{id}").replace(/^\/mcp\/.*/, "/mcp/***").replace(/^\/crm\/.*/, "/crm/***")} ${e.status} ${e.code}`);
+    log(`${req.method} ${p.replace(/HR\d+/i, "{id}").replace(/^\/mcp\/.*/, "/mcp/***").replace(/^\/crm\/.*/, "/crm/***")} ${e.status} ${e.code}`);
     send(res, e.status, errBody(e));
   }
 });

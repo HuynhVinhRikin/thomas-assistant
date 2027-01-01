@@ -119,8 +119,8 @@ test('QA-14 chê đắt, cân nhắc, cọc, phàn nàn, giá cuối tuần thi�
 test('QA-15 giá cuối tuần/lễ lấy từ trường giá (CRM), không cần chữ trong mô tả', () => {
   const crm = { ...here, rooms: here.rooms.map((r: any) => ({ ...r, description: 'Phòng đẹp.', priceWeekendVnd: r.id === 'BAI_DUA' ? 750000 : 800000, priceHolidayVnd: r.id === 'BAI_DUA' ? 950000 : 1000000 })) };
   const t = dataAnswer(crm, 'Bãi Dứa cuối tuần giá sao', true)!.text;
-  assert.match(t, /750\.000/);
-  assert.match(t, /950\.000/);
+  assert.match(t, /750k/);
+  assert.match(t, /950k/);
 });
 
 test('QA-16 chưa có chính sách thì nói rõ thiếu mục nào, không lặp một câu', () => {

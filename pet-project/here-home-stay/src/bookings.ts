@@ -94,7 +94,10 @@ export function validateBookingFields(ctx: BookingCtx, v: { checkIn: string; che
   }
 }
 
-export function createBooking(ctx: BookingCtx, raw: unknown): { booking: Booking; created: boolean } {
+/** Đơn đã nằm trên lịch CRM và được xác nhận ngay. */
+export interface CrmBooking { roomName: string; total: number; priceConfirmed: boolean; reminder?: string; parkingNote?: string }
+
+export function createBooking(ctx: BookingCtx, raw: unknown): { booking: Booking; created: boolean; confirmed?: CrmBooking } {
   const parsed = BookingInput.safeParse(raw);
   if (!parsed.success) {
     throw new HttpError(400, 'invalid_booking', parsed.error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '));
@@ -116,32 +119,35 @@ export function createBooking(ctx: BookingCtx, raw: unknown): { booking: Booking
   const existing = ctx.db.prepare('SELECT * FROM bookings WHERE idempotency_key = ?').get(key);
   if (existing) return { booking: rowToBooking(existing), created: false };
 
+  // Có CRM nhúng: phải giữ được phòng trên lịch rồi mới ghi nhận. Lịch từ chối thì báo khách ngay, không để đơn treo.
+  const d = ctx.crm ? bookInCrm(ctx.crm, input, contact) : null;
   const ts = nowISO(ctx.clock);
-  const id = 'BK-' + randomBytes(4).toString('hex').toUpperCase();
+  const id: string = d ? d.booking_id : 'BK-' + randomBytes(4).toString('hex').toUpperCase();
+  if (d) ctx.db.prepare('DELETE FROM bookings WHERE id = ?').run(id); // CRM đưa về dữ liệu mẫu thì mã được cấp lại
   ctx.db.prepare(
     `INSERT INTO bookings(id, conversation_id, check_in, check_out, guest_count, room_id, customer_name, contact, contact_consent_at, status, idempotency_key, created_at, updated_at)
      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).run(id, input.conversationId ?? null, input.checkIn, input.checkOut, input.guestCount, input.roomId ?? null,
-    input.customerName, contact, ts, 'pending', key, ts, ts);
+    input.customerName, contact, ts, d ? 'closed' : 'pending', key, ts, ts);
   const booking = rowToBooking(ctx.db.prepare('SELECT * FROM bookings WHERE id = ?').get(id));
   void sendWebhook(ctx, 'booking.created', booking);
   ctx.sheets?.kick();
-  pushToCrm(ctx, booking, input.note ?? undefined);
-  return { booking, created: true };
+  const confirmed = d ? { roomName: d.room_name, total: d.total, priceConfirmed: d.price_confirmed, reminder: d.reminder, parkingNote: d.parking_note } : undefined;
+  return { booking, created: true, confirmed };
 }
 
-/** Đưa yêu cầu từ chat sang CRM để chủ nhà thấy trên lịch và danh sách đơn. Lỗi ở đây không được làm hỏng việc ghi nhận của chat. */
-function pushToCrm(ctx: BookingCtx, b: Booking, note?: string): void {
-  const crm = ctx.crm;
-  if (!crm || !/^\+?\d+$/.test(b.contact)) return; // CRM định danh khách bằng số điện thoại; liên hệ là email thì chỉ nằm ở bản chat
-  const base = { customer_name: b.customerName, customer_phone: b.contact };
-  const asRequest = (why: string) => crm.call('gui_yeu_cau_cho_here', { ...base, topic: 'Đặt phòng / giá',
-    question: `Khách đặt qua chat (${b.id}): ${b.checkIn} → ${b.checkOut}, ${b.guestCount} khách${b.roomId ? `, phòng ${b.roomId}` : note ? '' : ', chưa chọn phòng'}${note ? `. ${note}` : ''}. ${why}` });
+/** Tạo đơn trên lịch CRM (xác nhận ngay). CRM định danh khách bằng số điện thoại và đặt theo từng phòng. */
+function bookInCrm(crm: CrmEmbed, b: BookingInputT, contact: string): any {
+  if (!b.roomId) throw new HttpError(400, 'missing_room', 'Anh/chị chọn giúp em một phòng để đặt');
+  if (!/^\+?\d+$/.test(contact)) throw new HttpError(400, 'invalid_contact', 'Đặt phòng cần số điện thoại');
   try {
-    if (!b.roomId) return void asRequest(note ? 'Cần chủ nhà báo giá và giữ chỗ.' : 'Cần chủ nhà chọn phòng và báo giá.');
-    try { crm.call('create_booking', { ...base, room: b.roomId, check_in: b.checkIn, check_out: b.checkOut, guests: b.guestCount, note: `Từ chat, mã ${b.id}` }); }
-    catch (e) { asRequest(`Không tự tạo được đơn trên lịch: ${(e as Error).message}`); }
-  } catch (e) { console.warn(`[crm] không đưa được ${b.id} sang CRM: ${(e as Error).message}`); }
+    return crm.call('create_booking', { customer_name: b.customerName, customer_phone: contact, room: b.roomId, check_in: b.checkIn, check_out: b.checkOut, guests: b.guestCount, note: b.note ?? '' });
+  } catch (e) {
+    const err = e as { status?: number; code?: string; message: string };
+    if (!err.status) throw e;
+    // Lời lỗi của CRM viết cho trợ lý: phần sau dấu chấm đầu là dặn dò, không đọc cho khách
+    throw new HttpError(err.status, err.code ?? 'crm_error', err.message.split('. ')[0].replace(/\.$/, ''));
+  }
 }
 
 export function listBookings(db: Db, status?: string): Booking[] {

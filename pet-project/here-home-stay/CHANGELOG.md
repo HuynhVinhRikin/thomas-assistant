@@ -1,5 +1,21 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.6.0
+Đặt phòng xác nhận ngay, bỏ "Yêu cầu của khách":
+- Đơn từ chat, CRM và MCP vào lịch ở trạng thái Đã xác nhận; đổi ngày, đổi phòng, đổi số khách vẫn giữ xác nhận.
+- Chat chỉ báo thành công khi lịch đã giữ được phòng. Đặt thẳng cần chọn phòng và số điện thoại; thuê nguyên căn thì mời liên hệ chủ.
+- Bỏ trang "Yêu cầu của khách" và công cụ `gui_yeu_cau_cho_here`: điều trợ lý chưa biết thì mời khách gọi/nhắn Here. Dữ liệu yêu cầu cũ vẫn nằm trong file CRM, không hiện nữa.
+- Đơn "Chờ xác nhận" có từ trước giữ nguyên, chủ nhà bấm xác nhận.
+- Sửa trang admin: lưu lần 2 trở đi không ăn thay đổi (màu, lời chào, phòng, chính sách…) nếu chưa tải lại trang. Chọn màu là khung xem trước đổi ngay.
+
+## 0.5.1
+Gọn chữ trong khung chat:
+- So sánh phòng: mỗi phòng một đoạn ngắn, sức chứa giống nhau chỉ nói một lần.
+- Giá theo ngày: gộp các phòng cùng giá, viết gọn (600k, 1tr).
+- Bắt đầu đặt phòng: không còn nói "ghi nhận yêu cầu" trước khi khách đồng ý để lại liên hệ; câu hỏi đồng ý ngắn hơn.
+- Dòng báo AI, khung đồng ý và chân trang ngắn hơn, xưng "anh/chị". Thẻ phòng ghi "N phòng".
+- Số hotline trong tin nhắn bấm gọi được, không gãy giữa số, không lặp thêm nút "Gọi" cùng số.
+
 ## 0.5.0
 Đồng bộ với Thomas Platform 1.12 (model trả lời khách là pipeline do Thomas quản lý):
 - Mỗi lời gọi Platform ghi mục đích: "AI hiểu câu" gửi `x-thomas-purpose: nlu`, "AI viết câu trả lời" gửi `reply`. Gán pipeline (vd `thomas-homestay-v2`) cho API key ở Platform giờ chỉ áp cho câu trả lời khách; bước hiểu câu vẫn chạy model nền.

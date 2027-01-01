@@ -128,7 +128,7 @@ footer h4{margin:0 0 12px;font-size:13px;letter-spacing:.2em;text-transform:uppe
 <div class="wrap"><div class="chat" id="tro-ly">
   <span class="up" style="font-size:13px;font-weight:600;color:#ccc">Trả lời ngay</span>
   <h2 style="margin-top:10px">Trợ lý Here</h2>
-  <p>Trợ lý xem phòng trống từng đêm, báo giá tham khảo, gửi yêu cầu đặt phòng và chuyển câu hỏi cho chủ nhà. Bấm khung chat ở góc màn hình, hoặc gọi Here.</p>
+  <p>Trợ lý xem phòng trống từng đêm, báo giá tham khảo, đặt phòng và xác nhận ngay. Bấm khung chat ở góc màn hình, hoặc gọi Here.</p>
   <a class="btn" href="tel:0326088399">Gọi 0326 088 399</a>
 </div></div>
 
@@ -160,7 +160,7 @@ $("tim-phong").onsubmit=async e=>{e.preventDefault();const r=$("result");r.class
   try{const res=await fetch(`/public/availability?check_in=${$("ci").value}&check_out=${$("co").value}&guests=${$("g").value}`),d=await res.json();
     if(!res.ok){r.className="err";r.textContent=(d.error?.message||"Chưa xem được lịch").replace(/ Nói với khách.*$/,"");cards();return}
     const av=Object.fromEntries(d.results.map(x=>[x.room_id,x])),ok=d.results.filter(x=>x.available).length;
-    r.textContent=ok?`${ok} phòng còn trống cho ${d.nights} đêm (${dm(d.check_in)} → ${dm(d.check_out)}). Lịch chỉ để tham khảo, nhắn trợ lý Here để gửi yêu cầu đặt.`:"Cả 4 phòng đều kín các đêm này. Thử ngày khác hoặc hỏi trợ lý Here.";
+    r.textContent=ok?`${ok} phòng còn trống cho ${d.nights} đêm (${dm(d.check_in)} → ${dm(d.check_out)}). Lịch chỉ để tham khảo, nhắn trợ lý Here để đặt phòng.`:"Cả 4 phòng đều kín các đêm này. Thử ngày khác hoặc hỏi trợ lý Here.";
     cards(av,d.nights);$("luu-tru").scrollIntoView({behavior:"smooth"});
   }catch{r.className="err";r.textContent="Mất kết nối, vui lòng thử lại."}};
 addEventListener("scroll",()=>$("hd").classList.toggle("scr",scrollY>10),{passive:true});

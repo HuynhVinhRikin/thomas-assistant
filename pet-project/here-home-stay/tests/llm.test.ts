@@ -83,7 +83,7 @@ test('/api/health mô tả LLM, không lộ khóa', async () => {
 test('quickReplies theo bước đặt phòng', async () => {
   const ctx = makeCtx();
   let r = await say(ctx, null, 'Mình muốn đặt phòng');
-  assert.deepEqual(r.quickReplies, ['Hủy đặt phòng']);
+  assert.deepEqual(r.quickReplies, []);
   r = await say(ctx, r.conversationId, '15/6 đến 17/6');
   assert.equal(r.quickReplies[0], '1 khách');
   r = await say(ctx, r.conversationId, '2 khách');

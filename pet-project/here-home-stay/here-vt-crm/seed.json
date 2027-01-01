@@ -207,7 +207,7 @@
       "in_days": 2,
       "nights": 2,
       "guests": 2,
-      "status": "pending",
+      "status": "confirmed",
       "price_confirmed": false,
       "paid": 0,
       "arrival_time": "",
@@ -237,7 +237,7 @@
       "in_days": 16,
       "nights": 3,
       "guests": 1,
-      "status": "pending",
+      "status": "confirmed",
       "price_confirmed": false,
       "paid": 0,
       "arrival_time": "",
@@ -267,30 +267,6 @@
       "in_days": 5,
       "nights": 2,
       "reason": "Sửa máy lạnh"
-    }
-  ],
-  "requests": [
-    {
-      "id": "YC501",
-      "customer_name": "Lê Hoàng Nam",
-      "customer_phone": "0912345678",
-      "topic": "Đậu ô tô / đường vào",
-      "question": "Xe 4 chỗ có vào được hẻm không, đậu ở đâu?",
-      "booking_id": "HR1002",
-      "status": "new",
-      "answer": "",
-      "source": "agent"
-    },
-    {
-      "id": "YC502",
-      "customer_name": "Hồ Mỹ Linh",
-      "customer_phone": "0944777333",
-      "topic": "Thuê nguyên căn",
-      "question": "Nhóm 7 người muốn thuê nguyên căn cuối tuần giữa tháng 1, giá bao nhiêu?",
-      "booking_id": "",
-      "status": "contacted",
-      "answer": "Đã gọi, chờ khách chốt ngày",
-      "source": "agent"
     }
   ]
 }

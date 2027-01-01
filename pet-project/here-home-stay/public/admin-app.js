@@ -13,7 +13,7 @@ const srcTx=s=>s=="agent"?"Trợ lý Here":s=="chủ nhà"?"Chủ nhà":"Dữ li
 const live=b=>!["cancelled","no_show"].includes(b.status_code);
 const holds=b=>["pending","confirmed","checked_in"].includes(b.status_code);
 const isAI=a=>a.startsWith("Trợ lý");
-let openId=null,D=null,page="home",seen=null,fresh=new Map(),lastSig="",S={q:"",bf:"all",rf:"new",deskDay:null,logf:"all",range:14,calFrom:0};
+let openId=null,D=null,page="home",seen=null,fresh=new Map(),lastSig="",S={q:"",bf:"all",deskDay:null,logf:"all",range:14,calFrom:0};
 {const hp=new URLSearchParams(location.hash.slice(1));openId=hp.get("d");page=hp.get("p")||(location.hash.slice(1).includes("=")?"home":location.hash.slice(1))||"home";history.replaceState(null,"",location.pathname+(page!="home"?"#"+page:""))}
 const call=(p,o={})=>fetch(p,{...o,credentials:"same-origin",headers:{"Content-Type":"application/json"}});
 const post=async(p,body)=>{const r=await call(p,{method:"POST",body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error?.message||"Lỗi "+r.status);return d};
@@ -21,10 +21,10 @@ const toast=(t,bad)=>{const d=h("div",{class:bad?"bad":""},t);$("toast").append(
 async function act(fn,ok){try{await fn();ok&&toast(ok);await load()}catch(e){toast(e.message,1)}}
 const room=id=>D.rooms.find(r=>r.id===id)?.name||id;
 
-const PAGES=[["Vận hành"],["home","Tổng quan","i-home"],["desk","Đến & đi","i-desk"],["cal","Lịch phòng","i-cal"],["Đặt chỗ"],["bk","Đơn đặt phòng","i-bk"],["guests","Khách hàng","i-guest"],["req","Yêu cầu của khách","i-fb"],["Quản lý"],["rooms","Phòng & giá","i-hk"],["rep","Báo cáo","i-rep"],["set","Chính sách & cài đặt","i-set"],["log","Nhật ký hoạt động","i-log"],["Trợ lý AI"],["ai:chats","Hội thoại","i-chat"],["ai:rules","Luồng xử lý","i-flow"],["ai:scripts","Kịch bản","i-script"],["ai:llm","Chế độ AI","i-spark"],["ai:kb","Knowledge base","i-book"],["ai:widget","Giao diện chat","i-theme"],["ai:faq","Câu hỏi thường gặp","i-q"],["ai:embed","Nhúng & tích hợp","i-code"]];
+const PAGES=[["Vận hành"],["home","Tổng quan","i-home"],["desk","Đến & đi","i-desk"],["cal","Lịch phòng","i-cal"],["Đặt chỗ"],["bk","Đơn đặt phòng","i-bk"],["guests","Khách hàng","i-guest"],["Quản lý"],["rooms","Phòng & giá","i-hk"],["rep","Báo cáo","i-rep"],["set","Chính sách & cài đặt","i-set"],["log","Nhật ký hoạt động","i-log"],["Trợ lý AI"],["ai:chats","Hội thoại","i-chat"],["ai:rules","Luồng xử lý","i-flow"],["ai:scripts","Kịch bản","i-script"],["ai:llm","Chế độ AI","i-spark"],["ai:kb","Knowledge base","i-book"],["ai:widget","Giao diện chat","i-theme"],["ai:faq","Câu hỏi thường gặp","i-q"],["ai:embed","Nhúng & tích hợp","i-code"]];
 function navDraw(){
   const t=D.today,arr=D.bookings.filter(b=>["pending","confirmed"].includes(b.status_code)&&b.check_in==t).length,dep=D.bookings.filter(b=>b.status_code=="checked_in"&&b.check_out<=t).length;
-  const cnt={desk:arr+dep,bk:D.bookings.filter(b=>b.status_code=="pending").length,req:D.requests.filter(r=>r.status_code=="new").length};
+  const cnt={desk:arr+dep,bk:D.bookings.filter(b=>b.status_code=="pending").length};
   $("nav").replaceChildren(...PAGES.map(([id,name,ic])=>!name?h("div",{class:"grp"},id):h("button",{title:name,"aria-current":page==id?"page":null,onclick:()=>go(id)},svgi(ic),name,cnt[id]?h("span",{class:"cnt"},cnt[id]):null)));
 }
 async function load(){
@@ -32,15 +32,15 @@ async function load(){
     const r=await call("/crm/api/dashboard");
     if(r.status==401){$("login").hidden=false;$("app").hidden=true;return}
     if(!r.ok)throw 0;D=await r.json();
-    const all=[...D.bookings.map(b=>[b.booking_id,b.updated_at,b,"b"]),...D.requests.map(q=>[q.request_id,q.updated_at,q,"r"])];
-    if(seen)for(const[id,u,x,k]of all)if(seen.get(id)!==u){fresh.set(id,Date.now()+6e4);
-      if(!seen.has(id)&&x.source=="agent")toast(k=="b"?`Trợ lý Here vừa tạo đơn ${id}: ${x.customer_name}, ${x.room_name} ${dm(x.check_in)}–${dm(x.check_out)}`:`Trợ lý Here chuyển yêu cầu ${id}: ${x.customer_name}, ${x.topic}`)}
+    const all=D.bookings.map(b=>[b.booking_id,b.updated_at,b]);
+    if(seen)for(const[id,u,x]of all)if(seen.get(id)!==u){fresh.set(id,Date.now()+6e4);
+      if(!seen.has(id)&&x.source=="agent")toast(`Trợ lý Here vừa đặt phòng ${id}: ${x.customer_name}, ${x.room_name} ${dm(x.check_in)}–${dm(x.check_out)}`)}
     seen=new Map(all.map(a=>[a[0],a[1]]));
     $("login").hidden=true;$("app").hidden=false;$("live").textContent="Trực tuyến";$("agent").classList.remove("off");
     S.deskDay??=D.today;
     $("clock").textContent=wd(D.today)+", "+dmy(D.today)+" · "+D.now.slice(11,16);
     render();
-    if(openId){const b=bkById(openId),q=rqById(openId);openId=null;b?showB(b):q&&showR(q)}
+    if(openId){const b=bkById(openId);openId=null;b&&showB(b)}
   }catch(e){$("live").textContent="Mất kết nối";$("agent").classList.add("off");console.error(e)}
 }
 function go(p){page=p;history.replaceState(null,"",location.pathname+"#"+p);lastSig="";render(true);scrollTo(0,0)}
@@ -51,10 +51,10 @@ function render(force){
   if(!D)return;
   if(!force&&page.startsWith("ai:")&&aiShown==page)return; // đang xem trang AI: không dựng lại, tránh khung bị tải lại mỗi lần dữ liệu đổi
 for(const[k,t]of fresh)if(t<Date.now())fresh.delete(k);
-  const sig=JSON.stringify([page,S,D.bookings,D.requests,D.blocks,D.settings,D.rooms,D.activity[0],[...fresh.keys()]]);if(!force&&sig==lastSig)return;lastSig=sig;
+  const sig=JSON.stringify([page,S,D.bookings,D.blocks,D.settings,D.rooms,D.activity[0],[...fresh.keys()]]);if(!force&&sig==lastSig)return;lastSig=sig;
   navDraw();
   let P={home:["Tổng quan",`${wd(D.today)}, ${dmy(D.today)}`,home],desk:["Đến & đi","Nhận phòng, trả phòng và khách đang lưu trú",desk],cal:["Lịch phòng","Từng phòng theo từng đêm. Bấm ô trống để tạo đơn, bấm thanh để xem đơn.",cal],
-    bk:["Đơn đặt phòng","Mọi đơn từ trợ lý Here và chủ nhà",bookings],guests:["Khách hàng","Hồ sơ khách gộp theo số điện thoại",guests],req:["Yêu cầu của khách","Câu hỏi trợ lý chưa trả lời được, cần chủ nhà gọi lại",reqs],
+    bk:["Đơn đặt phòng","Mọi đơn từ trợ lý Here và chủ nhà, xác nhận ngay khi đặt",bookings],guests:["Khách hàng","Hồ sơ khách gộp theo số điện thoại",guests],
     rooms:["Phòng & giá","Thông tin trợ lý dùng để tư vấn. Mục để trống thì trợ lý nói là chưa xác nhận.",pageRooms],rep:["Báo cáo","Công suất và doanh thu phòng theo bảng giá",report],
     set:["Chính sách & cài đặt","Mục để trống thì trợ lý không tự trả lời mà mời khách liên hệ Here.",pageSet],log:["Nhật ký hoạt động","Ai đã làm gì, lúc nào",logPage]}[page];
   if(page.startsWith("ai:")&&AI[page.slice(3)]){const t=page.slice(3);P=[PAGES.find(x=>x[0]==page)[1],AI[t],()=>aiPage(t)]}
@@ -66,7 +66,7 @@ for(const[k,t]of fresh)if(t<Date.now())fresh.delete(k);
   if(f&&$(f)&&$("page").contains($(f))){$(f).focus();try{$(f).setSelectionRange(pos,pos)}catch{}}
 }
 const card=(title,right,body,cls="")=>h("div",{class:"card "+cls},h("div",{class:"hd"},h("h3",{},title),right&&h("div",{class:"r"},right)),body);
-const bkById=id=>D.bookings.find(b=>b.booking_id==id),rqById=id=>D.requests.find(q=>q.request_id==id);
+const bkById=id=>D.bookings.find(b=>b.booking_id==id);
 const whoTag=a=>h("span",{class:"who"+(isAI(a)?" ai":"")},a);
 const html=s=>{const d=h("div");d.innerHTML=s;return d};
 const demoWarn=()=>D.settings.prices_confirmed?"":`<div class="warnbox">Giá và sức chứa đang là <b>số mẫu</b> để demo, trợ lý sẽ báo khách là giá tham khảo. Sửa ở <a href="#rooms" data-go="rooms">Phòng & giá</a> rồi bật “Giá đã xác nhận” ở <a href="#set" data-go="set">Cài đặt</a>.</div>`;
@@ -82,7 +82,6 @@ function tasks(){
     if(b.status_code=="checked_in"&&b.check_out<=t)L.push({lv:b.check_out<t?"b":"",ic:"Đi",t:`${b.booking_id} · ${b.customer_name} trả phòng ${b.check_out<t?"(quá hạn từ "+dm(b.check_out)+")":"hôm nay"}`,s:`${b.room_name}${b.balance>0?" · còn phải thu "+money(b.balance):" · đã thanh toán đủ"}`,a:["Trả phòng",()=>checkoutDlg(b)],o:()=>showB(b)});
     if(["pending","confirmed"].includes(b.status_code)&&b.check_in==addD(t,1)&&b.note)L.push({lv:"",ic:"Mai",t:`${b.booking_id} · ${b.customer_name} đến ngày mai`,s:"Ghi chú: "+b.note,o:()=>showB(b)});
   }
-  for(const q of D.requests)if(q.status_code=="new")L.push({lv:"w",ic:"Gọi",t:`${q.request_id} · ${q.customer_name} · ${q.topic}`,s:`${q.customer_phone} · ${q.question}`,a:["Xử lý",()=>showR(q)],o:()=>showR(q)});
   const rank={b:0,w:1,"":2};return L.sort((a,b)=>rank[a.lv]-rank[b.lv]);
 }
 function home(){
@@ -149,7 +148,7 @@ function cal(){
     return h("tr",{},h("th",{class:"rm"},h("b",{},r.name),h("em",{style:"--c:#888"},"tối đa "+r.max_guests)),cells)});
   const foot=h("tfoot",{},h("tr",{},h("th",{},"Công suất"),nights.map(o=>{const u=D.rooms.filter(r=>o.rooms[r.id].booking_id).length;return h("td",{},h("b",{},Math.round(u/D.rooms.length*100)+"%"),`${u}/${D.rooms.length}`)})));
   return h("div",{},h("div",{class:"card cal rv"},h("table",{},h("thead",{},h("tr",{},h("th",{style:"position:sticky;left:0;z-index:3;text-align:left;padding-left:14px"},"Phòng"),nights.map(o=>calHead(o,t)))),h("tbody",{},body),foot)),
-    h("div",{class:"legend"},h("span",{},h("i",{class:"tb in"}),"Đang ở"),h("span",{},h("i",{class:"tb ok"}),"Đã xác nhận"),h("span",{},h("i",{class:"tb pd"}),"Chờ xác nhận"),h("span",{},h("i",{class:"tb mt"}),"Chủ nhà khoá lịch"),h("span",{},"Thứ đậm = cuối tuần / lễ · bấm ô trống để tạo đơn")));
+    h("div",{class:"legend"},h("span",{},h("i",{class:"tb in"}),"Đang ở"),h("span",{},h("i",{class:"tb ok"}),"Đã xác nhận"),D.bookings.some(b=>b.status_code=="pending")&&h("span",{},h("i",{class:"tb pd"}),"Chờ xác nhận"),h("span",{},h("i",{class:"tb mt"}),"Chủ nhà khoá lịch"),h("span",{},"Thứ đậm = cuối tuần / lễ · bấm ô trống để tạo đơn")));
 }
 function blockDlg(){
   const f={},F=(id,label,el,w)=>{f[id]=el;return h("label",{class:w?"w":""},label,el)},err=h("p",{class:"err"});
@@ -169,7 +168,7 @@ function bookings(){
   const by=f=>D.bookings.filter(b=>match(b)&&(f=="all"||(f=="due"?b.balance>0&&["checked_in","checked_out"].includes(b.status_code):f=="cancelled"?["cancelled","no_show"].includes(b.status_code):b.status_code==f)));
   const list=by(S.bf).sort((a,b)=>b.booking_id.localeCompare(a.booking_id));
   $("pacts").replaceChildren(h("button",{class:"btn",onclick:()=>csv(list)},"Xuất CSV"),h("button",{class:"btn",onclick:()=>print()},"In"),h("button",{class:"btn gold",onclick:()=>bookDlg()},"+ Tạo đơn"));
-  return h("div",{},h("div",{class:"bar-tools"},h("input",{id:"bq",type:"search",placeholder:"Lọc theo mã, tên, SĐT, phòng",value:S.q,style:"min-width:280px",oninput:e=>{S.q=e.target.value;render()}}),h("div",{class:"chips"},BF.map(([k,l])=>h("button",{class:"chip","aria-pressed":S.bf==k?"true":"false",onclick:()=>{S.bf=k;render()}},l,h("span",{},by(k).length))))),
+  return h("div",{},h("div",{class:"bar-tools"},h("input",{id:"bq",type:"search",placeholder:"Lọc theo mã, tên, SĐT, phòng",value:S.q,style:"min-width:280px",oninput:e=>{S.q=e.target.value;render()}}),h("div",{class:"chips"},BF.filter(([k])=>k!="pending"||D.bookings.some(b=>b.status_code=="pending")).map(([k,l])=>h("button",{class:"chip","aria-pressed":S.bf==k?"true":"false",onclick:()=>{S.bf=k;render()}},l,h("span",{},by(k).length))))),
     h("div",{class:"card tbl"},list.length?h("table",{},h("thead",{},h("tr",{},["Mã","Khách","Phòng","Ngày ở","Số khách","Tổng tiền","Đã thu","Còn lại","Trạng thái","Nguồn"].map((x,i)=>h("th",{class:i>=5&&i<=7?"num":""},x)))),
       h("tbody",{},list.map(b=>h("tr",{class:"click"+(fresh.has(b.booking_id)?" fresh":""),tabindex:0,onclick:()=>showB(b),onkeydown:e=>e.key=="Enter"&&showB(b)},
         h("td",{},h("b",{},b.booking_id)),h("td",{},b.customer_name,h("span",{class:"sub"},b.customer_phone)),h("td",{},b.room_name),
@@ -185,37 +184,18 @@ function csv(list){
 
 /* ---------- Khách hàng ---------- */
 function guests(){
-  const G=new Map(),get=(p,n)=>G.get(p)||(G.set(p,{phone:p,name:n,stays:0,nights:0,spend:0,last:"",reqs:0,notes:new Set(),items:[]}),G.get(p));
+  const G=new Map(),get=(p,n)=>G.get(p)||(G.set(p,{phone:p,name:n,stays:0,nights:0,spend:0,last:"",notes:new Set(),items:[]}),G.get(p));
   for(const b of D.bookings){const g=get(b.customer_phone,b.customer_name);g.items.push(b);if(live(b)){g.stays++;g.nights+=b.nights;g.spend+=b.total}if(b.check_in>g.last)g.last=b.check_in;if(b.note)g.notes.add(b.note)}
-  for(const q of D.requests){const g=get(q.customer_phone,q.customer_name);g.reqs++}
   const list=[...G.values()].filter(g=>!S.q||fold(g.name+" "+g.phone).includes(fold(S.q))).sort((a,b)=>b.spend-a.spend);
   return h("div",{},h("div",{class:"bar-tools"},h("input",{id:"gq2",type:"search",placeholder:"Tìm tên hoặc số điện thoại",value:S.q,style:"min-width:280px",oninput:e=>{S.q=e.target.value;render()}}),h("span",{class:"muted"},list.length+" khách")),
-    h("div",{class:"card tbl"},h("table",{},h("thead",{},h("tr",{},["Khách","Số điện thoại","Lượt ở","Đêm","Yêu cầu","Tổng chi tiêu","Lần gần nhất","Ghi chú"].map((x,i)=>h("th",{class:i>=2&&i<=5?"num":""},x)))),
-      h("tbody",{},list.map(g=>h("tr",{class:"click",onclick:()=>guestDlg(g)},h("td",{},h("b",{},g.name),g.stays>=2&&h("span",{class:"sub src"},"Khách quay lại")),h("td",{},g.phone),h("td",{class:"num"},g.stays),h("td",{class:"num"},g.nights),h("td",{class:"num"},g.reqs),h("td",{class:"num"},money(g.spend)),h("td",{},g.last?dmy(g.last):"—"),h("td",{class:"small muted"},[...g.notes].join(" · ")||"—")))))));
+    h("div",{class:"card tbl"},h("table",{},h("thead",{},h("tr",{},["Khách","Số điện thoại","Lượt ở","Đêm","Tổng chi tiêu","Lần gần nhất","Ghi chú"].map((x,i)=>h("th",{class:i>=2&&i<=4?"num":""},x)))),
+      h("tbody",{},list.map(g=>h("tr",{class:"click",onclick:()=>guestDlg(g)},h("td",{},h("b",{},g.name),g.stays>=2&&h("span",{class:"sub src"},"Khách quay lại")),h("td",{},g.phone),h("td",{class:"num"},g.stays),h("td",{class:"num"},g.nights),h("td",{class:"num"},money(g.spend)),h("td",{},g.last?dmy(g.last):"—"),h("td",{class:"small muted"},[...g.notes].join(" · ")||"—")))))));
 }
 function guestDlg(g){
-  openD("drawer",g.name,`${g.phone} · ${g.stays} lượt ở · ${g.reqs} yêu cầu · tổng ${money(g.spend)}`,
+  openD("drawer",g.name,`${g.phone} · ${g.stays} lượt ở · tổng ${money(g.spend)}`,
     h("div",{class:"sec",style:"padding:0"},h("table",{},h("thead",{},h("tr",{},["Mã","Chi tiết","Trạng thái"].map(t=>h("th",{},t)))),h("tbody",{},[...g.items].sort((a,b)=>b.check_in.localeCompare(a.check_in)).map(x=>
       h("tr",{class:"click",onclick:()=>showB(x)},h("td",{},h("b",{},x.booking_id)),h("td",{},`${x.room_name}, ${dm(x.check_in)} → ${dm(x.check_out)}`,h("span",{class:"sub"},money(x.total))),h("td",{},tag(x.status_code))))))),
     [h("button",{class:"btn gold",onclick:()=>bookDlg({customer_name:g.name,customer_phone:g.phone})},"Tạo đơn cho khách")]);
-}
-
-/* ---------- Yêu cầu của khách ---------- */
-const RF=[["new","Mới"],["contacted","Đã liên hệ"],["done","Đã xong"],["all","Tất cả"]];
-function reqs(){
-  const by=f=>D.requests.filter(r=>f=="all"||r.status_code==f),L=by(S.rf).sort((a,b)=>b.created_at.localeCompare(a.created_at));
-  return h("div",{},h("div",{class:"bar-tools"},h("div",{class:"chips"},RF.map(([k,l])=>h("button",{class:"chip","aria-pressed":S.rf==k?"true":"false",onclick:()=>{S.rf=k;render()}},l,h("span",{},by(k).length))))),
-    h("div",{class:"card tbl"},L.length?h("table",{},h("thead",{},h("tr",{},["Mã","Khách","Chủ đề","Nội dung","Lúc","Trạng thái"].map(x=>h("th",{},x)))),h("tbody",{},L.map(r=>h("tr",{class:"click"+(fresh.has(r.request_id)?" fresh":""),onclick:()=>showR(r)},
-      h("td",{},h("b",{},r.request_id),h("span",{class:"sub "+(r.source=="agent"?"src":"")},srcTx(r.source))),h("td",{},r.customer_name,h("span",{class:"sub"},r.customer_phone)),h("td",{},r.topic),h("td",{},r.question,r.answer&&h("span",{class:"sub"},"→ "+r.answer)),h("td",{class:"small"},when(r.created_at)),h("td",{},tag(r.status_code)))))):h("div",{class:"empty"},"Không có yêu cầu")));
-}
-function showR(r){
-  r=rqById(r.request_id)||r;const t=h("textarea",{rows:3,style:"width:100%"},r.answer||"");
-  openD("drawer",`${r.request_id} · ${r.customer_name}`,`${r.topic} · ${when(r.created_at)}`,[
-    h("div",{class:"sec"},h("div",{style:"display:flex;gap:8px;align-items:center"},tag(r.status_code),h("span",{class:"muted small"},"Nguồn: "+srcTx(r.source)))),
-    h("div",{class:"sec"},h("h3",{},"Khách"),dlist([["Họ tên",r.customer_name],["Số điện thoại",h("a",{href:"tel:"+r.customer_phone},r.customer_phone)],["Đơn liên quan",r.booking_id&&bkById(r.booking_id)?h("a",{href:"#",onclick:e=>{e.preventDefault();showB(bkById(r.booking_id))}},r.booking_id):null]])),
-    h("div",{class:"sec"},h("h3",{},"Câu hỏi"),h("p",{style:"margin:0"},r.question)),
-    h("div",{class:"sec"},h("h3",{},"Kết quả / trả lời"),t)],
-    [["contacted","Đã liên hệ"],["done","Đã xong"],["new","Mở lại"]].filter(([k])=>k!==r.status_code).map(([k,l])=>h("button",{class:"btn "+(k=="done"?"main":""),onclick:()=>act(async()=>{await post("/crm/api/admin/requests/"+r.request_id,{status:k,answer:t.value});$("dlg").close()},"Đã lưu")},l)));
 }
 
 /* ---------- Phòng & giá, Cài đặt (giữ nguyên chức năng bản trước) ---------- */
@@ -291,15 +271,14 @@ function openD(kind,title,sub,body,foot){
 }
 const dlist=rows=>h("dl",{},rows.filter(r=>r[1]!=null&&r[1]!==""&&r[1]!==0).flatMap(r=>[h("dt",{},r[0]),h("dd",{},r[1])]));
 function showB(b){
-  b=bkById(b.booking_id)||b;const s=b.status_code,hist=D.activity.filter(a=>a.ref==b.booking_id),rq=D.requests.filter(r=>r.booking_id==b.booking_id);
+  b=bkById(b.booking_id)||b;const s=b.status_code,hist=D.activity.filter(a=>a.ref==b.booking_id);
   openD("drawer",`${b.booking_id} · ${b.customer_name}`,`${b.room_name} · ${dm(b.check_in)} → ${dm(b.check_out)} (${b.nights} đêm)`,[
-    h("div",{class:"sec"},h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},tag(s),!b.price_confirmed&&h("span",{class:"muted small"},"Giá tham khảo, chốt khi xác nhận"),h("span",{class:"muted small"},"Nguồn: "+srcTx(b.source)+(b.reschedule_count?` · đổi ngày ${b.reschedule_count} lần`:"")))),
+    h("div",{class:"sec"},h("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},tag(s),!b.price_confirmed&&h("span",{class:"muted small"},"Giá tham khảo"),h("span",{class:"muted small"},"Nguồn: "+srcTx(b.source)+(b.reschedule_count?` · đổi ngày ${b.reschedule_count} lần`:"")))),
     h("div",{class:"sec"},h("h3",{},"Lưu trú"),dlist([["Nhận phòng",`${wd(b.check_in)}, ${dmy(b.check_in)}`],["Trả phòng",`${wd(b.check_out)}, ${dmy(b.check_out)}`],["Phòng",b.room_name],["Số khách",b.guests],["Giờ đến dự kiến",b.arrival_time],["Phương tiện",b.vehicle],["Ghi chú",b.note],["Lý do hủy",b.cancel_reason]])),
     h("div",{class:"sec"},h("h3",{},"Khách"),dlist([["Họ tên",b.customer_name],["Số điện thoại",h("a",{href:"tel:"+b.customer_phone},b.customer_phone)]])),
     h("div",{class:"sec"},h("h3",{},"Thanh toán"),h("table",{class:"folio"},h("tbody",{},h("tr",{},h("td",{},`Tiền phòng ${b.nights} đêm`),h("td",{class:"num"},money(b.total))),
       b.payments.map(p=>h("tr",{},h("td",{},`Đã thu ${when(p.at)} · ${p.method}${p.note?" · "+p.note:""}`),h("td",{class:"num",style:"color:var(--ok)"},"−"+money(p.amount)))),
       h("tr",{class:"tot"},h("td",{},["cancelled","no_show"].includes(s)?"Đơn không còn hiệu lực":"Còn phải thu"),h("td",{class:"num "+(b.balance>0?"due":"")},["cancelled","no_show"].includes(s)?"—":money(b.balance)))))),
-    rq.length?h("div",{class:"sec"},h("h3",{},"Yêu cầu liên quan"),rq.map(r=>h("p",{class:"small",style:"margin:4px 0"},h("b",{},r.request_id+" · "+r.topic+": "),r.question))):null,
     hist.length?h("div",{class:"sec"},h("h3",{},"Lịch sử"),h("ul",{class:"feed",style:"margin:0 -16px -14px"},hist.map(a=>h("li",{},whoTag(a.actor),h("div",{},a.text,h("time",{},when(a.at))))))):null],
     [s=="pending"&&h("button",{class:"btn gold",onclick:()=>confirmDlg(b)},"Xác nhận đơn"),
      ["pending","confirmed","checked_in"].includes(s)&&b.balance>0&&h("button",{class:s=="pending"?"btn":"btn gold",onclick:()=>payDlg(b)},"Thu tiền"),
