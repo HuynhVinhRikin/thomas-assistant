@@ -1,5 +1,12 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.6.3
+Đặt nhiều phòng trong một lần (ảnh chụp: "a đặt 2 phòng đc k e" ở bước đồng ý, bot chỉ lặp lại tóm tắt):
+- "đặt 2 phòng" (kể cả ở bước đồng ý) → hỏi thêm phòng nào, nút gợi ý chỉ có phòng chưa chọn (trước ghi cứng 4 tên phòng).
+- "lấy thêm Bãi Dứa" là thêm phòng (trước bị thay phòng cũ); "đổi qua Bãi Dứa" vẫn là đổi; "Bãi Trước với Bãi Dứa" chọn luôn hai phòng.
+- Tóm tắt ghi "Bãi Trước + Bãi Dứa (2 phòng)"; sức chứa tính cộng các phòng đã chọn. Đặt xong mỗi phòng một đơn, khách chia đều, phòng nào không đặt được thì báo riêng.
+- Ngay từ đầu số khách vượt phòng đã chọn ("Bãi Trước cho 4 người"): giữ số khách, gợi ý lấy thêm phòng hoặc thuê nguyên căn, thay vì xóa số khách và hỏi lại "đi mấy khách" (vòng lặp gặp khi test đoàn 5 người). Đang có số khách hợp lệ mà khách hỏi tăng thêm thì vẫn giữ số cũ như trước.
+
 ## 0.6.2
 Sửa 10 case fail trong phiếu test QA (02/01/2027):
 - **Ngày:** đọc được khoảng ngày chung tháng "08–10/01/2027", "8-10/1", "từ 8 đến 10/1" (trước chỉ lấy được 10/01, còn "08-10" bị đọc thành ngày 8 tháng 10); hiểu "Mốt a về", "tới mốt" là ngày kia. "Mai anh đi 2 người. Mốt a về" tra lịch luôn, không rơi xuống AI chào lại (C05, C06, C23).

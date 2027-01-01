@@ -34,6 +34,9 @@ export interface Draft {
   availIn?: string;   // ngày nhận phòng khách đã nói khi hỏi phòng trống (để không hỏi lại)
   availGuess?: boolean; // ngày trả đang là em tự đoán (1 đêm): khách nói thêm số người thì tra lại vẫn coi là đoán
   whole?: boolean;    // đặt thuê nguyên căn (không chọn phòng lẻ)
+  moreRooms?: string[]; // đặt nhiều phòng: các phòng thêm ngoài roomId (mỗi phòng một đơn khi đặt)
+  roomsWanted?: number; // khách nói "đặt 2 phòng": số phòng muốn đặt, thiếu phòng nào thì hỏi thêm
+  roomsAuto?: boolean;  // roomsWanted do em tự gợi ý vì vượt sức chứa (khách giảm số khách thì bỏ)
   compare?: string[]; // các phòng khách đang so sánh
   // Khách đã cho trong cuộc chat, giữ qua mọi lần đặt/hủy để khỏi hỏi lại. Chuyến đi (số khách, ngày, phòng) luôn giữ;
   // tên/SĐT chỉ có khi KHÁCH TỰ ĐƯA, và bị xóa ngay khi khách từ chối để lại liên hệ hoặc bảo xóa.
@@ -638,8 +641,15 @@ export function wholeCap(h: Homestay): number {
   return c || h.rooms.reduce((a, r) => a + (r.maxGuests ?? 0), 0);
 }
 
+/** Các phòng đang chọn (phòng chính + phòng thêm), theo thứ tự khách chọn */
+export function roomsOf(d: Draft): string[] { return d.whole || !d.roomId ? [] : [d.roomId, ...(d.moreRooms ?? []).filter((x) => x !== d.roomId)]; }
+const NUM_ROOMS: Record<string, number> = { hai: 2, ba: 3, bon: 4 };
+/** Chia khách cho các phòng: đều nhau, mỗi phòng ít nhất 1 khách */
+export function splitGuests(total: number, n: number): number[] { const out: number[] = []; let left = total; for (let i = 0; i < n; i++) { const g = Math.max(1, Math.ceil(left / (n - i))); out.push(g); left = Math.max(0, left - g); } return out; }
+
 function summary(d: Draft, h: Homestay): string {
-  const room = d.whole ? 'thuê nguyên căn' : d.roomId ? h.rooms.find((r) => r.id === d.roomId)?.name : null;
+  const names = roomsOf(d).map((id) => h.rooms.find((r) => r.id === id)?.name).filter(Boolean);
+  const room = d.whole ? 'thuê nguyên căn' : names.length ? names.join(' + ') + (names.length > 1 ? ` (${names.length} phòng)` : '') : null;
   return `${fmtDate(d.checkIn!)} → ${fmtDate(d.checkOut!)}, ${d.guests} khách${room ? `, ${room}` : ''}`;
 }
 
@@ -654,6 +664,17 @@ function nextPrompt(d: Draft, h: Homestay): string {
   if (!d.checkIn) { d.awaiting = 'checkIn'; return 'Anh/chị cho em xin ngày nhận phòng nhé (ví dụ 15/6)?'; }
   if (!d.checkOut) { d.awaiting = 'checkOut'; return 'Anh/chị trả phòng vào ngày nào ạ?'; }
   if (!d.guests) { d.awaiting = 'guests'; return 'Dạ đi mấy khách ạ?'; }
+  if (!d.whole && !d.roomId && (d.roomsWanted ?? 1) > 1) {
+    d.awaiting = 'room';
+    return `Anh/chị muốn đặt ${d.roomsWanted} phòng nào ạ: ${h.rooms.map((r) => r.name).join(', ')}?`;
+  }
+  // "Đặt 2 phòng" mà mới chọn 1: hỏi thêm phòng nào (chỉ gợi ý phòng chưa chọn)
+  if (!d.whole && d.roomId && (d.roomsWanted ?? 1) > roomsOf(d).length) {
+    d.awaiting = 'room';
+    const left = h.rooms.filter((r) => !roomsOf(d).includes(r.id)).map((r) => r.name);
+    const need = (d.roomsWanted ?? 1) - roomsOf(d).length;
+    return `Anh/chị muốn lấy thêm ${need > 1 ? need + ' phòng' : 'phòng'} nào ạ: ${left.join(', ')}?`;
+  }
   if (d.instant && !d.whole && !d.roomId) {
     d.awaiting = 'room';
     return `Anh/chị chọn phòng nào ạ: ${h.rooms.filter((r) => (r.maxGuests ?? d.guests!) >= d.guests!).map((r) => r.name).join(', ')}?`;
@@ -687,7 +708,7 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   const clearStop = wordCount(text) <= 6 && negs <= 1 && !/\?/.test(text) && !/\b(hoi|gia|bao nhieu|nhung|the nao)\b/.test(n);
   if (d.awaiting === 'consent') {
     if (negs < 2 && /de minh suy nghi/.test(n) && !(CANCEL.test(n) && !POLICY_Q.test(n))) return { consumed: true, errors, prompt: '', ready: false, paused: PAUSE_REPLY };
-    const editing = !!findRoom(h, text) || extractDates(text, today, true).length > 0 || extractGuests(text, false) != null || guestDelta(text) !== 0 || /\b(\d{1,2}|mot|hai|ba) dem\b/.test(n);
+    const editing = !!findRoom(h, text) || /\b(\d|hai|ba|bon)\s*phong\b/.test(normalize(text)) || extractDates(text, today, true).length > 0 || extractGuests(text, false) != null || guestDelta(text) !== 0 || /\b(\d{1,2}|mot|hai|ba) dem\b/.test(n);
     const stopWord = !editing && (NO.test(n) || ABORT.test(n) || (CANCEL.test(n) && !POLICY_Q.test(n)));
     if (!editing && (negs >= 2 || (stopWord && !clearStop))) {
       return { consumed: true, errors, prompt: 'Dạ em chưa chắc ý anh/chị ạ: anh/chị đồng ý để lại tên và SĐT/Zalo để chủ homestay liên hệ không?', ready: false };
@@ -739,14 +760,36 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   if (/nguyen can/.test(n) && !/\b(khong|ko|k|dung|chua|thoi) (thue |lay |dat )?nguyen can\b|\bnguyen can (khong|ko|k|hong|a)\s*\??$|nguyen can (gia|bao nhieu|bn|sao|the nao)/.test(n)) { d.whole = true; delete d.roomId; }
   const room = findRoom(h, text);
   if (room && /\bphong\b|\b(dat|lay|chon|doi (qua|sang))\b/.test(n) && d.whole && !/nguyen can/.test(n)) d.whole = false; // quay lại đặt một phòng
-  if (room && !d.whole) d.roomId = room.id;
+  // Đặt nhiều phòng: "đặt 2 phòng", "lấy thêm Bãi Dứa", "Bãi Trước với Bãi Dứa"
+  const km = normalize(text).match(/\b(\d|hai|ba|bon)\s*phong\b/); // câu gốc: bước chuẩn hóa đổi "đặt 2 phòng" thành "đặt phòng"
+  const k = km ? NUM_ROOMS[km[1]] ?? +km[1] : 0;
+  if (k >= 2 && !d.whole) { d.roomsWanted = Math.min(k, h.rooms.length); delete d.roomsAuto; }
+  const named = findRooms(h, text).filter((r) => !/nguyen can/.test(n));
+  const addMode = !d.whole && !!d.roomId && (/\b(them|ca|luon ca)\b/.test(n) || (d.roomsWanted ?? 1) > roomsOf(d).length) && !/\b(doi|chuyen|thay|doi qua|doi sang)\b/.test(n);
+  if (!d.whole && named.length >= 2) { d.roomId = named[0].id; d.moreRooms = named.slice(1).map((r) => r.id); d.roomsWanted = Math.max(d.roomsWanted ?? 1, named.length); }
+  else if (room && !d.whole && addMode && room.id !== d.roomId) { d.moreRooms = [...new Set([...(d.moreRooms ?? []), room.id])].filter((x) => x !== d.roomId); d.roomsWanted = Math.max(d.roomsWanted ?? 1, roomsOf(d).length); }
+  else if (room && !d.whole) { const had = !!d.roomId; d.roomId = room.id; if (!addMode && had) { delete d.moreRooms; if ((d.roomsWanted ?? 1) > 1 && k < 2) delete d.roomsWanted; } }
+  if (k === 1 && !d.whole) { delete d.moreRooms; delete d.roomsWanted; } // "thôi 1 phòng thôi"
   // Sức chứa: không nhận số khách vượt quá phòng đã chọn (hoặc vượt quá mọi phòng)
   if (d.guests) {
-    const chosen = d.roomId && !d.whole ? h.rooms.find((r) => r.id === d.roomId) : null;
+    const picked = roomsOf(d).map((id) => h.rooms.find((r) => r.id === id)).filter(Boolean) as typeof h.rooms;
+    const chosen0 = d.roomId && !d.whole ? h.rooms.find((r) => r.id === d.roomId) : null;
+    // nhiều phòng: sức chứa = cộng các phòng đã chọn
+    const chosen = chosen0 && picked.length > 1 ? { ...chosen0, name: picked.map((r) => r.name).join(' + '), maxGuests: picked.every((r) => r.maxGuests != null) ? picked.reduce((a, r) => a + (r.maxGuests ?? 0), 0) : null } : chosen0;
     const maxAll = d.whole ? wholeCap(h) : Math.max(0, ...h.rooms.map((r) => r.maxGuests ?? 0));
     const c = contactLine(h);
     const more = c ? ` Đoàn đông hơn thì anh/chị liên hệ chủ homestay qua ${c} để sắp xếp nhiều phòng ạ.` : ' Đoàn đông hơn thì anh/chị liên hệ chủ homestay để sắp xếp nhiều phòng ạ.';
-    if (chosen?.maxGuests != null && d.guests > chosen.maxGuests) {
+    const wantN = Math.max(d.roomsWanted ?? 1, picked.length, 1);
+    const pendingRooms = !d.whole && wantN > picked.length && d.guests <= maxAll * wantN; // còn chờ chọn thêm phòng: đủ chỗ khi đủ phòng
+    const capEach = Math.max(1, Math.min(...picked.map((r) => r.maxGuests ?? maxAll)));
+    const needRooms = Math.ceil(d.guests / capEach);
+    if (d.roomsAuto && d.guests <= capEach && picked.length <= 1) { delete d.roomsWanted; delete d.roomsAuto; } // khách giảm số khách: thôi gợi ý thêm phòng
+    const hadValid = prevGuests != null && chosen?.maxGuests != null && prevGuests <= chosen.maxGuests;
+    if (chosen?.maxGuests != null && d.guests > chosen.maxGuests && !pendingRooms && needRooms <= h.rooms.length && !d.whole && !hadValid) {
+      // Ngay từ đầu 4 khách mà Bãi Trước tối đa 2: giữ số khách, đề nghị lấy thêm phòng (hỏi tiếp phòng nào), không bắt khai lại
+      d.roomsWanted = needRooms; d.roomsAuto = true;
+      errors.push(`${chosen.name} nhận tối đa ${chosen.maxGuests} khách, ${d.guests} khách cần ${needRooms} phòng${wholeCap(h) >= d.guests ? ' (hoặc thuê nguyên căn, nhắn em "thuê nguyên căn")' : ''}.${c ? ` Anh/chị cũng có thể liên hệ chủ homestay qua ${c} để sắp xếp.` : ''}`);
+    } else if (chosen?.maxGuests != null && d.guests > chosen.maxGuests && !pendingRooms) {
       const want = d.guests;
       const fit = h.rooms.filter((r) => (r.maxGuests ?? 0) >= want).map((r) => r.name);
       const need = maxAll > 0 ? Math.ceil(want / maxAll) : 0;
@@ -756,7 +799,7 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
       const keep = prevGuests && prevGuests <= chosen.maxGuests ? prevGuests : undefined;
       errors.push(`${chosen.name} nhận tối đa ${chosen.maxGuests} khách, không đủ chỗ cho ${want} khách ạ.${alt}${more}${keep ? ` Em tạm giữ ${keep} khách như trước, anh/chị muốn đổi phòng${need > 1 ? ', đặt thêm phòng hay thuê nguyên căn' : ''} thì nhắn em nhé.` : ''}`);
       d.guests = keep;
-    } else if (!chosen && maxAll > 0 && d.guests > maxAll) {
+    } else if (!chosen && maxAll > 0 && d.guests > maxAll * (d.whole ? 1 : wantN)) {
       // Giữ số khách hợp lệ trước đó (vd 10 khi khách hỏi đổi lên 11), không bắt khai lại từ đầu
       const keep = prevGuests && prevGuests <= maxAll ? prevGuests : undefined;
       const moreW = c ? ` Nhóm đông hơn thì anh/chị trao đổi trực tiếp với chủ homestay qua ${c} nhé.` : '';
@@ -798,11 +841,11 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
 }
 
 /** Gợi ý bấm nhanh theo bước đang chờ; rỗng = widget dùng bộ gợi ý mặc định. */
-export function quickRepliesFor(d: Draft): string[] {
+export function quickRepliesFor(d: Draft, h?: Homestay): string[] {
   if (d.cancel?.step === 'confirm') return ['Đồng ý hủy', 'Không hủy'];
   if (!d.active) return [];
   if (d.awaiting === 'consent') return ['Đồng ý', 'Không'];
-  if (d.awaiting === 'room') return ['Bãi Trước', 'Bãi Sau', 'Bãi Dứa', 'Bãi Dâu'];
+  if (d.awaiting === 'room') return (h ? h.rooms.map((r) => ({ id: r.id, name: r.name })) : []).filter((r) => !roomsOf(d).includes(r.id)).map((r) => r.name).slice(0, 4); // chỉ phòng chưa chọn
   if (d.awaiting === 'guests') return ['1 khách', '2 khách', '3 khách', '4 khách'];
   return []; // chờ ngày, tên, SĐT: không gợi ý gì, khách muốn dừng thì nhắn "hủy"
 }
@@ -1336,11 +1379,12 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       // Đang đặt mà khách hỏi chen (giá, WC, cọc...) hoặc hỏi thử "nếu đổi qua…": nhờ AI hiểu để trả lời ĐỦ các ý, câu giả định không đổi yêu cầu đặt
       const askish = /\?/.test(message) || /\b(bao nhieu|bn|nhieu|sao|the nao|gi|nao|khong|ko|k|hong|chua)$|\b(neu|gia su|so sanh)\b/.test(n);
       const u = nluOn && !startedNow && askish && draft.awaiting !== 'name' && draft.awaiting !== 'contact' ? await T('nlu', () => understand(cfg, message, fetchImpl)) : null;
-      const prevRoom = draft.roomId;
-      const trip = () => JSON.stringify([draft.checkIn, draft.checkOut, draft.guests, draft.roomId, draft.whole]);
+      const prevRoom = draft.roomId, prevMore = [...(draft.moreRooms ?? [])];
+      const trip = () => JSON.stringify([draft.checkIn, draft.checkOut, draft.guests, draft.roomId, draft.whole, draft.moreRooms]);
       const tripBefore = trip();
       draft.instant = !!ctx.crm;
       const step = stepBooking(draft, message, h, today, clock);
+      const addedRoom = (draft.moreRooms ?? []).filter((x) => !prevMore.includes(x)).map((x) => h.rooms.find((r) => r.id === x)?.name).filter(Boolean).join(', ');
       const changed = wasActive && !startedNow && !step.cancelled && !step.paused && trip() !== tripBefore;
       if (changed) draft.availNoted = false; // đổi ngày/phòng/số khách: tra lại lịch
       if (u?.nlu?.gia_dinh && !step.cancelled && draft.roomId !== prevRoom) { draft.roomId = prevRoom; step.prompt = nextPrompt(draft, h); }
@@ -1354,6 +1398,37 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         reply = step.paused;
       } else if (step.ready && input.dryRun) {
         reply = '(Thử) Tới bước này trợ lý sẽ tạo yêu cầu đặt phòng.';
+      } else if (step.ready && roomsOf(draft).length > 1) {
+        // Nhiều phòng: mỗi phòng một đơn, khách chia đều; phòng nào không đặt được thì báo riêng, phòng khác vẫn giữ
+        const ids = roomsOf(draft), gs = splitGuests(draft.guests!, ids.length);
+        const ok: string[] = [], fail: string[] = [];
+        let contact = draft.contact!, total = 0, allPrice = true;
+        for (let i = 0; i < ids.length; i++) {
+          const name = h.rooms.find((r) => r.id === ids[i])?.name ?? ids[i];
+          try {
+            const { booking, confirmed } = createBooking(ctx, {
+              conversationId: convId, checkIn: draft.checkIn, checkOut: draft.checkOut, guestCount: gs[i],
+              roomId: ids[i], customerName: draft.name, contact: draft.contact, consent: !!draft.consent, note: `Đặt ${ids.length} phòng cùng lúc`,
+            });
+            contact = booking.contact; bookingRequestId = booking.id; lastBooking = booking.id;
+            if (confirmed) { total += confirmed.total; allPrice &&= confirmed.priceConfirmed; }
+            ok.push(confirmed ? `• ${booking.id}: ${confirmed.roomName}, ${booking.guestCount} khách, ${confirmed.priceConfirmed ? '' : 'khoảng '}${vnd(confirmed.total)}` : `• ${booking.id}: ${name}, ${booking.guestCount} khách (chờ chủ homestay xác nhận)`);
+          } catch (e) {
+            if (!(e instanceof HttpError)) throw e;
+            fail.push(`• ${name}: ${e.message.replace(/\.$/, '')}`);
+          }
+        }
+        const dates = `${fmtDate(draft.checkIn!)} → ${fmtDate(draft.checkOut!)}`;
+        if (ok.length) {
+          state = 'booking_requested';
+          resetDraft(draft);
+          reply = `Dạ em đã đặt ${ok.length} phòng, ${dates}:\n${ok.join('\n')}${total ? `\n${allPrice ? 'Tổng' : 'Tổng tham khảo'} ${vnd(total)}.` : ''}`
+            + (fail.length ? `\n\nChưa đặt được:\n${fail.join('\n')}\nAnh/chị muốn đổi sang phòng khác thì nhắn em nhé.` : '')
+            + `\nChủ homestay liên hệ qua ${contact} khi cần ạ. Em cảm ơn anh/chị!`;
+        } else {
+          draft.awaiting = null; delete draft.moreRooms; delete draft.roomsWanted;
+          reply = `Dạ em chưa đặt được phòng nào ${dates}:\n${fail.join('\n')}\n` + nextPrompt(draft, h);
+        }
       } else if (step.ready) {
         try {
           const { booking, confirmed } = createBooking(ctx, {
@@ -1386,7 +1461,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         reply = text + '\n\n' + soft; // khách hỏi giá/tiện nghi giữa chừng: trả lời trước, rồi hỏi tiếp bước còn thiếu
       } else if (step.consumed || startedNow) {
         reply = [...step.errors, step.prompt].join(' ');
-        if (changed && !u?.nlu?.gia_dinh) reply = (draft.roomId && draft.roomId !== prevRoom && !draft.whole ? `Dạ em đã cập nhật phòng ${h.rooms.find((r) => r.id === draft.roomId)?.name}. ` : 'Dạ em đã cập nhật ạ. ') + reply;
+        if (changed && !u?.nlu?.gia_dinh) reply = (addedRoom ? `Dạ em thêm phòng ${addedRoom}. ` : draft.roomId && draft.roomId !== prevRoom && !draft.whole ? `Dạ em đã cập nhật phòng ${h.rooms.find((r) => r.id === draft.roomId)?.name}. ` : 'Dạ em đã cập nhật ạ. ') + reply;
         if (startedNow && !step.errors.length) reply = /^Dạ/.test(step.prompt) ? step.prompt : 'Dạ ' + step.prompt.replace(/^Anh/, 'anh');
         if (startedNow) {
           const asks = splitClauses(message).filter((x) => INFO_MID.test(fixTypos(x)) && !isBookIntent(fixTypos(x)) && !/\b(chot|lay|dat)\b/.test(fixTypos(x)))
@@ -1434,7 +1509,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
 
   finished = true; clearTimeout(fillerTimer);
   return {
-    conversationId: convId, reply, state, bookingRequestId, quickReplies: quickRepliesFor(draft),
+    conversationId: convId, reply, state, bookingRequestId, quickReplies: quickRepliesFor(draft, h),
     handoff: handoff && (handoffObj.phone || handoffObj.zaloUrl) ? handoffObj : null,
     mode: cfg.llmMode, source, ...(cards ? { cards } : {}), ...(degraded ? { degraded: true } : {}),
   };

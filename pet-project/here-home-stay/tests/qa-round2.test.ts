@@ -68,3 +68,22 @@ test('QA2-H3 phòng khách hỏi đã kín: không mời đặt phòng đó, th�
   assert.doesNotMatch(r.reply, /muốn đặt Bãi Dâu/);
   assert.ok(!r.cards || r.cards.items.every((x: any) => x.name !== 'Bãi Dâu'), 'thẻ không có Bãi Dâu');
 });
+
+test('QA2-M2P đặt nhiều phòng: "a đặt 2 phòng đc k" ở bước đồng ý hỏi thêm phòng; "lấy thêm" là thêm, "đổi qua" là đổi; đặt xong mỗi phòng một đơn', async () => {
+  let say = here();
+  await say('đặt Bãi Trước 3/1 đến 8/1 cho 2 người');
+  let r = await say('a đặt 2 phòng đc k e');
+  assert.match(r.reply, /lấy thêm phòng nào/); assert.deepEqual(r.quickReplies, ['Bãi Sau', 'Bãi Dứa', 'Bãi Dâu']);
+  r = await say('Bãi Dứa');
+  assert.match(r.reply, /thêm phòng Bãi Dứa/); assert.match(r.reply, /Bãi Trước \+ Bãi Dứa \(2 phòng\)/);
+  for (const m of ['đồng ý', 'Tên Minh']) await say(m);
+  r = await say('0901234567');
+  assert.equal((r.reply.match(/BK-/g) ?? []).length, 2, r.reply);
+  say = here();
+  await say('đặt Bãi Trước 3/1 đến 5/1 cho 2 người');
+  assert.match((await say('thôi đổi qua Bãi Dứa')).reply, /2 khách, Bãi Dứa ạ/);
+  say = here();
+  r = await say('đặt Bãi Trước 10/1 đến 12/1 cho 4 người');
+  assert.match(r.reply, /4 khách cần 2 phòng/); assert.doesNotMatch(r.reply, /mấy khách/, 'giữ số khách, không hỏi lại');
+  assert.match((await say('Bãi Sau')).reply, /4 khách, Bãi Trước \+ Bãi Sau \(2 phòng\)/);
+});
