@@ -17,6 +17,8 @@ const THANKS = new RegExp(`^(?:cam on|camon|cam ơn|thanks|thank you|thank|thank
 const BYE = new RegExp(`^(?:bye|bye bye|goodbye|tam biet|hen gap lai|chao tam biet|ok bye|thoi nhe|thoi nha|chao nhe|minh di day|em di day)${ADDR}$`);
 const ACK = new RegExp(`^(?:ok+|oke+|okay|okie+|o k|da|vang|vâng|u|uh|uhm|um|ừ|duoc|duoc roi|ok roi|oke roi|roi|hieu roi|da hieu|ok nhe|ok nha|da vang|da roi|a|ah|a ra vay|the a|vay a|vay ha|hay|tot|tuyet|ok tot|ok em|ok ban|da ok|da oke|haha|hihi|hehe|ha ha|hi hi)${ADDR}$`);
 
+// "không cần đâu bạn": khách từ chối lời mời, không hỏi gì. Bỏ dấu thì "đâu" thành "dau" giống "đậu (xe)", trước bị trả lời chỗ đậu ô tô
+const DECLINE = new RegExp(`^(?:khong|ko|k|hong) can(?: dau)?${ADDR}$`);
 export function classifySmallTalk(text: string): SmallTalk | null {
   const n = squash(text);
   if (!n) return /[:;=]-?[)dp]|[\u{1F44D}\u{1F64F}\u{1F60A}\u{1F600}\u{1F642}\u{2764}]/u.test(text) ? 'ack' : null; // mặt cười, 👍, 🙏
@@ -25,7 +27,7 @@ export function classifySmallTalk(text: string): SmallTalk | null {
   if (THANKS.test(n)) return 'thanks';
   if (GREETING.test(n)) return 'greeting';
   if (BYE.test(n)) return 'bye';
-  if (ACK.test(n)) return 'ack';
+  if (ACK.test(n) || DECLINE.test(n)) return 'ack';
   return null;
 }
 

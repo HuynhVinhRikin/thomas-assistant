@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeCtx, say } from './helpers.js';
 import { saveHomestay } from '../src/knowledge.js';
-import { parseNlu, toCanonical } from '../src/nlu.js';
+import { parseNlu, toCanonical, reconcileNlu } from '../src/nlu.js';
 
 const here = JSON.parse(readFileSync('data/homestay.herevt.json', 'utf8'));
 const LIVE = { LLM_MODE: 'live', LLM_PROVIDER: 'openai', LLM_MODEL: 'qwen3:0.6b', LLM_API_KEY: 'k', LLM_BASE_URL: 'https://platform.example/v1', NLU_MODE: 'on', INTENT_MODE: 'off', PLATFORM_TURN_LOG: 'off' };
@@ -360,4 +360,10 @@ test('CONV-05 đổi giữa chừng: "thêm 1 người nữa thành 3 người" 
   const r2: any = await say(ctx, null, 'đặt Bãi Dứa 20/1/2099 tới 21/1/2099 1 người');
   const r3: any = await say(ctx, r2.conversationId, 'thêm 1 người nữa nha');
   assert.match(r3.reply, /2 khách/);
+});
+
+test('NLU-GIA AI đoán hỏi giá cho câu không có chữ nào về tiền thì bỏ', () => {
+  assert.deepEqual(reconcileNlu({ y: ['hoi_gia'] }, 'gần đây có quán cafe ngắm hoàng hôn không').y, ['khac']);
+  assert.ok(reconcileNlu({ y: ['hoi_gia'] }, 'phòng rẻ nhất').y.includes('hoi_gia'));
+  assert.ok(reconcileNlu({ y: ['hoi_gia'] }, 'mấy tiền một đêm').y.includes('hoi_gia'));
 });

@@ -108,3 +108,13 @@ test('QA2-FOCUS xem chi tiết Bãi Dâu rồi "okie a đặt phòng này": đ�
   await s3('đặt phòng'); await s3('2 khách'); r = await s3('10/1 đến 12/1');
   assert.doesNotMatch(r.reply, /Bãi Dâu/, 'cách một lượt thì không tự chọn');
 });
+
+test('QA2-LIVE3 hỏi quanh homestay, "bãi sau có đông không", "không cần đâu bạn": không ra bảng giá / danh sách phòng / chỗ đậu xe', async () => {
+  for (const m of ['gần đây có quán cafe ngắm hoàng hôn không em', 'có cà phê gần đó không', 'quanh đây có gì ăn ngon không', 'bãi sau có đông không em']) {
+    const r = await here()(m);
+    assert.match(r.reply, /Trạm Bình Minh/, m); assert.doesNotMatch(r.reply, /giá tham khảo|có 4 phòng/, m);
+  }
+  const r = await here()('không cần đâu bạn');
+  assert.equal(r.source, 'smalltalk'); assert.doesNotMatch(r.reply, /ô tô/);
+  assert.match((await here()('phòng bãi sau giá bao nhiêu')).reply, /Bãi Sau/, 'hỏi giá phòng Bãi Sau vẫn như cũ');
+});

@@ -49,6 +49,8 @@ export function parseNlu(raw: string): Nlu | null {
 // add: có chữ mà AI bỏ sót thì thêm. drop: AI đoán ra mà câu không có chữ nào liên quan thì bỏ (chỉ cho các ý hay bị nhầm).
 const CUES: { y: (typeof INTENTS)[number]; re: RegExp; add: boolean; drop: boolean }[] = [
   { y: 'hoi_gia', re: /\bgia\b|nhieu tien|\btong\b|\bbn\b|tinh lai|bao nhieu(?! (nguoi|khach|dem|ngay|tuoi|phong|km|met|m\b|phut))/, add: true, drop: false },
+  // AI nhỏ hay đoán câu lạ thành hỏi giá ("quán cafe ngắm hoàng hôn" → bảng giá): câu không có chữ nào về tiền thì bỏ ý hỏi giá
+  { y: 'hoi_gia', re: /\bgia\b|tien|\bbn\b|bao nhieu|bao nhiu|nhieu|nhiu|\btong\b|\bre\b|re (nhat|hon)|\bmac\b|dat (qua|hon|nhat)|chi phi|\bphi\b|price|rate|cost|\bk\b|\btr\b|giam|khuyen mai|uu dai|\bcoc\b|tinh lai|bang gia/, add: false, drop: true },
   { y: 'hoi_wc', re: /ve sinh|\bwc\b|toilet|phong tam|nha tam/, add: true, drop: true },
   { y: 'hoi_giuong', re: /giuong|\bnem\b|\bbed\b/, add: true, drop: true },
   { y: 'hoi_view', re: /\bview\b|nhin ra|huong (ra )?bien|cua so/, add: true, drop: false },

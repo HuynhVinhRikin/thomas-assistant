@@ -5,6 +5,9 @@
 - Test lần 2 trên live (có CRM): phòng khách chọn đã kín thì nói rõ "Bãi Dâu đã kín …", gợi ý phòng còn trống và hỏi đổi phòng, không mời đồng ý đặt phòng kín nữa.
 - Đặt nhiều phòng: tra lịch theo từng phòng, không báo nhầm "chưa thấy phòng nào trống phù hợp 4 khách".
 - "thứ 7 này có phòng không em" (một ngày): tra tạm 1 đêm và nói rõ đang xem 1 đêm, không để AI liệt kê danh sách phòng.
+- Hỏi quanh homestay ("gần đây có quán cafe…", "quanh đây có gì ăn ngon", "bãi sau có đông không"): trả mục FAQ gần nhà (Trạm Bình Minh, Bụi Retreat…), trước AI đoán thành hỏi giá/hỏi phòng. Câu dài cũng đi tầng dữ liệu.
+- AI đoán "hỏi giá" cho câu không có chữ nào về tiền thì bỏ ý đó (không ra bảng giá vô cớ).
+- "không cần đâu bạn": đáp lời xã giao, trước bị hiểu "đâu" là "đậu xe".
 - scripts/qa-local.ts không vào bản build (server không có tests/).
 
 ## 0.6.3

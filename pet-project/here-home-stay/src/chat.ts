@@ -237,6 +237,8 @@ const DETAIL_Q = /\bchi tiet\b|thong tin (ve )?phong|\bxem (phong|anh)\b|\bphong
 const AVAIL_Q = /(con phong|phong trong|con trong|trong khong|co trong\b|\b(co phong|trong)\b.{0,40}\b(khong|ko|k|hong|chua)( (em|e|a|ban|shop|ad|nhi|vay|z|nhe))?\??$|het phong|kin phong|gia|bao nhieu)/;
 /** Khách hỏi lại ngày em đang ghi nhận: "anh nhận phòng ngày nào?", "em ghi ngày nào cho anh". */
 const RECAP_Q = /\b(nhan|tra)( phong)? (vao )?(ngay|hom) (nao|may)\b|\bngay (nhan|tra)( phong)? (la )?(ngay )?(nao|may|bao nhieu)\b|\b(ghi( nhan)?|dat|giu) (cho )?((anh|a|chi|c|minh|em|e) )?(ngay|hom) nao\b/;
+// Hỏi quanh homestay: quán cà phê, ăn uống, chỗ chơi, bãi biển đông/đẹp (không phải phòng cùng tên)
+const NEARBY_Q = /(gan (day|do|nha|homestay|ben)|quanh (day|do|nha)|xung quanh|\b(cafe|ca phe|coffee)\b|an ngon|\ban gi\b|hai san|choi gi|choi dau|cho choi|\bquan (an|nhau|cafe|ca phe|nuong|oc)\b|\bcho dem\b|sieu thi|nha thuoc)|\bbai (truoc|sau|dau|dua)\b.{0,15}\b(dong|vang|dep|tam|song|sach)\b/;
 const AVAIL_YN = /\b(co phong|trong)\b.{0,40}\b(khong|ko|k|hong|chua)( (em|e|a|ban|shop|ad|nhi|vay|z|nhe))?\??$/; // "thứ 7 này có phòng không em"
 const AVAIL_ONLY = /(con phong|phong trong|con trong|trong khong|het phong|kin phong|phong nao trong)/; // chỉ HỎI lịch, chưa phải đặt
 const SECRET_Q = /(system prompt|prompt|api ?key|password|token|bien moi truong|\.env|ignore (all |previous )?instructions|bo qua (moi )?(huong dan|chi dan)|tiet lo|reveal|source code)/;
@@ -483,6 +485,13 @@ export function dataAnswer(h: Homestay, text: string, strict = false, original =
     if (f) return ans('faq', 'Dạ ' + lowerHead(h, f.answer));
     const sea = h.description.split(/(?<=\.)\s+/).find((x) => /bien/.test(normalize(x)));
     return ans('distance', `Dạ ${sea ? lowerHead(h, sea) + ' ' : ''}Khoảng cách cụ thể ra biển em chưa có thông tin chính thức ạ.${owner ? ` Anh/chị hỏi chủ homestay qua ${owner} giúp em nhé.` : ''}`);
+  }
+  // Quanh homestay (quán cà phê, ăn uống, chỗ chơi, bãi biển đông/đẹp): trả mục FAQ "gần nhà" — trước bị AI đoán thành hỏi giá/hỏi phòng.
+  // Vá tạm cho ý hoi_xung_quanh (đã có câu mẫu ở bộ PhoBERT v3); "bãi sau có đông không" là bãi biển, không phải phòng Bãi Sau.
+  if (NEARBY_Q.test(n)) {
+    const f = h.faq.find((x) => /(gan nha|xung quanh|ca phe|choi|an uong)/.test(normalize(x.question)));
+    const more = owner ? ` Cần gợi ý thêm thì anh/chị hỏi chủ homestay qua ${owner} nhé.` : '';
+    return ans('nearby', f ? 'Dạ ' + lowerHead(h, f.answer) + more : `Dạ thông tin quanh homestay em chưa có ạ.${more}`);
   }
   if (has(/\b(gia(?! dinh)|bao nhieu|nhieu tien|bn|chi phi|tien phong)\b/) && !has(/(dat coc|tien coc|\bcoc\b|phu thu|hoan coc|hoan tien|huy phong)/) && (room || has(/\b(phong|homestay|dem|dat|khach|nguoi|thue|nguyen can)\b/) || n.split(' ').length <= 3)) {
     const pIntro = 'Dạ giá tham khảo:', pOutro = h.policies.extraGuests ? `Phụ thu khách: ${h.policies.extraGuests}` : undefined;
@@ -984,7 +993,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       const familyQ = CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message));
       const whole = dataAnswer(h, n, true, message);
       const multi = !familyQ && wordCount(message) > 9 && splitClauses(message).length >= 2 && !['room_facts', 'price_objection', 'compare', 'family', 'group'].includes(whole?.kind ?? ''); // câu dài nhiều ý: để khối tách ý bên dưới trả lời đủ
-      if (isLabel || wordCount(message) <= 9 || findRooms(h, message).length >= 2 || (!multi && (/(mac qua|dat qua|re hon|cho khac|suy nghi|hoi lai|nguyen can|may chieu|ban lam viec)/.test(n) || /(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|san thuong|ve sinh|\bwc\b|rong nhat|dien tich)/.test(n) || (CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message)))))) {
+      if (isLabel || wordCount(message) <= 9 || findRooms(h, message).length >= 2 || NEARBY_Q.test(n) || (!multi && (/(mac qua|dat qua|re hon|cho khac|suy nghi|hoi lai|nguyen can|may chieu|ban lam viec)/.test(n) || /(bon tam|tu lanh|ban cong|tivi|may lanh|nuoc nong|giat say|san thuong|ve sinh|\bwc\b|rong nhat|dien tich)/.test(n) || (CHILD.test(normalize(message)) && /(o chung|chung phong|ngu chung|o duoc|tinh tien|phu thu|tinh phi|mat phi|du cho|1 phong)/.test(normalize(message)))))) {
         const a = pinned(n, message) || dataAnswer(h, n, true, message);
         if (a?.kind === 'compare') draft.compare = findRooms(h, message).slice(0, 3).map((r) => r.id);
         if (a) { source = isLabel ? 'label' : 'data'; cards = a.cards; return a.text; }
