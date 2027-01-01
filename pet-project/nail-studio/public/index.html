@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiệm Móng Mây · Nail studio</title>
+<meta name="description" content="Tiệm Móng Mây: sơn gel, đắp móng, chăm sóc tay chân. Đặt lịch qua chat trong một phút.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2c1d21;--wine:#9d3b52;--blush:#f6e1e4;--cream:#fffaf8;--line:#efd9dd;--muted:#7a6267}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font:16px/1.65 "Be Vietnam Pro",system-ui,sans-serif;color:var(--ink);background:var(--cream)}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;line-height:1.2;font-weight:500}
+h1{font-size:clamp(38px,6vw,68px)}h2{font-size:clamp(28px,4vw,40px);margin-bottom:8px}h3{font-size:20px}
+em{color:var(--wine)}
+a{color:inherit}
+.wrap{max-width:1080px;margin:auto;padding-inline:20px}
+nav{position:sticky;top:0;z-index:10;background:rgba(255,250,248,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:24px;height:66px}
+.logo{font:700 22px "Playfair Display",serif;text-decoration:none;margin-right:auto;white-space:nowrap}
+nav a.l{text-decoration:none;font-size:14px;color:var(--muted)}
+.btn{display:inline-block;border:1px solid var(--wine);background:var(--wine);color:#fff;border-radius:999px;padding:11px 24px;font:600 15px "Be Vietnam Pro",sans-serif;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--wine)}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-block:64px}
+.hero p{color:var(--muted);margin:18px 0 28px;max-width:46ch}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.fan{display:flex;justify-content:center;align-items:flex-end;height:340px;background:radial-gradient(circle at 50% 60%,var(--blush) 0 60%,transparent 61%)}
+.nail{width:15%;max-width:58px;border-radius:50% 50% 42% 42%/30% 30% 14% 14%;background:linear-gradient(100deg,rgba(255,255,255,.55) 8%,transparent 30%),var(--p);box-shadow:inset 0 -14px 24px rgba(0,0,0,.14),0 10px 22px rgba(90,30,45,.2);margin:0 4px 60px}
+.nail:nth-child(1){height:130px;rotate:-14deg}.nail:nth-child(2){height:175px;rotate:-7deg;margin-bottom:88px}.nail:nth-child(3){height:195px;margin-bottom:100px}.nail:nth-child(4){height:175px;rotate:7deg;margin-bottom:88px}.nail:nth-child(5){height:130px;rotate:14deg}
+section{padding-block:56px}
+.sub{color:var(--muted);margin-bottom:28px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:14px 0;border-top:1px solid var(--line)}
+.item b{font-weight:600}.item .price{color:var(--wine);font-weight:600;text-align:right}
+.item small{color:var(--muted)}.item button{border:0;background:none;color:var(--wine);font:500 13px "Be Vietnam Pro",sans-serif;text-decoration:underline;cursor:pointer;text-align:right}
+.card h3{margin-bottom:10px}
+.team .card::before{content:none}.avatar{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;color:#fff;font:700 22px "Playfair Display",serif;margin-bottom:12px}.team p{color:var(--muted);margin:6px 0 16px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;counter-reset:s}
+.steps .card::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--blush);color:var(--wine);font-weight:600;margin-bottom:12px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+dt{font-weight:600}dd{color:var(--muted)}
+footer{background:var(--ink);color:#f3dfe2;padding:44px 0 100px;margin-top:40px}
+footer h3{margin-bottom:8px}footer p{font-size:14px;opacity:.85}
+@media(max-width:760px){nav a.l{display:none}.hero{grid-template-columns:1fr;padding-block:36px}.fan{height:280px}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#">Móng Mây</a>
+  <a class="l" href="#menu">Bảng giá</a><a class="l" href="#tho">Thợ</a><a class="l" href="#dat">Cách đặt lịch</a><a class="l" href="#chinh-sach">Lưu ý</a>
+  <button class="btn" data-say="Đặt lịch">Đặt lịch</button>
+</div></nav>
+
+<header class="wrap hero">
+  <div>
+    <h1>Móng xinh,<br><em>nhẹ như mây</em></h1>
+    <p>Tiệm nail nhỏ, ba thợ, làm kỹ từng ngón. Dụng cụ khử khuẩn sau mỗi khách. Nhắn một câu là giữ được giờ, không phải chờ.</p>
+    <div class="row">
+      <button class="btn" data-say="Đặt lịch">Đặt lịch ngay</button>
+      <a class="btn ghost" href="#menu">Xem bảng giá</a>
+    </div>
+  </div>
+  <div class="fan" aria-hidden="true">
+    <i class="nail" style="--p:#e8b4b8"></i><i class="nail" style="--p:#c9667a"></i><i class="nail" style="--p:#9d3b52"></i><i class="nail" style="--p:#d9a48f"></i><i class="nail" style="--p:#b8a6c9"></i>
+  </div>
+</header>
+
+<section class="wrap" id="menu">
+  <h2>Bảng giá</h2>
+  <p class="sub">Giá đã gồm công. Mẫu vẽ khó báo giá tại tiệm trước khi làm.</p>
+  <div class="menu" id="list"></div>
+</section>
+
+<section class="wrap" id="tho">
+  <h2>Chọn đúng thợ của bạn</h2>
+  <p class="sub">Quen tay ai thì đặt người đó. Chưa quen thì tiệm sắp giúp.</p>
+  <div class="steps team" id="team"></div>
+</section>
+
+<section class="wrap" id="dat">
+  <h2>Đặt lịch trong một phút</h2>
+  <p class="sub">Không cần tải ứng dụng.</p>
+  <div class="steps">
+    <div class="card"><h3>Chọn món</h3><p>Nhắn trợ lý, ví dụ “sơn gel 3h chiều mai với chị Vy”.</p></div>
+    <div class="card"><h3>Chọn giờ</h3><p>Trợ lý kiểm tra giờ trống, kín thì gợi ý giờ gần nhất.</p></div>
+    <div class="card"><h3>Nhận mã lịch</h3><p>Để lại tên, số điện thoại và xác nhận. Cần hủy thì đưa mã lịch.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="chinh-sach">
+  <h2>Lưu ý trước khi đến</h2>
+  <dl id="policies"></dl>
+</section>
+
+<footer><div class="wrap">
+  <h3>Tiệm Móng Mây</h3>
+  <p id="contact"></p>
+  <p>Trang mẫu để giới thiệu: tên tiệm, địa chỉ, số điện thoại và giá đều là dữ liệu ví dụ.</p>
+</div></footer>
+
+<script src="/widget.js"></script>
+<script>
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const say = (t) => window.NailChat.open(t);
+document.querySelectorAll('[data-say]').forEach((b) => { b.onclick = () => say(b.dataset.say); });
+fetch('/api/public/config').then((r) => r.json()).then((c) => {
+  const list = document.getElementById('list');
+  for (const g of new Set(c.menu.map((m) => m.group))) {
+    const card = el('div', '', 'card'); card.append(el('h3', g));
+    for (const m of c.menu.filter((x) => x.group === g)) {
+      const row = el('div', '', 'item');
+      const pick = el('button', 'Đặt món này'); pick.onclick = () => say('Đặt lịch ' + m.name.split(' (')[0]);
+      row.append(el('b', m.name), el('span', (m.from ? 'từ ' : '') + m.price / 1000 + 'k', 'price'), el('small', m.desc + ' · ' + m.minutes + ' phút'), pick);
+      card.append(row);
+    }
+    list.append(card);
+  }
+  const team = document.getElementById('team');
+  for (const s of c.staff) {
+    const card = el('div', '', 'card');
+    const dot = el('span', s.name[0], 'avatar'); dot.style.background = s.color;
+    const pick = el('button', 'Đặt với ' + s.name, 'btn ghost'); pick.onclick = () => say('Đặt lịch với thợ ' + s.name);
+    card.append(dot, el('h3', s.name), el('p', s.desc), pick);
+    team.append(card);
+  }
+  const dl = document.getElementById('policies');
+  for (const [k, v] of c.policies) { const d = el('div', '', 'card'); d.append(el('dt', k), el('dd', v)); dl.append(d); }
+  document.getElementById('contact').textContent = c.address + ' · ' + c.phone + ' · Mở ' + c.open + '–' + c.close + ' mỗi ngày';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cấu hình kết nối</title>
+<style>
+:root{--ink:#2c1d21;--wine:#9d3b52;--line:#efd9dd;--muted:#7a6267}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:15px/1.6 system-ui,-apple-system,sans-serif;color:var(--ink);background:#fffaf8;padding:24px 16px}
+main{max-width:640px;margin:auto;display:grid;gap:16px}
+h1{font-size:24px}h2{font-size:17px}
+section,#login{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:10px}
+label{font-weight:600;font-size:14px;display:grid;gap:4px}
+input,textarea{width:100%;font:16px ui-monospace,Menlo,monospace;border:1px solid #e0c6cb;border-radius:10px;padding:9px 12px;outline-color:var(--wine)}
+small,p{color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{border:1px solid var(--wine);background:var(--wine);color:#fff;border-radius:999px;padding:9px 18px;font:600 14px system-ui,sans-serif;cursor:pointer}
+button.ghost{background:#fff;color:var(--wine)}
+.ok{color:#1d7a4c}.bad{color:#b3261e}
+code{display:block;background:#f8eef0;border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cấu hình kết nối</h1>
+  <form id="login">
+    <label>Mật khẩu quản trị<input type="password" id="pw" autocomplete="current-password" required></label>
+    <div class="row"><button>Vào</button><span id="loginMsg" class="bad" role="status"></span></div>
+  </form>
+  <form id="form" hidden>
+    <div style="display:grid;gap:16px">
+    <section>
+      <h2>1. Model AI (API)</h2>
+      <label>Địa chỉ API<input name="LLM_BASE_URL" placeholder="https://thomas.v-servia.id.vn/v1"></label>
+      <label>API key của khách này<input name="LLM_API_KEY" type="password" autocomplete="off"></label>
+      <label>Tên model<input name="LLM_MODEL" placeholder="qwen3:0.6b"></label>
+      <p>Mỗi khách một key riêng, tạo ở Thomas Platform. Chưa điền thì chat vẫn đặt lịch được, chỉ không trả lời câu lạ.</p>
+      <div class="row"><button type="button" class="ghost" data-test="ai">Lưu và thử</button><span id="aiMsg" role="status"></span></div>
+    </section>
+    <section>
+      <h2>2. Google Sheet (lịch hẹn)</h2>
+      <p>Bước 1: bấm “Tạo mã bí mật”. Bước 2: “Sao chép mã script”, dán vào Sheet → Tiện ích mở rộng → Apps Script, chạy hàm <b>setup</b>. Bước 3: Triển khai → Ứng dụng web (Thực thi: Tôi, Truy cập: Bất kỳ ai), dán link vào ô dưới.</p>
+      <label>Mã bí mật<input name="SHEET_SECRET" autocomplete="off"></label>
+      <div class="row"><button type="button" class="ghost" id="gen">Tạo mã bí mật</button><button type="button" class="ghost" id="copy">Sao chép mã script</button><span id="copyMsg" role="status"></span></div>
+      <label>Link ứng dụng web<input name="SHEET_URL" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <div class="row"><button type="button" class="ghost" data-test="sheet">Lưu và thử</button><span id="sheetMsg" role="status"></span></div>
+    </section>
+    <section>
+      <h2>3. Gắn chat vào website khách</h2>
+      <label>Website được phép nhúng (mỗi dòng một địa chỉ)<textarea name="WIDGET_ALLOWED_ORIGINS" rows="3" placeholder="https://tentiem.vn"></textarea></label>
+      <p>Đưa khách dòng này, dán trước thẻ &lt;/body&gt;:</p>
+      <code id="embed"></code>
+    </section>
+    <div class="row"><button>Lưu</button><span id="saveMsg" role="status"></span></div>
+    </div>
+  </form>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const form = $('form');
+let password = '', script = '';
+const say = (id, ok, text) => { const e = $(id); e.className = ok ? 'ok' : 'bad'; e.textContent = text; };
+async function api(path, body) {
+  const r = await fetch('/api/admin/' + path, { method: body ? 'POST' : 'GET', headers: { 'x-admin-password': password, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  return j;
+}
+function fill(v) {
+  for (const el of form.querySelectorAll('[name]')) {
+    if (typeof v[el.name] === 'boolean') { el.value = ''; el.placeholder = v[el.name] ? 'Đã lưu (để trống = giữ nguyên)' : 'Chưa có'; }
+    else el.value = el.name === 'WIDGET_ALLOWED_ORIGINS' ? v[el.name].split(',').join('\n') : v[el.name];
+  }
+}
+async function save() { fill(await api('settings', Object.fromEntries(new FormData(form)))); }
+$('embed').textContent = '<script src="' + location.origin + '/widget.js" async></' + 'script>';
+$('login').onsubmit = async (e) => {
+  e.preventDefault(); password = $('pw').value;
+  try { const v = await api('settings'); script = v.script; fill(v); $('login').hidden = true; form.hidden = false; }
+  catch (err) { say('loginMsg', false, err.message); }
+};
+form.onsubmit = async (e) => { e.preventDefault(); try { await save(); say('saveMsg', true, 'Đã lưu, chạy ngay.'); } catch (err) { say('saveMsg', false, err.message); } };
+for (const b of document.querySelectorAll('[data-test]')) b.onclick = async () => {
+  const id = b.dataset.test + 'Msg';
+  say(id, true, 'Đang thử…');
+  try { await save(); const r = await api('test-' + b.dataset.test, {}); say(id, r.ok, r.message); } catch (err) { say(id, false, err.message); }
+};
+$('gen').onclick = () => { form.SHEET_SECRET.value = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, '0')).join(''); say('copyMsg', true, 'Đã tạo, bấm sao chép mã script.'); };
+$('copy').onclick = async () => {
+  const secret = form.SHEET_SECRET.value.trim();
+  if (!/^[\w-]{16,}$/.test(secret)) return say('copyMsg', false, 'Bấm “Tạo mã bí mật” trước (mã cũ không hiện lại).');
+  try { await navigator.clipboard.writeText(script.replace("'DOI-CHUOI-NAY';", "'" + secret + "';")); say('copyMsg', true, 'Đã sao chép. Nhớ bấm Lưu.'); }
+  catch { say('copyMsg', false, 'Trình duyệt không cho sao chép (cần https hoặc localhost).'); }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+data/bookings.json
+data/settings.json
+data/*.tmp
+data/bookings.json.tmp
+.env

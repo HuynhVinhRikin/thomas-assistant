@@ -1,0 +1,35 @@
+{
+  "name": "Tiệm Móng Mây",
+  "tagline": "Chăm móng chậm rãi, sạch sẽ, đúng hẹn",
+  "address": "12 Đường Hoa Sữa, Phường Mẫu, TP.HCM",
+  "phone": "0900 000 000",
+  "zaloUrl": "",
+  "open": "09:00",
+  "close": "20:00",
+  "staff": [
+    { "id": "thao", "name": "Thảo", "desc": "Thợ chính, mạnh đắp bột và úp móng.", "color": "#c9667a" },
+    { "id": "vy", "name": "Vy", "desc": "Vẽ tay, làm mẫu trang trí.", "color": "#b8a6c9" },
+    { "id": "ngan", "name": "Ngân", "desc": "Chăm sóc tay chân, cắt da kỹ.", "color": "#d9a48f" }
+  ],
+  "slotMinutes": 30,
+  "bookAheadDays": 30,
+  "policies": [
+    ["Đi trễ", "Tiệm giữ chỗ 15 phút. Trễ hơn thì có thể phải dời giờ."],
+    ["Đổi hoặc hủy lịch", "Báo trước 2 tiếng giúp tiệm sắp thợ."],
+    ["Bảo hành", "Sơn gel bong, tróc trong 5 ngày được sửa miễn phí."],
+    ["Dụng cụ", "Kềm, dũa được khử khuẩn sau mỗi khách. Dũa dùng một lần."],
+    ["Thanh toán", "Tiền mặt hoặc chuyển khoản."]
+  ],
+  "menu": [
+    { "id": "cat-da", "group": "Chăm sóc", "name": "Cắt da, dũa form tay", "price": 60000, "minutes": 30, "desc": "Làm sạch da thừa, tạo dáng móng.", "keywords": ["cat da", "dua form", "dua mong", "lam sach mong"] },
+    { "id": "goi-tay", "group": "Chăm sóc", "name": "Chăm sóc tay thảo mộc", "price": 150000, "minutes": 45, "desc": "Ngâm, tẩy tế bào chết, đắp mặt nạ, massage.", "keywords": ["cham soc tay", "duong tay", "massage tay"] },
+    { "id": "goi-chan", "group": "Chăm sóc", "name": "Chăm sóc chân, chà gót", "price": 180000, "minutes": 60, "desc": "Ngâm chân, chà gót, cắt da, massage.", "keywords": ["cham soc chan", "cha got", "got chan", "lam chan", "massage chan"] },
+    { "id": "son-thuong", "group": "Sơn", "name": "Sơn thường", "price": 70000, "minutes": 30, "desc": "Hơn 100 màu, khô nhanh.", "keywords": ["son thuong", "son mau thuong"] },
+    { "id": "son-gel", "group": "Sơn", "name": "Sơn gel", "price": 150000, "minutes": 45, "desc": "Bóng lâu 3–4 tuần, đã gồm cắt da.", "keywords": ["son gel", "gel"] },
+    { "id": "thao-gel", "group": "Sơn", "name": "Tháo gel", "price": 40000, "minutes": 20, "desc": "Miễn phí nếu làm bộ mới tại tiệm (tiệm trừ khi thanh toán).", "keywords": ["thao gel", "thao son", "pha gel"] },
+    { "id": "up-mong", "group": "Nối móng và trang trí", "name": "Úp móng gel", "price": 280000, "minutes": 75, "desc": "Dài và đều, chưa gồm vẽ.", "keywords": ["up mong", "noi mong up", "mong up"] },
+    { "id": "dap-bot", "group": "Nối móng và trang trí", "name": "Đắp bột / đắp gel", "price": 350000, "minutes": 90, "desc": "Nối form theo ý, chắc móng.", "keywords": ["dap bot", "dap gel", "noi mong"] },
+    { "id": "ve", "group": "Nối móng và trang trí", "name": "Vẽ trang trí (bộ)", "price": 80000, "minutes": 30, "desc": "Giá từ 80k, mẫu khó báo giá tại tiệm.", "keywords": ["ve mong", "ve hinh", "ve nail", "trang tri", "dinh da", "nail art"], "from": true },
+    { "id": "combo-may", "group": "Combo", "name": "Combo Mây (cắt da, sơn gel, vẽ nhẹ)", "price": 220000, "minutes": 75, "desc": "Lựa chọn được đặt nhiều.", "keywords": ["combo may", "combo"] }
+  ]
+}
