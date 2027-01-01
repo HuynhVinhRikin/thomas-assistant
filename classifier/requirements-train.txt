@@ -1,0 +1,4 @@
+# Train trên máy có GPU/Apple chip
+-r requirements.txt
+torch>=2.2
+onnx>=1.15

@@ -80,7 +80,7 @@
   .fl-arrow{flex:0 0 34px;align-self:center;text-align:center;color:var(--muted);font-size:22px;padding-top:30px}
   .fl-colhead{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
   .fl-node{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
-  .fl-node.vote{border-color:#c792ea}.fl-node.src{border-color:var(--accent)}
+  .fl-node.vote{border-color:#c792ea}.fl-node.clf{border-color:#5fd3d3}.fl-node.src{border-color:var(--accent)}
   .fl-node.st-run{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2)}.fl-node.st-done{border-color:var(--ok)}.fl-node.st-error{border-color:var(--bad)}.fl-node.st-skipped{opacity:.55}
   .fl-node input,.fl-node textarea,.fl-node select{padding:6px 8px;font-size:13px;border-radius:8px}
   .fl-node textarea{resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12px}
@@ -279,6 +279,12 @@ hủy giúp a cái đơn hôm qua</textarea>
     <div class="row" style="margin-top:12px"><input id="mdPullName" placeholder="Tên model để tải, vd gemma3:270m" style="flex:1;min-width:240px"><button class="btn primary" id="mdPull">⬇ Tải về</button></div>
     <div style="margin-top:8px"><span class="muted" style="font-size:12px;margin-right:6px">Gợi ý model nhẹ:</span><span id="mdSuggest"></span></div>
     <div class="bar" id="mdBarWrap" hidden><i id="mdBar"></i></div><p class="muted" id="mdMsg"></p>
+    <h3 class="sh">Bộ phân loại PhoBERT (bộ file fine-tune của từng model) <span id="clSvc" class="badge"></span></h3>
+    <p class="muted" style="margin:0 0 8px">Mỗi bộ là PhoBERT đã fine-tune cho một model Thomas (vd phân loại ý định homestay), nén int8, chạy bằng service <code>thomas-classifier</code> trên server. Tạo bằng <code>classifier/train.py</code> trên máy có GPU/Apple chip rồi tải file <code>.tgz</code> lên đây. Dùng ở tab Pipeline, loại bước "Phân loại PhoBERT".</p>
+    <div class="tw"><table><thead><tr><th>Mã</th><th>Nhãn</th><th>Model gốc</th><th class="num">Bộ chấm</th><th class="num">Dữ liệu học</th><th class="num">Dung lượng</th><th class="num">ms/câu</th><th>Train lúc</th><th></th></tr></thead><tbody id="clRows"></tbody></table></div>
+    <div class="row" style="margin-top:10px"><input id="clId" placeholder="Mã bộ phân loại, vd homestay-intent" style="width:260px"><input id="clFile" type="file" accept=".tgz,.tar.gz" style="flex:1;min-width:200px"><button class="btn primary" id="clUp">⬆ Tải lên</button></div>
+    <div class="row" style="margin-top:8px"><select class="sel" id="clTestId"></select><input id="clTestText" placeholder="Thử một câu, vd: phòng bãi dứa bao nhiêu 1 đêm" style="flex:1;min-width:220px"><button class="btn" id="clTest">Phân loại</button></div>
+    <p class="muted" id="clMsg"></p>
   </section>
 
   <section class="card" id="tuneSec" data-tab="mon">
@@ -986,7 +992,7 @@ function showTab(t) {
   if (t === 'lab') labInit();
   if (t === 'intent') inLoad();
   if (t === 'tenant') tnLoad();
-  if (t === 'mon') { tuneLoad().catch(() => {}); tuneLive(); mdLoad().catch(() => {}); }
+  if (t === 'mon') { tuneLoad().catch(() => {}); tuneLive(); mdLoad().catch(() => {}); clLoad().catch((e) => ($('clMsg').textContent = '✗ ' + e.message)); }
   if (t === 'flow') flInit();
 }
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { showTab(b.dataset.go); window.scrollTo({ top: 0 }); }));
@@ -1114,6 +1120,39 @@ async function mdAct(kind, name, btn) {
   mdLoad().catch(() => {});
 }
 $('mdRefresh').onclick = () => mdLoad().catch((e) => ($('mdMsg').textContent = '✗ ' + e.message));
+async function clLoad() {
+  const j = await api('/api/admin/classifiers');
+  const sv = $('clSvc'); sv.textContent = j.service.ok ? 'service đang chạy' + (j.service.loaded.length ? ' · đang nạp ' + j.service.loaded.join(', ') : '') : 'service chưa chạy'; sv.className = 'badge ' + (j.service.ok ? 'ok' : 'warn'); sv.title = j.service.error || '';
+  const tb = $('clRows'); tb.replaceChildren();
+  if (!j.classifiers.length) monRow(tb, [{ text: 'Chưa có bộ nào. Train bằng classifier/train.py rồi tải file .tgz lên.' }]);
+  const pct = (x) => (x == null ? '–' : Math.round(x * 100) + '%');
+  for (const c of j.classifiers) {
+    const m = c.meta || {}, ev = m.eval || {};
+    const tr = monRow(tb, [c.id, c.labels.length + ' nhãn', m.base || '–', { text: pct(ev.acc_all_int8 ?? ev.acc_all) + (ev.gold_n ? ' / ' + ev.gold_n + ' câu' : ''), num: 1 }, { text: m.data?.n ?? '–', num: 1 }, { text: c.sizeMB + ' MB', num: 1 }, { text: m.int8?.msP50_1thread ?? '–', num: 1 }, m.trainedAt ? m.trainedAt.replace('T', ' ').slice(0, 16) : '–', '']);
+    tr.children[1].title = c.labels.join(', ');
+    if (/phobert-base-v2|vietnamese-bi-encoder/i.test(m.base || '')) { tr.children[2].append(monEl('span', ' ⚠ AGPL', 'badge warn')); tr.children[2].title = 'Model gốc PhoBERT-base-v2 (AGPL-3.0). Khi bán API nên train lại trên vinai/phobert-base (MIT).'; }
+    const d = document.createElement('button'); d.className = 'btn'; d.style.cssText = 'padding:5px 12px;font-size:12px;color:var(--bad);border-color:var(--bad)'; d.textContent = 'Xóa';
+    d.onclick = async () => { if (!confirm('Xóa bộ phân loại ' + c.id + '?')) return; try { await api('/api/admin/classifiers/' + c.id, 'DELETE'); $('clMsg').textContent = '✓ Đã xóa ' + c.id; } catch (e) { $('clMsg').textContent = '✗ ' + e.message; } clLoad(); };
+    tr.lastChild.append(d);
+  }
+  const sel = $('clTestId'); const cur = sel.value; sel.replaceChildren(...j.classifiers.map((c) => new Option(c.id, c.id))); if (cur) sel.value = cur;
+}
+$('clUp').onclick = async () => {
+  const id = $('clId').value.trim(), f = $('clFile').files[0];
+  if (!id || !f) { $('clMsg').textContent = 'Nhập mã và chọn file .tgz'; return; }
+  $('clUp').disabled = true; $('clMsg').textContent = 'Đang tải lên ' + mb(f.size) + '…';
+  try {
+    const r = await fetch('/api/admin/classifiers/' + encodeURIComponent(id), { method: 'PUT', credentials: 'same-origin', body: f });
+    const j = await r.json().catch(() => ({})); if (r.status === 401) location.reload(); if (!r.ok) throw new Error(j.error?.message || r.status);
+    $('clMsg').textContent = '✓ Đã cài ' + id + ' (' + j.labels.length + ' nhãn)';
+  } catch (e) { $('clMsg').textContent = '✗ ' + e.message; }
+  $('clUp').disabled = false; clLoad();
+};
+$('clTest').onclick = async () => {
+  const id = $('clTestId').value, text = $('clTestText').value.trim(); if (!id || !text) return;
+  try { const r = await api('/api/admin/classifiers/' + id + '/test', 'POST', { text }); $('clMsg').textContent = `→ ${r.label} (${Math.round(r.score * 100)}%) · ${r.top.map((t) => t.label + ' ' + Math.round(t.score * 100) + '%').join(', ')} · ${r.ms} ms`; }
+  catch (e) { $('clMsg').textContent = '✗ ' + e.message; }
+};
 $('mdPull').onclick = async () => {
   const name = $('mdPullName').value.trim(); if (!name) return;
   try { await api('/api/admin/model/pull', 'POST', { model: name }); $('mdMsg').textContent = 'Bắt đầu tải ' + name + '…'; setTimeout(() => mdLoad().catch(() => {}), 800); } catch (e) { $('mdMsg').textContent = '✗ ' + e.message; }
@@ -1129,7 +1168,7 @@ function el(tag, props = {}, ...kids) { const e = document.createElement(tag); f
 
 async function flInit() {
   const [f, m] = await Promise.all([api('/api/admin/flows'), api('/api/admin/models').catch(() => ({ models: [] }))]);
-  fl.saved = f.flows; fl.presets = f.presets; fl.anthropic = f.anthropic; fl.active = f.active;
+  fl.saved = f.flows; fl.presets = f.presets; fl.anthropic = f.anthropic; fl.active = f.active; fl.classifiers = f.classifiers || [];
   fl.models = m.models.filter((x) => x.chat).map((x) => x.name);
   if (!fl.flow) fl.flow = flClone(fl.presets[0]);
   flPickRender(); flRender();
@@ -1201,11 +1240,11 @@ function flFixRefs() {
   if (f.output && !before.has(f.output)) f.output = null;
 }
 function flNode(step, earlier, res, onDel) {
-  const n = el('div', { className: 'fl-node' + (step.type === 'vote' ? ' vote' : '') + (res ? ' st-' + (res.status === 'start' ? 'run' : res.status) : '') });
+  const n = el('div', { className: 'fl-node' + (step.type === 'vote' ? ' vote' : step.type === 'classify' ? ' clf' : '') + (res ? ' st-' + (res.status === 'start' ? 'run' : res.status) : '') });
   const idIn = el('span', { className: 'fl-id', textContent: '{{' + step.id + '}}', title: 'Bấm để chép. Dùng trong prompt của bước ở cột sau.', onclick: () => navigator.clipboard?.writeText('{{' + step.id + '}}') });
   n.append(el('div', { className: 'hd' }, el('input', { value: step.name, placeholder: 'Tên bước', oninput: (e) => { step.name = e.target.value; } }), idIn, el('button', { className: 'fl-x', textContent: '×', title: 'Xóa bước', onclick: onDel })));
-  const type = el('select', { onchange: () => { step.type = type.value; if (step.type === 'vote') step.from = step.from || []; else Object.assign(step, { model: step.model ?? '', system: step.system ?? '', prompt: step.prompt || '{{input}}', maxTokens: step.maxTokens || 64, temperature: step.temperature ?? 0.2 }); flRender(); } },
-    el('option', { value: 'llm', textContent: 'Gọi model' }), el('option', { value: 'vote', textContent: 'Bỏ phiếu' }));
+  const type = el('select', { onchange: () => { step.type = type.value; if (step.type === 'vote') step.from = step.from || []; else if (step.type === 'classify') Object.assign(step, { classifier: step.classifier || fl.classifiers[0]?.id || '', prompt: step.prompt || '{{input}}', minScore: step.minScore ?? 0.5 }); else Object.assign(step, { model: step.model ?? '', system: step.system ?? '', prompt: step.prompt || '{{input}}', maxTokens: step.maxTokens || 64, temperature: step.temperature ?? 0.2 }); flRender(); } },
+    el('option', { value: 'llm', textContent: 'Gọi model' }), el('option', { value: 'classify', textContent: 'Phân loại PhoBERT' }), el('option', { value: 'vote', textContent: 'Bỏ phiếu' }));
   type.value = step.type; n.append(type);
   if (step.type === 'llm') {
     n.append(flModelSelect(step));
@@ -1218,10 +1257,21 @@ function flNode(step, earlier, res, onDel) {
     n.append(el('div', { className: 'fl-row' }, el('label', {}, 'max token', mx), el('label', {}, 'nhiệt độ', tp), el('label', { title: 'Chế độ suy nghĩ (Qwen3, Claude): chính xác hơn, chậm hơn nhiều' }, th, 'suy nghĩ')));
     const cx = el('input', { type: 'checkbox', checked: step.context === 'chat', style: 'width:auto', onchange: () => { step.context = cx.checked ? 'chat' : 'none'; } });
     n.append(el('label', { className: 'muted', style: 'font-size:12px;display:flex;gap:6px;align-items:center', title: 'Bật cho bước trả lời khách: gửi kèm lõi Thomas + luật của model + system message của khách + lịch sử chat. Bước phân loại thì để tắt cho nhanh.' }, cx, 'gửi kèm hội thoại + hướng dẫn của khách'));
+  } else if (step.type === 'classify') {
+    const cs = el('select', { onchange: () => { step.classifier = cs.value; flRender(); } });
+    if (!fl.classifiers.length) cs.append(el('option', { value: '', textContent: 'Chưa có bộ nào (tải lên ở Monitor)' }));
+    fl.classifiers.forEach((c) => cs.append(el('option', { value: c.id, textContent: c.id + (c.eval?.acc_all != null ? ' · ' + Math.round((c.eval.acc_all_int8 ?? c.eval.acc_all) * 100) + '%' : '') })));
+    if (step.classifier && !fl.classifiers.some((c) => c.id === step.classifier)) cs.append(el('option', { value: step.classifier, textContent: step.classifier + ' (chưa cài)' }));
+    cs.value = step.classifier || ''; n.append(cs);
+    const pr = el('input', { value: step.prompt || '{{input}}', oninput: () => { step.prompt = pr.value; } });
+    const ms = el('input', { type: 'number', min: 0, max: 1, step: 0.05, value: step.minScore ?? 0.5, style: 'width:70px', oninput: () => { step.minScore = +ms.value; } });
+    n.append(el('span', { className: 'muted', style: 'font-size:12px', textContent: 'Câu đưa vào' }), pr, el('div', { className: 'fl-row' }, el('label', { title: 'Điểm thấp hơn ngưỡng thì ra khong_chac để rẽ sang model lớn' }, 'ngưỡng chắc', ms)));
+    const labs = fl.classifiers.find((c) => c.id === step.classifier)?.labels || [];
+    if (labs.length) n.append(el('div', { className: 'muted', style: 'font-size:11px', textContent: 'Ra một trong: ' + labs.join(', ') + ', khong_chac' }));
   } else {
     const box = el('div', { className: 'fl-row' });
     if (!earlier.length) box.append(el('span', { className: 'muted', textContent: 'Cần các bước ở cột trước để bỏ phiếu' }));
-    earlier.filter((e) => e.type === 'llm').forEach((e) => { const cb = el('input', { type: 'checkbox', style: 'width:auto', checked: (step.from || []).includes(e.id), onchange: () => { step.from = cb.checked ? [...new Set([...(step.from || []), e.id])] : step.from.filter((x) => x !== e.id); } }); box.append(el('label', {}, cb, e.name || e.id)); });
+    earlier.filter((e) => e.type !== 'vote').forEach((e) => { const cb = el('input', { type: 'checkbox', style: 'width:auto', checked: (step.from || []).includes(e.id), onchange: () => { step.from = cb.checked ? [...new Set([...(step.from || []), e.id])] : step.from.filter((x) => x !== e.id); } }); box.append(el('label', {}, cb, e.name || e.id)); });
     n.append(el('span', { className: 'muted', style: 'font-size:12px', textContent: 'So kết quả của:' }), box);
   }
   if (earlier.length) {
@@ -1240,7 +1290,7 @@ function flNode(step, earlier, res, onDel) {
     else if (res.status === 'error') o.append(el('span', { style: 'color:var(--bad)', textContent: '✗ ' + res.error }), el('div', { className: 'm', textContent: fmtMs(res.ms) }));
     else {
       o.append(el('span', { textContent: res.text || '(trống)' }));
-      const m = res.vote ? [res.vote.votes.map((v) => v.text + ' ×' + v.n).join(', '), res.vote.agreed ? 'thống nhất ' + res.vote.votes[0].n + '/' + res.vote.of : 'không thống nhất']
+      const m = res.top ? [fmtMs(res.ms), res.model, res.top.map((t) => t.label + ' ' + Math.round(t.score * 100) + '%').join(', ')] : res.vote ? [res.vote.votes.map((v) => v.text + ' ×' + v.n).join(', '), res.vote.agreed ? 'thống nhất ' + res.vote.votes[0].n + '/' + res.vote.of : 'không thống nhất']
         : [fmtMs(res.ms), res.model?.replace(/^ollama:/, ''), res.promptTokens ? res.promptTokens + '→' + res.completionTokens + ' token' : '', res.prefillMs != null ? 'đọc ' + fmtMs(res.prefillMs) : '', res.decodeTps ? res.decodeTps + ' tok/s' : '', res.queueMs ? 'chờ ' + fmtMs(res.queueMs) : '', res.busyPeak ? 'chạy cùng ' + res.busyPeak + ' việc' : '', res.truncated ? 'bị cắt' : ''];
       o.append(el('div', { className: 'm', textContent: m.filter(Boolean).join(' · ') }));
     }

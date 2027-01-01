@@ -1,5 +1,12 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.10.0
+- **Bước "Phân loại PhoBERT" trong Pipeline.** Mỗi model Thomas có bộ phân loại riêng (PhoBERT đã fine-tune, ONNX nén int8): ra nhãn trong khoảng 10ms, dưới "ngưỡng chắc" thì ra `khong_chac` để rẽ sang model lớn. Dùng được trong model bán qua API; Monitor ghi từng bước với model nền `phobert:<mã>`.
+- Service mới `thomas-classifier` (`classifier/server.py`, Python + onnxruntime + pyvi, chỉ nghe 127.0.0.1:3100, 1 luồng CPU, tối đa 900 MB RAM, nạp bộ phân loại khi được gọi lần đầu). Cài một lần: `deploy-on-server.sh classifier`. Deploy platform tự khởi động lại nó nếu đã cài.
+- `classifier/train.py`: fine-tune trên Mac/GPU từ file JSONL, tự loại câu trùng bộ chấm, chấm trên bộ cố định (vd 227 câu khách thật), xuất ONNX nén theo từng kênh (khớp bản gốc khoảng 90%), đóng gói `.tgz` kèm `meta.json` (điểm, số câu học, tốc độ).
+- Monitor → "Bộ phân loại PhoBERT": trạng thái service, danh sách (nhãn, model gốc, điểm bộ chấm, dung lượng, ms/câu), tải `.tgz` lên, thử một câu, xóa. Không xóa được bộ đang dùng trong model bán; không xuất bản được model dùng bộ chưa cài. Gắn ⚠ AGPL cho bộ train từ PhoBERT-base-v2: khi bán API dùng `vinai/phobert-base` (MIT).
+- Rẽ nhánh: bước "Kết quả cuối" bị bỏ qua thì lấy bước đã chạy của nhánh kia (trước đây báo lỗi "không ra câu trả lời"). Stream bám bước đầu tiên ra chữ trong số các bước có thể là kết quả.
+
 ## 1.9.0
 - **Pipeline thành model bán qua API.** Đặt tên model (dạng `thomas-xxx`, vd `thomas-homestay-v2`), bấm Xuất bản: khách có API key gọi `/v1/chat/completions` với `model` là tên đó, pipeline chạy thay cho model thường. Có trong `GET /v1/models` kèm mô tả và phiên bản (mỗi lần lưu tăng một). Tên không trùng model domain cũ (thomas-homestay vẫn chạy như trước). Gỡ xuất bản thì tên đó báo 404.
 - Lõi Thomas ("trợ lý AI, không phải người thật"…) luôn đứng đầu, sau đó là **luật riêng của model** (mỗi model một bộ), rồi system message của khách (giọng điệu, dữ liệu) dưới mục "HƯỚNG DẪN CỦA DOANH NGHIỆP", rồi lịch sử chat. Phần này chỉ đi vào bước bật "gửi kèm hội thoại" (bước trả lời); bước phân loại chỉ nhận câu khách nên nhanh. Model xuất bản phải có ít nhất một bước như vậy. Biến mới `{{history}}`, `{{system}}`.

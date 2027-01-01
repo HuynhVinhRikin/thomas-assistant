@@ -93,20 +93,37 @@ const mock = http.createServer(async (req, res) => {
   }
   res.writeHead(404); res.end('{}');
 });
+// service PhoBERT giả: câu có chữ "giá" → hoi_gia (chắc), còn lại → khac (không chắc)
+const clfSeen = [];
+const clfMock = http.createServer(async (req, res) => {
+  const parts = []; for await (const c of req) parts.push(c);
+  const b = parts.length ? JSON.parse(Buffer.concat(parts).toString()) : {};
+  res.setHeader('content-type', 'application/json');
+  if (req.url === '/health') return res.end(JSON.stringify({ ok: true, version: 'test', threads: 1, classifiers: [] }));
+  if (req.url === '/reload') { clfSeen.push(['reload', b.id]); return res.end('{"ok":true}'); }
+  if (req.url === '/classify') {
+    clfSeen.push(['classify', b.id, b.text]);
+    if (b.id === 'khong-co') { res.statusCode = 404; return res.end(JSON.stringify({ error: 'không có bộ phân loại khong-co' })); }
+    const hit = /giá/.test(b.text);
+    return res.end(JSON.stringify({ label: hit ? 'hoi_gia' : 'khac', score: hit ? 0.93 : 0.41, top: [{ label: hit ? 'hoi_gia' : 'khac', score: hit ? 0.93 : 0.41 }], ms: 12 }));
+  }
+  res.statusCode = 404; res.end('{}');
+});
 let proc, base, dataDir;
 const call = async (method, p, body) => { const r = await fetch(base + p, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ADMIN }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
 before(async () => {
   await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  await new Promise((r) => clfMock.listen(0, '127.0.0.1', r));
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thomas-flows-'));
   const port = 30000 + Math.floor(Math.random() * 20000);
   base = `http://127.0.0.1:${port}`;
-  proc = spawn('node', ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_TOKEN: ADMIN, OLLAMA_URL: `http://127.0.0.1:${mock.address().port}`, MODEL: 'qwen3:0.6b', LLM_BACKEND: 'ollama', ANTHROPIC_API_KEY: '' }, stdio: 'ignore' });
+  proc = spawn('node', ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_TOKEN: ADMIN, OLLAMA_URL: `http://127.0.0.1:${mock.address().port}`, MODEL: 'qwen3:0.6b', LLM_BACKEND: 'ollama', ANTHROPIC_API_KEY: '', CLASSIFIER_URL: `http://127.0.0.1:${clfMock.address().port}` }, stdio: 'ignore' });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(base + '/api/health')).ok) return; } catch {} await new Promise((r) => setTimeout(r, 100)); }
   throw new Error('server không lên');
 });
 after(async () => {
   if (proc && proc.exitCode === null) { const done = new Promise((r) => proc.once('exit', r)); proc.kill(); await done; }
-  mock.close();
+  mock.close(); clfMock.close();
   fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
   fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
 });
@@ -204,4 +221,62 @@ test('FLOW-10 pipeline xuất bản thành model: khách gọi bằng tên qua A
   await call('PUT', '/api/admin/flows', { ...saved.json, published: false });
   const gone = await fetch(base + '/v1/chat/completions', { method: 'POST', headers: auth, body: JSON.stringify({ model: 'thomas-test-v2', messages }) });
   assert.equal(gone.status, 404);
+});
+
+test('FLOW-11 bước phân loại PhoBERT trong bộ máy: ra nhãn, dưới ngưỡng thì khong_chac để rẽ nhánh', async () => {
+  const flow = F.normalize({ columns: [[{ id: 'loai', type: 'classify', classifier: 'homestay-intent', minScore: 0.6 }], [step('lon', { when: { step: 'loai', op: 'equals', value: F.UNSURE } })]] });
+  const classify = async (s, text) => ({ label: /giá/.test(text) ? 'hoi_gia' : 'dat_phong', score: /giá/.test(text) ? 0.9 : 0.3, top: [], ms: 5 });
+  const a = await F.run(flow, 'giá phòng', { chat: fake({ lon: 'model lớn' }).chat, classify });
+  assert.equal(a.results.loai.text, 'hoi_gia'); assert.equal(a.results.loai.model, 'phobert:homestay-intent'); assert.equal(a.results.lon.status, 'skipped');
+  const b = await F.run(flow, 'ê e', { chat: fake({ lon: 'model lớn' }).chat, classify });
+  assert.equal(b.results.loai.text, F.UNSURE); assert.equal(b.output, 'model lớn');
+  assert.throws(() => F.normalize({ columns: [[{ id: 'x', type: 'classify' }]] }), /chọn bộ phân loại/);
+});
+
+const makeTgz = async (files) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'tgz-'));
+  for (const [n, c] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, n)), { recursive: true }); fs.writeFileSync(path.join(d, n), c); }
+  const out = d + '.tgz';
+  await new Promise((r, j) => spawn('tar', ['-czf', out, '-C', d, '.']).on('exit', (c) => (c ? j(new Error('tar')) : r())));
+  return fs.readFileSync(out);
+};
+const upload = (id, buf) => fetch(base + '/api/admin/classifiers/' + id, { method: 'PUT', headers: { authorization: 'Bearer ' + ADMIN }, body: buf });
+
+test('FLOW-12 bộ phân loại PhoBERT qua Platform: tải .tgz lên, thử câu, chạy trong pipeline và model bán, không xóa được khi đang bán', async () => {
+  const good = await makeTgz({ 'model.onnx': 'x', 'labels.json': JSON.stringify(['hoi_gia', 'khac']), 'tokenizer/vocab.txt': 'a', 'meta.json': JSON.stringify({ base: 'vinai/phobert-base', eval: { acc_all: 0.8, gold_n: 227 } }) });
+  const up = await upload('homestay-intent', good);
+  assert.equal(up.status, 200); assert.deepEqual((await up.json()).labels, ['hoi_gia', 'khac']);
+  assert.deepEqual(clfSeen.at(-1), ['reload', 'homestay-intent'], 'báo service nạp lại');
+  const bad = await upload('hong', await makeTgz({ 'model.onnx': 'x' }));
+  assert.equal(bad.status, 400); assert.match((await bad.json()).error.message, /thiếu labels.json/);
+  assert.equal((await upload('Sai Ma', good)).status, 404, 'mã sai dạng không khớp đường dẫn');
+  const l = await call('GET', '/api/admin/classifiers');
+  assert.equal(l.json.service.ok, true); assert.equal(l.json.classifiers[0].meta.eval.acc_all, 0.8);
+  const t = await call('POST', '/api/admin/classifiers/homestay-intent/test', { text: 'giá phòng bao nhiêu' });
+  assert.equal(t.json.label, 'hoi_gia');
+  // model bán dùng bước PhoBERT: phân loại rồi mới trả lời
+  const noInstalled = await call('PUT', '/api/admin/flows', { name: 'y', model: 'thomas-clf-x', published: true, columns: [[{ id: 'loai', type: 'classify', classifier: 'chua-cai' }], [{ id: 'tl', type: 'llm', context: 'chat' }]] });
+  assert.equal(noInstalled.status, 400); assert.match(noInstalled.json.error.message, /chưa cài/);
+  const f = await call('PUT', '/api/admin/flows', { name: 'PhoBERT homestay', model: 'thomas-clf-v1', published: true, output: 'tl', columns: [[{ id: 'loai', type: 'classify', classifier: 'homestay-intent', minScore: 0.6 }], [{ id: 'tl', type: 'llm', context: 'chat', prompt: '{{input}} [{{loai}}]' }]] });
+  assert.equal(f.status, 200);
+  const key = (await call('POST', '/api/admin/keys', { name: 'khach-clf' })).json.key;
+  const r = await (await fetch(base + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model: 'thomas-clf-v1', messages: [{ role: 'user', content: 'giá phòng bao nhiêu' }] }) })).json();
+  assert.equal(r.thomas.steps.loai.status, 'done'); assert.equal(seen.chat.at(-1).messages.at(-1).content, 'giá phòng bao nhiêu [hoi_gia]');
+  await fetch(base + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model: 'thomas-clf-v1', messages: [{ role: 'user', content: 'ê e' }] }) });
+  assert.equal(seen.chat.at(-1).messages.at(-1).content, 'ê e [khong_chac]', 'điểm 0.41 < ngưỡng 0.6');
+  const kid = (await call('GET', '/api/admin/keys')).json.keys.find((x) => x.name === 'khach-clf').id;
+  const m = (await call('GET', '/api/admin/monitor?range=1h&key=' + kid)).json.models.find((x) => x.model === 'thomas-clf-v1');
+  assert.deepEqual(m.steps.find((x) => x.step === 'loai').models, ['phobert:homestay-intent']);
+  assert.equal((await call('DELETE', '/api/admin/classifiers/homestay-intent')).status, 409, 'đang dùng trong model bán');
+  await call('PUT', '/api/admin/flows', { ...f.json, published: false });
+  assert.equal((await call('DELETE', '/api/admin/classifiers/homestay-intent')).status, 200);
+  assert.equal((await call('GET', '/api/admin/classifiers')).json.classifiers.length, 0);
+});
+
+test('FLOW-13 rẽ nhánh: bước kết quả cuối bị bỏ qua thì lấy bước đã chạy của nhánh kia, không báo lỗi', async () => {
+  const flow = F.normalize({ output: 'tl', columns: [[step('loai')], [step('tl', { when: { step: 'loai', op: 'not_equals', value: 'khac' } }), step('chao', { when: { step: 'loai', op: 'equals', value: 'khac' } })]] });
+  const r = await F.run(flow, 'chào em', { chat: fake({ loai: 'khac', tl: 'x', chao: 'Dạ em chào anh' }).chat });
+  assert.equal(r.outputStep, 'chao'); assert.equal(r.output, 'Dạ em chào anh');
+  const r2 = await F.run(flow, 'giá?', { chat: fake({ loai: 'hoi_gia', tl: 'Dạ giá…', chao: 'x' }).chat });
+  assert.equal(r2.outputStep, 'tl');
 });

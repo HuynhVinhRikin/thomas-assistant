@@ -17,3 +17,8 @@ pet-project/**/*.log
 pet-project/**/*.pid
 pet-project/**/.DS_Store
 .demo/
+
+# PhoBERT: môi trường Python và file train ra (file .tgz tải lên Platform, không commit)
+classifier/venv/
+classifier-out/
+.venv/

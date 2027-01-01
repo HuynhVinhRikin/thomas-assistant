@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { config, ROOT, VERSION } from './lib/config.js';
 import * as keys from './lib/keys.js';
 import * as ollama from './lib/ollama.js';
@@ -24,6 +25,7 @@ import * as turns from './lib/turns.js';
 import * as tenants from './lib/tenants.js';
 import * as exporter from './lib/export.js';
 import * as flows from './lib/flows.js';
+import * as clf from './lib/classifier.js';
 import { memGb } from './lib/load.js';
 flows.setReserved(() => Object.keys(DOMAINS));
 
@@ -169,6 +171,20 @@ function stepChat({ signal, record }) {
     }
   };
 }
+/** Gọi bộ phân loại PhoBERT cho một bước pipeline, ghi một dòng step vào Monitor. */
+function stepClassify({ signal, record }) {
+  return async (step, text) => {
+    const t0 = Date.now(), model = 'phobert:' + step.classifier;
+    try {
+      const r = await clf.classify(step.classifier, text, signal);
+      record({ stage: 'step', step: step.id, backend: 'classifier', model, ms: Date.now() - t0 });
+      return r;
+    } catch (e) {
+      if (!signal?.aborted) record({ stage: 'step', step: step.id, backend: 'classifier', model, ms: Date.now() - t0, status: e.status || 500 });
+      throw e;
+    }
+  };
+}
 const pipelineHead = (flow) => `=== QUY TẮC CỦA THOMAS (bắt buộc) ===\n${CORE_PROMPT}${flow.rules ? '\n' + flow.rules : ''}`;
 
 async function pipelineChat(req, res, k, t0, mk, body, flow) {
@@ -182,9 +198,12 @@ async function pipelineChat(req, res, k, t0, mk, body, flow) {
   const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
   let started = false, ttfb = null;
   const start = () => { if (!started) { started = true; ttfb = Date.now() - t0; res.writeHead(200, { ...CORS, 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(chunk({ role: 'assistant' })); } };
-  // stream chữ của bước kết quả cuối khi đang viết (chỉ khi đã chọn bước kết quả, để không lẫn chữ của bước phân loại)
-  const onDelta = body.stream && flow.output ? (sid, d) => { if (sid === flow.output && d) { start(); res.write(chunk({ content: d })); } } : undefined;
-  const r = await flows.run(flow, last.content, { chat: stepChat({ signal: ac.signal, record: mk }), signal: ac.signal, ctx, onDelta });
+  // Stream chữ khi đang viết: chỉ từ bước có thể là kết quả cuối (bước đã chọn, hoặc các bước ở cột cuối khi rẽ nhánh),
+  // và chỉ bám một bước: bước nào ra chữ trước thì stream bước đó, để không lẫn chữ của nhiều nhánh hay của bước phân loại.
+  const cand = new Set([...(flow.output ? [flow.output] : []), ...flow.columns.at(-1).filter((x) => x.type === 'llm').map((x) => x.id)]);
+  let lock = null, streamed = '';
+  const onDelta = body.stream ? (sid, d) => { if (!d || !cand.has(sid) || (lock && lock !== sid)) return; lock = sid; streamed += d; start(); res.write(chunk({ content: d })); } : undefined;
+  const r = await flows.run(flow, last.content, { chat: stepChat({ signal: ac.signal, record: mk }), classify: stepClassify({ signal: ac.signal, record: mk }), signal: ac.signal, ctx, onDelta });
   const done = Object.values(r.results).filter((x) => x.status === 'done' && x.completionTokens != null);
   const u = { prompt_tokens: done.reduce((a, x) => a + (x.promptTokens || 0), 0), completion_tokens: done.reduce((a, x) => a + (x.completionTokens || 0), 0) };
   const steps = Object.fromEntries(Object.entries(r.results).map(([sid, x]) => [sid, { status: x.status, ms: x.ms ?? null }])); // không lộ model nền cho khách
@@ -200,6 +219,7 @@ async function pipelineChat(req, res, k, t0, mk, body, flow) {
   const thomas = { stage: 'pipeline', version: flow.version, ms: r.ms, output: r.outputStep, steps };
   if (body.stream) {
     if (!started) { start(); res.write(chunk({ content: text })); }
+    else if (lock !== r.outputStep) res.write(chunk({ content: '\n' + text })); // hiếm: đã stream nhầm nhánh, gửi thêm kết quả đúng
     res.write(chunk({}, truncated ? 'length' : 'stop') + `data: ${JSON.stringify({ thomas })}\n\n` + 'data: [DONE]\n\n');
     return res.end();
   }
@@ -369,10 +389,39 @@ async function admin(req, res, pathname) {
     if (ollama.pull.state === 'running' && same(ollama.pull.model || '')) return err(res, 409, 'model_pulling', 'Model này đang tải về, đợi tải xong rồi xóa.');
     return json(res, 200, await ollama.deleteModel(name));
   }
+  // Bộ phân loại PhoBERT (tab Monitor): liệt kê, tải lên file .tgz từ classifier/train.py, xóa, thử một câu
+  if (pathname === '/api/admin/classifiers' && m === 'GET') return json(res, 200, await clf.list());
+  const cm = pathname.match(/^\/api\/admin\/classifiers\/([a-z][a-z0-9_-]{1,40})(\/test)?$/);
+  if (cm && !cm[2] && m === 'PUT') {
+    const tmp = path.join(os.tmpdir(), `clf-upload-${crypto.randomBytes(6).toString('hex')}.tgz`);
+    let n = 0;
+    try {
+      await new Promise((resolve, reject) => {
+        const out = fs.createWriteStream(tmp);
+        req.on('data', (c) => { n += c.length; if (n > clf.MAX_UPLOAD) { req.destroy(); reject(Object.assign(new Error('File quá lớn (tối đa 400 MB)'), { status: 413, code: 'too_large' })); } else out.write(c); });
+        req.on('end', () => out.end(resolve)); req.on('error', reject);
+      });
+      return json(res, 200, await clf.install(cm[1], tmp));
+    } catch (e) { if (e instanceof clf.ClassifierError) return err(res, e.status, e.code, e.message); throw e; }
+    finally { fs.rmSync(tmp, { force: true }); }
+  }
+  if (cm && !cm[2] && m === 'DELETE') {
+    const used = flows.list().filter((f) => f.published && f.columns.flat().some((st) => st.type === 'classify' && st.classifier === cm[1]));
+    if (used.length) return err(res, 409, 'classifier_in_use', `Đang dùng trong model ${used.map((f) => f.model).join(', ')}. Gỡ xuất bản hoặc đổi bước trước.`);
+    try { return json(res, 200, await clf.remove(cm[1])); } catch (e) { if (e instanceof clf.ClassifierError) return err(res, e.status, e.code, e.message); throw e; }
+  }
+  if (cm && cm[2] && m === 'POST') {
+    const b = await readJson(req);
+    try { return json(res, 200, await clf.classify(cm[1], String(b.text || '').slice(0, 500))); } catch (e) { if (e instanceof clf.ClassifierError) return err(res, e.status, e.code, e.message); throw e; }
+  }
   // Pipeline ghép nhiều model (tab Pipeline): lưu, xóa, chạy thử
-  if (pathname === '/api/admin/flows' && m === 'GET') return json(res, 200, { flows: flows.list(), presets: flows.PRESETS, anthropic: !!config.anthropicApiKey, active: activeModel() });
+  if (pathname === '/api/admin/flows' && m === 'GET') return json(res, 200, { flows: flows.list(), presets: flows.PRESETS, anthropic: !!config.anthropicApiKey, active: activeModel(), classifiers: (await clf.list()).classifiers.map((c) => ({ id: c.id, labels: c.labels, eval: c.meta?.eval ?? null })) });
   if (pathname === '/api/admin/flows' && m === 'PUT') {
-    try { return json(res, 200, flows.save(await readJson(req))); }
+    try {
+      const b = await readJson(req);
+      if (b.published) for (const st of (Array.isArray(b.columns) ? b.columns.flat() : [])) if (st?.type === 'classify' && !clf.labelsOf(String(st.classifier || ''))) return err(res, 400, 'invalid_flow', `Bước ${st.id} dùng bộ phân loại "${st.classifier}" chưa cài trên server (tải lên ở tab Monitor).`);
+      return json(res, 200, flows.save(b));
+    }
     catch (e) { if (e instanceof flows.FlowError) return err(res, 400, e.code, e.message); throw e; }
   }
   const fd = pathname.match(/^\/api\/admin\/flows\/([\w-]{1,40})$/);
@@ -387,10 +436,11 @@ async function admin(req, res, pathname) {
     res.on('close', () => ac.abort());
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
     const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
-    const chat = stepChat({ signal: ac.signal, record: (x) => metrics.record({ keyId: 'pipeline', keyName: 'Pipeline (thử)', domain: flow.model || undefined, ...x }) });
+    const rec = (x) => metrics.record({ keyId: 'pipeline', keyName: 'Pipeline (thử)', domain: flow.model || undefined, ...x });
+    const chat = stepChat({ signal: ac.signal, record: rec }), classify = stepClassify({ signal: ac.signal, record: rec });
     for (let i = 0; i < inputs.length && !ac.signal.aborted; i++) {
       send({ type: 'input', index: i, input: inputs[i] });
-      const r = await flows.run(flow, inputs[i], { chat, signal: ac.signal, ctx: { head: pipelineHead(flow), system: typeof b.system === 'string' ? b.system.slice(0, 20000) : '' }, onEvent: (e) => send({ ...e, index: i }) });
+      const r = await flows.run(flow, inputs[i], { chat, classify, signal: ac.signal, ctx: { head: pipelineHead(flow), system: typeof b.system === 'string' ? b.system.slice(0, 20000) : '' }, onEvent: (e) => send({ ...e, index: i }) });
       send({ type: 'result', index: i, output: r.output, outputStep: r.outputStep, ms: r.ms });
     }
     send({ type: 'end' });
