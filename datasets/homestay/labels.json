@@ -1,0 +1,22 @@
+{
+  "_doc": "Nhãn ý định ngành homestay cho PhoBERT. nlu: ý định tương ứng trong pet-project/here-home-stay/src/nlu.ts (để sau này PhoBERT thay qwen). gold: nhãn gộp dùng khi chấm trên bộ gold-227 (bộ chấm gán theo 11 nhãn cũ).",
+  "labels": {
+    "hoi_gia":        { "desc": "Hỏi giá, tổng tiền, giảm giá, giá lễ/Tết", "nlu": ["hoi_gia"], "gold": "hoi_gia" },
+    "phong_trong":    { "desc": "Hỏi còn phòng/trống ngày nào (chưa muốn đặt)", "nlu": ["hoi_phong_trong", "hoi_phong_cho_so_nguoi"], "gold": "phong_trong" },
+    "dat_phong":      { "desc": "Muốn đặt/giữ/chốt phòng", "nlu": ["dat_phong"], "gold": "dat_phong" },
+    "chon_phong":     { "desc": "Chọn một phòng (thường sau danh sách hoặc xem chi tiết): cần ngữ cảnh lượt trước", "nlu": ["dat_phong"], "gold": "dat_phong" },
+    "them_phong":     { "desc": "Đặt nhiều phòng, thêm phòng", "nlu": ["dat_phong"], "gold": "dat_phong" },
+    "xem_chi_tiet":   { "desc": "Xem chi tiết/hình một phòng", "nlu": ["hoi_tien_nghi"], "gold": "tien_nghi" },
+    "tien_nghi":      { "desc": "Tiện nghi, WC, view, giường, bếp, đậu xe, thú cưng, trẻ em, giờ nhận trả", "nlu": ["hoi_tien_nghi", "hoi_wc", "hoi_view", "hoi_giuong", "hoi_bep", "hoi_dau_xe", "hoi_thu_cung", "hoi_tre_em", "hoi_gio_nhan_tra"], "gold": "tien_nghi" },
+    "hoi_xung_quanh": { "desc": "Quanh homestay: quán ăn, cà phê, bãi biển, đường đi, khoảng cách", "nlu": ["hoi_dia_chi"], "gold": "tien_nghi" },
+    "hoi_ngay":       { "desc": "Hỏi ngày/thứ (mai là thứ mấy, Tết ngày nào)", "nlu": ["khac"], "gold": "hoi_ngay" },
+    "tra_don":        { "desc": "Tra/kiểm tra đơn đã đặt", "nlu": ["khac"], "gold": "tra_don" },
+    "doi_don":        { "desc": "Đổi ngày/phòng/số khách của đơn", "nlu": ["doi_y_dung"], "gold": "doi_don" },
+    "huy_don":        { "desc": "Hủy đơn, không đặt nữa, từ chối", "nlu": ["khac"], "gold": "huy_don" },
+    "gap_nguoi":      { "desc": "Muốn gặp người thật, xin số chủ nhà", "nlu": ["gap_nguoi"], "gold": "gap_nguoi" },
+    "khieu_nai":      { "desc": "Phàn nàn, báo hỏng", "nlu": ["phan_nan"], "gold": "khieu_nai" },
+    "ngoai_chu_de":   { "desc": "Không liên quan homestay, chèn lệnh", "nlu": ["khac"], "gold": "ngoai_chu_de" },
+    "khac":           { "desc": "Chào, cảm ơn, trả lời số người/ngày, câu cụt", "nlu": ["chao", "khac"], "gold": "khac" }
+  },
+  "room_names": ["Bãi Trước", "Bãi Sau", "Bãi Dứa", "Bãi Dâu", "Phòng Đôi", "Phòng Gia Đình", "Phòng Studio", "Phòng Hướng Biển", "Phòng Gác Mái", "Phòng 101", "Deluxe", "Family Room"]
+}

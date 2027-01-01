@@ -1,0 +1,176 @@
+{"text": "xem chi tiết phòng {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "chi tiết {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "cho e xem phòng {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng {phong} như thế nào em", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng {phong} có gì", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "gửi mình hình phòng {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "cho xin ảnh phòng", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "có hình phòng không em", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng {phong} trông ra sao", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "mô tả phòng {phong} giúp mình", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "{phong} phòng rộng không", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "xem thử phòng {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "thông tin phòng {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "cho mình coi hình thực tế", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng đó có những gì vậy", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "giới thiệu phòng {phong} đi em", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "xem chi tiết", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "chi tiết phòng {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "cho a xem qua phòng {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng {phong} mấy mét vuông", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "{phong} phong nhu nao", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "xem phong {phong}", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "co anh phong {phong} ko", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng này nhìn thế nào em", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "cho xem ảnh thật của phòng", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng {phong} trang bị gì", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng nào đẹp nhất cho xem với", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "view phòng {phong} thế nào, gửi hình nha", "label": "xem_chi_tiet", "why": "QA C07/C09: 'Xem chi tiết' bị chuyển sang đặt phòng. Vá tạm: DETAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "{phong} nhé e", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "{phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "lấy {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "{phong} nha", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "chọn {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "mình lấy phòng {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "vậy {phong} đi", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "ok {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "{phong} nhe", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "lay {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "phòng {phong} nha em", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "cho a phòng {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "{phong} đi em", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "mình chọn {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "lấy phòng này", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "phòng đầu tiên nha", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "phòng rẻ nhất đi", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "lấy phòng to nhất", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "thôi lấy {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "{phong} được rồi", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "ok phòng {phong}", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "chốt {phong} nhé", "label": "chon_phong", "why": "QA C10: khách chỉ gõ tên phòng sau danh sách, bot liệt kê lại. Vá tạm: pickRoomOnly trong src/chat.ts. Câu này cần biết bot vừa hỏi gì, nên v4 sẽ thêm ngữ cảnh.", "added": "2027-01-02"}
+{"text": "a đặt 2 phòng được không", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "cho mình 2 phòng", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "lấy thêm {phong}", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "thêm 1 phòng nữa", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "đặt cả {phong} và bãi sau", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "mình cần 3 phòng", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "lấy luôn 2 phòng nha em", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "thêm phòng {phong}", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "đặt hai phòng", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "cho thêm 1 phòng cho bố mẹ", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "book 2 rooms", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "dat 2 phong", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "them phong {phong}", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "lấy {phong} với bãi dứa", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "thêm một phòng nữa được k", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "nhóm mình cần 2 phòng cạnh nhau", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "đặt thêm phòng cho 2 bạn nữa", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "mình muốn lấy 2 phòng {phong} và bãi dâu", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "ngoài {phong} lấy thêm 1 phòng", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "cho a 4 phòng luôn", "label": "them_phong", "why": "Ảnh chụp 'a đặt 2 phòng đc k e' bot lặp tóm tắt. Vá tạm: roomsWanted/moreRooms, regex N phòng trong stepBooking.", "added": "2027-01-02"}
+{"text": "bãi sau có đông không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "bãi trước giờ này đông không e", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "gần đây có quán cafe ngắm hoàng hôn không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "từ sài gòn xuống bao lâu", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "từ tp hcm đi mất mấy tiếng", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "ra biển đi bộ mấy phút", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "gần homestay có chợ không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "quanh đây có gì ăn ngon", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "gần đó có quán hải sản nào không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "từ homestay ra bãi sau bao xa", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "có gần tượng chúa không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "đi hải đăng xa không em", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "gần đây có siêu thị không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "cà phê gần đó chỗ nào đẹp", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "biển bãi sau tắm được không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "tối đi chơi đâu gần đó", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "bến xe vũng tàu cách bao xa", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "gần đó có cây xăng không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "có chỗ thuê xe máy gần không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "đi grab từ bến xe tới mất bao nhiêu", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "quán bánh khọt gần đó", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "gần homestay có nhà thuốc không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "sáng sớm đi ngắm bình minh ở đâu", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "đường tới homestay dễ đi không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "xe khách có ghé gần đó không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "bãi dâu có đẹp không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "từ biên hòa xuống bao lâu", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "có gần chợ đêm không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "gần đây có chỗ cho trẻ con chơi không", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "tu sai gon xuong mat bao lau", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "o do ra bien gan ko", "label": "hoi_xung_quanh", "tenant": "herevt", "why": "Test live: 'bãi sau đông không' bị hiểu là tên phòng; 'quán cafe ngắm hoàng hôn' ra bảng giá; 'từ sài gòn xuống bao lâu' bị xin mã đơn. Chưa vá.", "added": "2027-01-02"}
+{"text": "thứ 7 này có phòng không em", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "có phòng trống không e", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "{phong} còn không em", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "tuần sau còn phòng hông", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "cuối tháng có phòng không nhỉ", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "8 đến 10/1 còn trống không", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "ngày mốt có phòng không", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "tết có còn phòng không em", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "còn phòng cho 4 người không", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "bên em hết phòng chưa", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "con phong ko e", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "có trống phòng nào không shop", "label": "phong_trong", "why": "QA C05/C06: 'có phòng ... không em' bị hiểu là muốn đặt. Vá tạm: AVAIL_Q trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "tết giá sao em", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "giá ngày lễ thế nào", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "30/4 giá có tăng không", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "cuối tuần giá bao nhiêu", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "{phong} bao nhiêu một đêm", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "2 đêm hết bao nhiêu", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "giá nguyên căn cuối tuần", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "phụ thu thêm người bao nhiêu", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "có giảm giá khi ở dài ngày không", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "giá đã gồm ăn sáng chưa", "label": "hoi_gia", "why": "Test live: Tết cần báo giá lễ. Thêm câu giá ngày lễ và câu giá có nhắc phòng để bớt nhầm sang phong_trong.", "added": "2027-01-02"}
+{"text": "kiểm tra giúp mình đơn hôm qua", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "đơn của a duyệt chưa em", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "mình đặt rồi, xác nhận giúp", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "tra đơn giúp mình", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "đơn đặt phòng của mình sao rồi", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "a đặt hôm qua chưa thấy báo", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "booking của mình ok chưa", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "check giúp đơn tên Lan", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "mình đã chuyển cọc rồi, đơn xong chưa", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "xem lại đơn giúp a", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "đơn số điện thoại 0912 đó đã có chưa", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "tôi muốn xem đơn của tôi", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "check booking", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "kiem tra don", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "đơn của mình đặt ngày nào vậy em", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "đã nhận được đơn của chị chưa", "label": "tra_don", "why": "Bộ v2 chỉ có 1 câu tra_don.", "added": "2027-01-02"}
+{"text": "đổi ngày đơn giúp mình", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "mình muốn dời ngày", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "đổi sang phòng {phong} được không", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "thêm 1 người vào đơn được không", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "lùi lại 1 tuần giúp a", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "đổi tên người nhận phòng", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "giảm còn 1 đêm thôi", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "đổi đơn", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "chuyển ngày sang 20/1", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "doi ngay giup minh", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "mình muốn sửa đơn", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "đổi số khách thành 4", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "ở thêm 1 đêm được không em", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "đổi phòng trong đơn giúp mình", "label": "doi_don", "why": "Bộ v2 chỉ có 2 câu doi_don.", "added": "2027-01-02"}
+{"text": "thứ 7 này là ngày mấy", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "mai là thứ mấy em", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "cuối tuần này ngày bao nhiêu", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "tết năm nay ngày nào", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "hôm nay ngày mấy", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "chủ nhật tuần sau là ngày mấy", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "mùng 1 tết rơi vào thứ mấy", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "30/4 năm nay thứ mấy", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "bữa mốt ngày mấy ta", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "tuần sau thứ 6 là ngày bao nhiêu", "label": "hoi_ngay", "why": "Bộ v2 không có câu hoi_ngay để học (chỉ 1 câu ở bộ test).", "added": "2027-01-02"}
+{"text": "okie a đặt phòng này", "label": "chon_phong", "why": "Ảnh chụp: xem chi tiết rồi \"đặt phòng này\" bị hỏi lại chọn phòng. Vá: focusRoom trong src/chat.ts. Cần ngữ cảnh lượt trước.", "added": "2027-01-02"}
+{"text": "a chọn phòng nà", "label": "chon_phong", "why": "Ảnh admin: rơi xuống AI 6,8 s, AI xin SĐT. Vá: pickFocus trong src/chat.ts.", "added": "2027-01-02"}
+{"text": "phòng đó nha e", "label": "chon_phong", "why": "Mở rộng R03. Vá: pickFocus.", "added": "2027-01-02"}
+{"text": "lấy phòng này nhé", "label": "chon_phong", "why": "Mở rộng R01. Vá: pickFocus.", "added": "2027-01-02"}
+{"text": "a đặt 2 phòng được không em", "label": "them_phong", "why": "R09: chưa xác nhận số phòng. Vá: roomsWanted + câu \"em ghi nhận đặt N phòng\".", "added": "2027-01-02"}
+{"text": "wifi mạnh không em", "label": "tien_nghi", "why": "R04: ra bảng tiện nghi chung. Vá: trả \"chưa có thông tin wifi\" (lớp 4: cần dữ liệu wifi).", "added": "2027-01-02"}
+{"text": "phòng có máy sấy tóc không em", "label": "tien_nghi", "why": "R19: nhầm máy sấy tóc thành giặt sấy. Vá: text.ts, facts.ts loại \"may say toc\".", "added": "2027-01-02"}
+{"text": "gần đây có quán cafe ngắm hoàng hôn không em", "label": "hoi_xung_quanh", "why": "Test live: AI đoán hỏi giá. Vá: NEARBY_Q trong src/chat.ts, bỏ hoi_gia khi không có chữ về tiền (nlu.ts).", "added": "2027-01-02"}
+{"text": "có cà phê gần đó không", "label": "hoi_xung_quanh", "why": "Như trên.", "added": "2027-01-02"}
+{"text": "quanh đây có gì ăn ngon không", "label": "hoi_xung_quanh", "why": "Như trên.", "added": "2027-01-02"}
+{"text": "không cần đâu bạn", "label": "huy_don", "why": "Test live: \"đâu\" bỏ dấu thành \"đậu\" → trả lời đậu xe. Vá: DECLINE trong intent.ts. Ngoài luồng đặt thì là từ chối lời mời, trong luồng đặt là hủy.", "added": "2027-01-02"}
+{"text": "không", "label": "khac", "why": "QA C15: \"Không\" trơn ngoài luồng đặt bị đẩy cho AI 14 s. Vá: DECLINE trong intent.ts.", "added": "2027-01-02"}
+{"text": "mốt a về", "label": "khac", "why": "QA C23/R11: trả lời ngày trả phòng theo ngữ cảnh. Vá: relativeDates + xác nhận ngắn (lớp 2).", "added": "2027-01-02"}
