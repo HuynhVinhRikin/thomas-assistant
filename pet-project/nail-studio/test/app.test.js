@@ -139,3 +139,14 @@ test('nối Sheet sau khi đã có lịch: lịch cũ được đẩy lên, khô
   assert.equal(sheet.length, 1);
   assert.equal(store.list().length, 1);
 });
+
+test('mỗi lượt được gửi sang Platform, đã che tên và số điện thoại', async () => {
+  const sent = [];
+  const store = createStore({ file: join(mkdtempSync(join(tmpdir(), 'nail-')), 'b.json'), clock });
+  const chat = createChat({ shop, store, clock, report: async (t) => sent.push(t) });
+  for (const m of ['đặt sơn gel 3h chiều mai ai cũng được', 'Lan 0912 345 678', 'đồng ý']) await chat.reply('c1', m);
+  assert.equal(sent.length, 3);
+  assert.equal(new Set(sent.map((x) => x.turn_id)).size, 3);
+  const all = JSON.stringify(sent);
+  assert.ok(!/0912|345 678|(?<!\p{L})Lan(?!\p{L})/u.test(all), all);
+});

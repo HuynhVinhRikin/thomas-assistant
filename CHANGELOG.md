@@ -1,5 +1,9 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.14.0
+- **Kiến thức của khách lưu trên Platform** (tab Knowledge base): cho khách không có CRM. Admin dán chữ hoặc chọn file theo từng API key; khi khách đó chat, các đoạn liên quan (tối đa ~1.800 ký tự) được chèn vào prompt, áp cho cả model pipeline và model nền, không áp cho lời gọi phụ. Nút "Nạp kiến thức" ở trang khách hàng và Monitor. Thu hồi key thì xóa luôn.
+- **Mẫu pipeline "Thomas nail"** (`thomas-nail-v1`): một bước trả lời theo kiến thức đã nạp.
+
 ## 1.13.1
 - **Trang hội thoại (tab Khách hàng) hiện rõ mỗi lượt đi đường nào.** Nhãn cạnh từng lượt: "AI · thomas-homestay-v2 (n bước)" khi qua pipeline, "AI · <model> · <model nền>" khi gọi model trực tiếp, "Platform trả sẵn" (cache / câu hỏi mẫu / quy tắc), "Code bên khách trả lời · không gọi model", "Lỗi 502 · …", hoặc cảnh báo khi bên khách báo AI mà Platform không thấy lời gọi. Đầu trang có dòng tổng "x/y lượt qua model" theo từng model. Dòng `intent` ghi rõ chỉ là nhãn chạy song song, không đổi câu trả lời. API hội thoại thêm `route` mỗi lượt và `routes` cả hội thoại.
 

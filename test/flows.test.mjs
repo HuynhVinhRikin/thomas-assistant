@@ -67,7 +67,7 @@ test('FLOW-05 kiểm tra pipeline: báo rõ mã trùng, tham chiếu bước ch�
   bad({ columns: [[step('a')], [{ id: 'v', type: 'vote', from: ['a'] }]] }, /ít nhất 2/);
   bad({ columns: [[step('A b')]] }, /không hợp lệ/);
   bad({ columns: [[step('a', { model: 'gpt-4' })]] }, /anthropic/);
-  for (const p of F.PRESETS) assert.ok(F.normalize(p).columns.length >= 2, 'mẫu có sẵn hợp lệ: ' + p.name);
+  for (const p of F.PRESETS) assert.ok(F.normalize(p).columns.length >= 1, 'mẫu có sẵn hợp lệ: ' + p.name);
   assert.throws(() => F.checkInputs(Array(21).fill('x')), /20/);
 });
 

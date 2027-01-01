@@ -1,5 +1,6 @@
 data/bookings.json
 data/settings.json
+data/google-key.json
 data/*.tmp
 data/bookings.json.tmp
 .env

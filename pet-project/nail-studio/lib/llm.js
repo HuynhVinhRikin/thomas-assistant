@@ -27,11 +27,11 @@ export function safeReply(text, shop) {
 /** Gọi Thomas Platform (API tương thích OpenAI). Không cấu hình thì trả null. */
 export function createLlm({ baseUrl, apiKey, model, fetchImpl = fetch, timeoutMs = 20000 }) {
   if (!baseUrl || !apiKey) return null;
-  return async (shop, history, conversationId) => {
+  return async (shop, history, conversationId, turnId) => {
     try {
       const res = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST', signal: AbortSignal.timeout(timeoutMs),
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, 'x-thomas-purpose': 'reply', 'x-thomas-conversation': conversationId },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, 'x-thomas-purpose': 'reply', 'x-thomas-conversation': conversationId, ...(turnId ? { 'x-thomas-turn': turnId } : {}) },
         body: JSON.stringify({ model, max_tokens: 200, temperature: 0.2, think: false, messages: [{ role: 'system', content: systemPrompt(shop) }, ...history.slice(-6)] }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

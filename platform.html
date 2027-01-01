@@ -199,6 +199,18 @@
     <div id="kbHist" hidden style="margin-top:12px"></div>
   </section>
 
+  <section class="card" id="tkSec" data-tab="kb">
+    <h2>Kiến thức của khách (lưu trên Platform)</h2>
+    <p class="muted">Dành cho khách không có CRM hay hệ thống riêng. Dán nội dung hoặc chọn file chữ (.txt, .md, .csv, .json). Khi khách đó chat, các đoạn liên quan được gửi kèm cho model. Nạp trùng tên thì thay bản cũ.</p>
+    <div class="row" style="margin-top:10px"><select id="tkKey" class="sel" style="flex:1;min-width:220px;font-size:14px"></select><span class="muted" id="tkInfo"></span></div>
+    <table style="margin-top:10px"><thead><tr><th>Tài liệu</th><th class="num">Ký tự</th><th>Nạp lúc</th><th></th></tr></thead><tbody id="tkRows"></tbody></table>
+    <div class="row" style="margin-top:12px"><input id="tkTitle" placeholder="Tên tài liệu, vd: Bảng giá và quy định" style="flex:1;min-width:220px"><input id="tkFile" type="file" accept=".txt,.md,.csv,.json,text/plain" style="max-width:260px"></div>
+    <textarea id="tkText" rows="8" style="margin-top:8px" placeholder="Dán nội dung vào đây. Mỗi ý một đoạn, cách nhau một dòng trống."></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="tkAdd">Nạp kiến thức</button><span class="muted" id="tkMsg"></span></div>
+    <div class="row" style="margin-top:14px"><input id="tkQ" placeholder="Thử một câu khách, xem model được đọc đoạn nào" style="flex:1;min-width:220px"><button class="btn" id="tkTry">Xem</button></div>
+    <pre id="tkOut" hidden style="margin-top:8px;white-space:pre-wrap"></pre>
+  </section>
+
   <section class="card" id="inSec" data-tab="intent">
     <h2>Phân loại ý định</h2>
     <p class="muted">Mỗi API key một bộ ý định. Bên gọi gửi <code>POST /v1/intent {"text": "..."}</code> và nhận ý định, điểm, mức <b>high</b> (làm luôn), <b>mid</b> (nên hỏi lại khách), <b>low</b> (không khớp). Điểm là độ giống với câu mẫu gần nhất, tính bằng model vector hóa.</p>
@@ -256,7 +268,7 @@ hủy giúp a cái đơn hôm qua</textarea>
       <div class="tw" style="margin-top:12px"><table><thead><tr><th>Khách hàng</th><th>Model</th><th class="num">Request</th><th class="num">Gọi model</th><th class="num">Token vào</th><th class="num">Token ra</th><th class="num">Token tháng này</th><th class="num">Chi phí</th><th class="num">TB · p95</th><th class="num">Lỗi</th><th>Gần nhất</th></tr></thead><tbody id="tnRows"></tbody></table></div>
     </div>
     <div id="tnOne" hidden>
-      <div class="row" style="justify-content:space-between;margin-bottom:4px"><span class="muted" id="tnKeyInfo"></span><div class="row"><button class="btn" id="tnCopy">Copy key</button><button class="btn" id="tnMon">Xem Monitor</button><button class="btn" id="tnExport">Xuất dữ liệu</button><button class="btn" id="tnRevoke" style="color:var(--bad);border-color:var(--bad)">Thu hồi key</button></div></div>
+      <div class="row" style="justify-content:space-between;margin-bottom:4px"><span class="muted" id="tnKeyInfo"></span><div class="row"><button class="btn" id="tnCopy">Copy key</button><button class="btn" id="tnMon">Xem Monitor</button><button class="btn" id="tnKb">Nạp kiến thức</button><button class="btn" id="tnExport">Xuất dữ liệu</button><button class="btn" id="tnRevoke" style="color:var(--bad);border-color:var(--bad)">Thu hồi key</button></div></div>
       <h3 class="sh">Model trả lời khách này</h3>
       <div class="row"><select id="tnModelSel" class="sel" style="min-width:320px;font-size:14px"></select><span class="muted" id="tnModelMsg"></span></div>
       <h3 class="sh">Token và chi phí</h3>
@@ -325,7 +337,7 @@ hủy giúp a cái đơn hôm qua</textarea>
       <div class="row">
         <select id="monKey" style="background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px"><option value="">Tất cả key</option></select>
         <div class="seg" id="monRange"></div>
-        <button class="btn primary" id="monExport" title="Tải file JSON để gửi phân tích hiệu năng">Xuất dữ liệu phân tích</button><button class="btn" id="monReset" title="Xoá toàn bộ số đo">Xoá số liệu</button>
+        <button class="btn" id="monKb" title="Nạp kiến thức cho khách đang chọn">Nạp kiến thức</button><button class="btn primary" id="monExport" title="Tải file JSON để gửi phân tích hiệu năng">Xuất dữ liệu phân tích</button><button class="btn" id="monReset" title="Xoá toàn bộ số đo">Xoá số liệu</button>
       </div>
     </div>
     <div class="grid" id="monKpi"></div>
@@ -1148,9 +1160,60 @@ function showTab(t) {
   if (t === 'infra') { tuneLoad().catch(() => {}); tuneLive(); mdLoad().catch(() => {}); clLoad().catch((e) => ($('clMsg').textContent = '✗ ' + e.message)); }
   if (t === 'home') { dmLoad(); mgLoad(); }
   if (t === 'flow') flInit();
+  if (t === 'kb') tkInit();
 }
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { showTab(b.dataset.go); window.scrollTo({ top: 0 }); }));
 window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+
+// ---------- Kiến thức của khách ----------
+let tkWant = '';
+const tkPath = (rest = '') => `/api/admin/keys/${$('tkKey').value}/knowledge${rest}`;
+const tkSay = (t) => ($('tkMsg').textContent = t);
+function tkRender(d) {
+  $('tkInfo').textContent = `${d.docs.length} tài liệu · ${d.chars.toLocaleString('vi-VN')} / ${d.limits.totalChars.toLocaleString('vi-VN')} ký tự`;
+  $('tkRows').replaceChildren(...d.docs.map((x) => {
+    const tr = document.createElement('tr');
+    cell(tr, x.title); cell(tr, x.text.length.toLocaleString('vi-VN')).className = 'num'; cell(tr, when(x.at));
+    const td = document.createElement('td');
+    const edit = document.createElement('button'); edit.className = 'btn'; edit.textContent = 'Sửa';
+    edit.onclick = () => { $('tkTitle').value = x.title; $('tkText').value = x.text; $('tkText').focus(); };
+    const del = document.createElement('button'); del.className = 'btn'; del.textContent = 'Xóa';
+    del.onclick = async () => { if (confirm(`Xóa "${x.title}"?`)) tkRender(await api(tkPath('/' + x.id), 'DELETE')); };
+    td.append(edit, ' ', del); tr.append(td); return tr;
+  }));
+}
+async function tkLoad() {
+  $('tkOut').hidden = true; tkSay('');
+  if (!$('tkKey').value) { $('tkRows').replaceChildren(); $('tkInfo').textContent = 'Chưa có khách nào. Thêm ở tab Khách hàng.'; return; }
+  try { tkRender(await api(tkPath())); } catch (e) { tkSay('✗ ' + e.message); }
+}
+async function tkInit() {
+  const d = await api('/api/admin/dumps');
+  const keep = tkWant || $('tkKey').value;
+  $('tkKey').replaceChildren(...d.keys.map((k) => new Option(`${k.name} (${k.prefix}…)`, k.id)));
+  if (d.keys.some((k) => k.id === keep)) $('tkKey').value = keep;
+  tkWant = '';
+  tkLoad();
+}
+const tkOpen = (id) => { tkWant = id || ''; showTab('kb'); $('tkSec').scrollIntoView({ block: 'start' }); };
+$('tkKey').onchange = tkLoad;
+$('tnKb').onclick = () => tkOpen(tnKey);
+$('monKb').onclick = () => tkOpen($('monKey').value);
+$('tkFile').onchange = async () => {
+  const f = $('tkFile').files[0];
+  if (!f) return;
+  if (f.size > 200 * 1024) return tkSay('✗ File lớn quá (tối đa 200 KB).');
+  $('tkText').value = await f.text(); if (!$('tkTitle').value) $('tkTitle').value = f.name.replace(/\.[^.]+$/, ''); tkSay('Xem lại nội dung rồi bấm Nạp.');
+};
+$('tkAdd').onclick = async () => {
+  try { tkRender(await api(tkPath(), 'POST', { title: $('tkTitle').value, text: $('tkText').value })); $('tkTitle').value = ''; $('tkText').value = ''; $('tkFile').value = ''; tkSay('✓ Đã nạp, áp dụng ngay.'); }
+  catch (e) { tkSay('✗ ' + e.message); }
+};
+$('tkTry').onclick = async () => {
+  const q = $('tkQ').value.trim(); if (!q) return;
+  try { const d = await api(tkPath('?q=' + encodeURIComponent(q))); $('tkOut').hidden = false; $('tkOut').textContent = d.picked.map((c) => `[${c.title}]\n${c.text}`).join('\n\n') || 'Khách này chưa có kiến thức.'; }
+  catch (e) { tkSay('✗ ' + e.message); }
+};
 
 // ---------- Phòng lab ----------
 let labPoll = null, labSel = new Set(), labReady = false;

@@ -19,6 +19,10 @@ Khách mới: chép cả thư mục (bỏ `.env` và các file `data/bookings.js
 Website khách khác domain thì thêm địa chỉ của họ vào `WIDGET_ALLOWED_ORIGINS`. Đổi màu: thêm `data-color="#9d3b52"`.
 
 ## Nối Google Sheet (CRM)
+**Ghi thẳng (khuyên dùng):** để khóa service account ở `data/google-key.json` (không commit; lên server thì chép riêng vào
+`/opt/nail/data/`, chủ là `nail`, quyền 600), chia sẻ file Sheet cho email của service account, dán link file Sheet ở `/admin`.
+
+**Cách khác, Apps Script:**
 1. Mở file Sheet của tiệm → Tiện ích mở rộng → Apps Script, dán `sheet/Code.gs`.
 2. Đổi `SECRET` thành chuỗi ngẫu nhiên dài.
 3. Chọn hàm `setup` → Chạy (cấp quyền).
@@ -38,6 +42,8 @@ Chưa nối Sheet thì lịch nằm ở `data/bookings.json`.
 ## Thợ
 Khách chọn đúng thợ hoặc “ai cũng được” (giao cho thợ rảnh đang ít lịch nhất). Lịch trống tính theo từng thợ, mọi thợ nhận mọi dịch vụ.
 Sheet có cột `Thợ`; dòng gõ tay không ghi thợ vẫn tính là một người bận.
+
+Mỗi lượt chat (kể cả lượt trả lời bằng luật) được gửi sang Platform (`/v1/turns`), tên và số điện thoại đã che.
 
 ## Sửa menu, giờ mở cửa, thợ
 `data/shop.json`, rồi chạy lại.

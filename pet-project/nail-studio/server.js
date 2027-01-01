@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { createStore } from './lib/store.js';
 import { createChat } from './lib/chat.js';
 import { createLlm } from './lib/llm.js';
+import { createSheet, serviceEmail } from './lib/sheet.js';
+import { createTurnReporter } from './lib/turns.js';
 import { createSettings } from './lib/settings.js';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -14,9 +16,11 @@ export function createApp({ env = process.env, shop = JSON.parse(readFileSync(at
   settings ??= createSettings({ file: env.SETTINGS_FILE || at('data/settings.json'), env });
   const sheetConf = () => ({ url: settings.get('SHEET_URL'), secret: settings.get('SHEET_SECRET') });
   const llmConf = () => ({ baseUrl: settings.get('LLM_BASE_URL'), apiKey: settings.get('LLM_API_KEY'), model: settings.get('LLM_MODEL') || 'qwen3:0.6b', fetchImpl });
-  store ??= createStore({ file: env.BOOKINGS_FILE || at('data/bookings.json'), sheet: sheetConf, fetchImpl });
+  const keyFile = env.GOOGLE_KEY_FILE || at('data/google-key.json');
+  const sheetCall = createSheet({ keyFile, fetchImpl });
+  store ??= createStore({ file: env.BOOKINGS_FILE || at('data/bookings.json'), sheet: sheetConf, sheetCall });
   llm ??= async (...args) => createLlm(llmConf())?.(...args) ?? null;
-  const chat = createChat({ shop, store, llm });
+  const chat = createChat({ shop, store, llm, report: createTurnReporter(llmConf, fetchImpl) });
   const hits = new Map();
   const limited = (ip) => {
     const now = Date.now();
@@ -38,18 +42,16 @@ export function createApp({ env = process.env, shop = JSON.parse(readFileSync(at
     while (fails.length && now - fails[0] > 60_000) fails.shift();
     if (fails.length >= 10) return send(429, { error: 'Sai mật khẩu nhiều lần, đợi một phút nha.' });
     if (!settings.check(req.headers['x-admin-password'] || '')) { fails.push(now); return send(401, { error: 'Sai mật khẩu.' }); }
-    if (req.method === 'GET' && path === '/api/admin/settings') return send(200, { ...settings.view(), script: readFileSync(at('sheet/Code.gs'), 'utf8') });
+    if (req.method === 'GET' && path === '/api/admin/settings') return send(200, { ...settings.view(), serviceEmail: serviceEmail(keyFile), script: readFileSync(at('sheet/Code.gs'), 'utf8') });
     if (req.method !== 'POST') return send(404, { error: 'Không tìm thấy' });
     const body = await readJson(req, 5000);
     if (!body) return send(400, { error: 'Dữ liệu không hợp lệ.' });
     if (path === '/api/admin/settings') { const error = settings.save(body); if (error) return send(400, { error }); await store.refresh(); return send(200, settings.view()); }
     try {
       if (path === '/api/admin/test-sheet') {
-        const { url, secret } = sheetConf();
-        if (!url) return send(200, { ok: false, message: 'Chưa có link Google Sheet.' });
-        const r = await fetchImpl(url, { method: 'POST', redirect: 'follow', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ secret, action: 'list' }), signal: AbortSignal.timeout(8000) });
-        const j = await r.json().catch(() => null);
-        return send(200, j?.ok ? { ok: true, message: `Đã nối Sheet, đang có ${j.rows.length} lịch.` } : { ok: false, message: j?.error ? `Sheet báo: ${j.error}` : 'Link không trả về dữ liệu. Kiểm tra quyền truy cập "Bất kỳ ai".' });
+        if (!sheetConf().url) return send(200, { ok: false, message: 'Chưa có link Google Sheet.' });
+        try { const { rows } = await sheetCall(sheetConf(), 'list'); await store.refresh(); return send(200, { ok: true, message: `Đã nối Sheet, đang có ${rows.length} lịch.` }); }
+        catch (e) { return send(200, { ok: false, message: e.message }); }
       }
       if (path === '/api/admin/test-ai') {
         const c = llmConf();

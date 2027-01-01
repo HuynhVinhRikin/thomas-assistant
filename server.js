@@ -18,6 +18,7 @@ import * as lab from './lib/lab.js';
 import * as tuning from './lib/tuning.js';
 import { activeModel, setActiveModel, ensureActive } from './lib/model.js';
 import * as kb from './lib/knowledge.js';
+import * as tkb from './lib/tenant-kb.js';
 import * as intent from './lib/intent.js';
 import { presetList } from './lib/intent-presets.js';
 import { resolveDomain, domainList, DomainError, withDomainSystem, DOMAINS, CORE_PROMPT } from './lib/domains.js';
@@ -136,6 +137,9 @@ async function completeChat(req, res, k, t0, mk) {
   if (dom) { const m0 = mk; mk = (extra) => m0({ domain: dom.id, ...extra }); }
   const md = resolveMode(body, new URL(req.url, 'http://x').searchParams, body.messages);
   body.messages = md.messages;
+  const asked = aux || !Array.isArray(body.messages) ? null : body.messages.at(-1);
+  const kbBlock = typeof asked?.content === 'string' ? tkb.block(k.id, asked.content) : '';
+  if (kbBlock) body.messages = [{ role: 'system', content: kbBlock }, ...body.messages];
   if (dom) body.messages = withDomainSystem(dom, body.messages); // lõi Thomas + luật ngành đứng đầu, hướng dẫn của khách nối sau
   const opts = { temperature: Math.min(Math.max(+body.temperature || 0.7, 0), 2), maxTokens: Math.min(Math.max(+body.max_tokens || 512, 1), 1024), think: md.think };
   const mode = md.think ? 'thinking' : 'fast';
@@ -222,7 +226,8 @@ async function pipelineChat(req, res, k, t0, mk, body, flow) {
   const msgs = (Array.isArray(body.messages) ? body.messages : []).filter((m) => m && typeof m.content === 'string');
   const last = msgs.at(-1);
   if (!last || last.role !== 'user' || !last.content.trim()) { mk({ stage: 'error', ms: Date.now() - t0, status: 400 }); return err(res, 400, 'invalid_messages', 'Message cuối phải là của user và không rỗng', CORS); }
-  const ctx = { head: pipelineHead(flow), system: msgs.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n').slice(0, 20000), history: msgs.slice(0, -1).filter((m) => m.role !== 'system').slice(-12) };
+  const kbBlock = isAuxPurpose(req) ? '' : tkb.block(k.id, last.content); // kiến thức admin nạp cho key này
+  const ctx = { head: pipelineHead(flow), system: [kbBlock, ...msgs.filter((m) => m.role === 'system').map((m) => m.content)].filter(Boolean).join('\n\n').slice(0, 20000), history: msgs.slice(0, -1).filter((m) => m.role !== 'system').slice(-12) };
   const ac = new AbortController();
   res.on('close', () => ac.abort());
   const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex'), created = Math.floor(Date.now() / 1000), model = flow.model;
@@ -247,7 +252,7 @@ async function pipelineChat(req, res, k, t0, mk, body, flow) {
     return err(res, 502, 'pipeline_empty', 'Pipeline không ra câu trả lời (các bước lỗi hoặc bị bỏ qua hết).', CORS);
   }
   // Nguồn hợp lệ cho số tiền: dữ liệu khách gửi (system, câu khách, tool) + câu chữ anh viết trong pipeline (luật, prompt, câu mẫu)
-  const g = moneyGuard.apply(raw, [...moneyGuard.sourcesOf(msgs), flow.rules || '', ...flow.columns.flat().flatMap((x) => [x.prompt || '', x.system || ''])], guard);
+  const g = moneyGuard.apply(raw, [...moneyGuard.sourcesOf(msgs), kbBlock, flow.rules || '', ...flow.columns.flat().flatMap((x) => [x.prompt || '', x.system || ''])], guard);
   const text = g.text;
   usage.record(k.id, { stage: 'llm', usage: u });
   const truncated = !!r.results[r.outputStep]?.truncated;
@@ -540,6 +545,20 @@ async function admin(req, res, pathname) {
     try { return json(res, 200, kb.setQuota(key.id, (await readJson(req)).quota)); }
     catch (e) { if (e instanceof kb.KbError) return err(res, e.status, e.code, e.message); throw e; }
   }
+  // Kiến thức lưu trên platform cho từng khách (khách không có CRM): admin nạp, xóa, thử xem câu hỏi lấy đoạn nào
+  const tk = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})\/knowledge(?:\/([a-f0-9]{8}))?$/);
+  if (tk) {
+    const key = keys.listKeys().find((k) => k.id === tk[1]);
+    if (!key) return err(res, 404, 'not_found', 'Không có key này');
+    try {
+      if (!tk[2] && m === 'GET') {
+        const q = new URL(req.url, 'http://x').searchParams.get('q');
+        return json(res, 200, { ...tkb.list(key.id), ...(q ? { picked: tkb.pick(key.id, q.slice(0, 500)) } : {}) });
+      }
+      if (!tk[2] && m === 'POST') return json(res, 200, tkb.add(key.id, await readJson(req, 256 * 1024)));
+      if (tk[2] && m === 'DELETE') return json(res, 200, tkb.remove(key.id, tk[2]));
+    } catch (e) { if (e instanceof tkb.TenantKbError) return err(res, e.status, e.code, e.message); throw e; }
+  }
   // Ý định: admin sửa bộ câu mẫu cho từng key, gõ thử, xem log
   if (pathname === '/api/admin/export' && m === 'GET') {
     const q = new URL(req.url, 'http://x').searchParams;
@@ -587,7 +606,7 @@ async function admin(req, res, pathname) {
     }
   }
   const del = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})$/);
-  if (del && m === 'DELETE') { if (!keys.revokeKey(del[1])) return err(res, 404, 'not_found', 'Không có key này'); turns.deleteKey(del[1]); return json(res, 200, { ok: true }); } // thu hồi key thì xóa luôn nội dung chat đã lưu
+  if (del && m === 'DELETE') { if (!keys.revokeKey(del[1])) return err(res, 404, 'not_found', 'Không có key này'); turns.deleteKey(del[1]); tkb.deleteKey(del[1]); return json(res, 200, { ok: true }); } // thu hồi key thì xóa luôn nội dung chat đã lưu
   return err(res, 404, 'not_found', 'Không tìm thấy');
 }
 

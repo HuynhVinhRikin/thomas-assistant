@@ -1,5 +1,7 @@
 // Lõi hội thoại, không phụ thuộc kênh: widget web gọi qua /api/chat, sau này Zalo gọi cùng hàm reply().
 import { addDays, fold, money, nowVN, parseDate, parsePhone, parseTime, toHHMM, toMin, viDate } from './text.js';
+import { randomUUID } from 'node:crypto';
+import { redact } from './turns.js';
 import { checkSlot, freeSlots, freeStaff, servicesOf, staffById, total } from './booking.js';
 
 const YES = /^(ok|oke|okay|okie|dung|dung roi|dong y|xac nhan|chot|duoc|u|uh|um|yes|co|vang|da)\b/;
@@ -52,7 +54,7 @@ function extractName(text, expecting) {
   return raw.replace(/(^| )\p{L}/gu, (c) => c.toUpperCase());
 }
 
-export function createChat({ shop, store, llm, clock = () => new Date() }) {
+export function createChat({ shop, store, llm, report, clock = () => new Date() }) {
   const sessions = new Map();
   const TTL = 2 * 3600_000;
 
@@ -192,7 +194,8 @@ export function createChat({ shop, store, llm, clock = () => new Date() }) {
     if (/^(hi|hello|alo|chao|xin chao|shop oi|tiem oi)\b/.test(t)) return out(`Dạ em chào chị/anh, em là trợ lý của ${shop.name}. Chị/anh cần xem giá hay đặt lịch ạ?`, ['Bảng giá', 'Đặt lịch', 'Địa chỉ']);
     if (/^(cam on|thanks|tks)\b/.test(t)) return out('Dạ không có chi ạ 🌸');
 
-    const ai = llm ? await llm(shop, s.history.concat({ role: 'user', content: noPhone }), id) : null;
+    const ai = llm ? await llm(shop, s.history.concat({ role: 'user', content: noPhone }), id, s.turn) : null;
+    if (ai) s.source = 'ai';
     const fallback = ai || `Dạ câu này em chưa rõ. Chị/anh gọi tiệm ${shop.phone} giúp em nha.`;
     return s.booking ? out(`${fallback}\n\n${nextStep(s, now).reply}`) : out(fallback, ['Bảng giá', 'Đặt lịch']);
   }
@@ -203,7 +206,13 @@ export function createChat({ shop, store, llm, clock = () => new Date() }) {
       // tin của cùng một khách xử lý lần lượt
       const run = (s.queue || Promise.resolve()).then(async () => {
         await store.refresh();
+        const started = Date.now();
+        const nameBefore = s.draft.name; // chốt lịch xong thì draft bị xóa, giữ lại để còn che tên
+        s.turn = randomUUID();
+        s.source = 'luat';
         const r = await handle(s, conversationId, message);
+        const name = s.draft.name || nameBefore;
+        void report?.({ conversation_id: conversationId, turn_id: s.turn, question: redact(message, name).slice(0, 2000), reply: redact(r.reply, name).slice(0, 2000), source: s.source, ms: Date.now() - started });
         // không đưa tên, SĐT vào lịch sử gửi cho model
         const safe = message.replace(/(?:\+?84|0)(?:[ .-]?\d){9}/g, '[số điện thoại]');
         s.history.push({ role: 'user', content: safe }, { role: 'assistant', content: r.reply.replace(/0\d{9}/g, '[số điện thoại]') });

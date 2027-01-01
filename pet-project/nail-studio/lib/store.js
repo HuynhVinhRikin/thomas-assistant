@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { dirname } from 'node:path';
 import { nowVN, parseDate, toHHMM, toMin } from './text.js';
+import { createSheet } from './sheet.js';
 import { ACTIVE, checkSlot, freeStaff, servicesOf, staffById, total } from './booking.js';
 
 /** Dòng chủ tiệm tự gõ trên Sheet (vd 5/1/2027, 9h) đưa về cùng một dạng. */
@@ -17,21 +18,14 @@ export function normalizeRow(r, today) {
  * Lịch hẹn. Google Sheet (nếu cấu hình) là nơi chủ tiệm xem và sửa; file local là bản sao
  * để Google chậm hoặc mất mạng thì khách vẫn đặt được, dòng chưa đẩy được sẽ đẩy lại sau.
  */
-export function createStore({ file, sheetUrl, sheetSecret, sheet = () => ({ url: sheetUrl, secret: sheetSecret }), fetchImpl = fetch, clock = () => new Date() }) {
+export function createStore({ file, sheetUrl, sheetSecret, sheet = () => ({ url: sheetUrl, secret: sheetSecret }), fetchImpl = fetch, keyFile, sheetCall = createSheet({ keyFile, fetchImpl }), clock = () => new Date() }) {
   let rows = [];
   try { rows = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   let chain = Promise.resolve();
   const serial = (fn) => { const run = chain.then(fn, fn); chain = run.catch(() => {}); return run; };
   const save = () => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file + '.tmp', JSON.stringify(rows, null, 1), { mode: 0o600 }); renameSync(file + '.tmp', file); };
 
-  async function call(action, payload = {}) {
-    const { url, secret } = sheet();
-    const res = await fetchImpl(url, { method: 'POST', redirect: 'follow', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ secret, action, ...payload }), signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`Sheet HTTP ${res.status}`);
-    const j = await res.json();
-    if (!j.ok) throw new Error(`Sheet: ${j.error}`);
-    return j;
-  }
+  const call = (action, payload) => sheetCall(sheet(), action, payload);
 
   async function push(b) {
     const { pending, ...row } = b;

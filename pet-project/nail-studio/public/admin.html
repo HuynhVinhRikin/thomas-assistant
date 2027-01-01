@@ -42,10 +42,15 @@ code{display:block;background:#f8eef0;border-radius:10px;padding:10px 12px;overf
     </section>
     <section>
       <h2>2. Google Sheet (lịch hẹn)</h2>
-      <p>Bước 1: bấm “Tạo mã bí mật”. Bước 2: “Sao chép mã script”, dán vào Sheet → Tiện ích mở rộng → Apps Script, chạy hàm <b>setup</b>. Bước 3: Triển khai → Ứng dụng web (Thực thi: Tôi, Truy cập: Bất kỳ ai), dán link vào ô dưới.</p>
-      <label>Mã bí mật<input name="SHEET_SECRET" autocomplete="off"></label>
-      <div class="row"><button type="button" class="ghost" id="gen">Tạo mã bí mật</button><button type="button" class="ghost" id="copy">Sao chép mã script</button><span id="copyMsg" role="status"></span></div>
-      <label>Link ứng dụng web<input name="SHEET_URL" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <p id="share" hidden>Chia sẻ file Sheet cho <b id="email"></b> (quyền Người chỉnh sửa), rồi dán link file vào ô dưới.</p>
+      <label>Link Google Sheet<input name="SHEET_URL" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+      <details><summary>Cách khác: dùng Apps Script</summary>
+        <div style="display:grid;gap:10px;margin-top:10px">
+        <p>Bấm “Tạo mã bí mật” và “Sao chép mã script”, dán vào Sheet → Tiện ích mở rộng → Apps Script, chạy <b>setup</b>, triển khai Ứng dụng web (Thực thi: Tôi, Truy cập: Bất kỳ ai), dán link …/exec vào ô Link ở trên.</p>
+        <label>Mã bí mật<input name="SHEET_SECRET" autocomplete="off"></label>
+        <div class="row"><button type="button" class="ghost" id="gen">Tạo mã bí mật</button><button type="button" class="ghost" id="copy">Sao chép mã script</button><span id="copyMsg" role="status"></span></div>
+        </div>
+      </details>
       <div class="row"><button type="button" class="ghost" data-test="sheet">Lưu và thử</button><span id="sheetMsg" role="status"></span></div>
     </section>
     <section>
@@ -79,7 +84,7 @@ async function save() { fill(await api('settings', Object.fromEntries(new FormDa
 $('embed').textContent = '<script src="' + location.origin + '/widget.js" async></' + 'script>';
 $('login').onsubmit = async (e) => {
   e.preventDefault(); password = $('pw').value;
-  try { const v = await api('settings'); script = v.script; fill(v); $('login').hidden = true; form.hidden = false; }
+  try { const v = await api('settings'); script = v.script; fill(v); if (v.serviceEmail) { $('email').textContent = v.serviceEmail; $('share').hidden = false; } $('login').hidden = true; form.hidden = false; }
   catch (err) { say('loginMsg', false, err.message); }
 };
 form.onsubmit = async (e) => { e.preventDefault(); try { await save(); say('saveMsg', true, 'Đã lưu, chạy ngay.'); } catch (err) { say('saveMsg', false, err.message); } };
