@@ -2,6 +2,9 @@
 
 ## 0.6.4
 - Xem chi tiết một phòng rồi nhắn "okie a đặt phòng này" / "đặt luôn": đặt đúng phòng vừa xem, không hỏi lại "chọn phòng nào" (ảnh chụp Bãi Dâu). Chỉ áp dụng cho lượt ngay sau; khách nêu phòng khác hoặc nguyên căn thì theo lời khách.
+- Test lần 2 trên live (có CRM): phòng khách chọn đã kín thì nói rõ "Bãi Dâu đã kín …", gợi ý phòng còn trống và hỏi đổi phòng, không mời đồng ý đặt phòng kín nữa.
+- Đặt nhiều phòng: tra lịch theo từng phòng, không báo nhầm "chưa thấy phòng nào trống phù hợp 4 khách".
+- "thứ 7 này có phòng không em" (một ngày): tra tạm 1 đêm và nói rõ đang xem 1 đêm, không để AI liệt kê danh sách phòng.
 - scripts/qa-local.ts không vào bản build (server không có tests/).
 
 ## 0.6.3

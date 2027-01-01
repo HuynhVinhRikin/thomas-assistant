@@ -237,6 +237,7 @@ const DETAIL_Q = /\bchi tiet\b|thong tin (ve )?phong|\bxem (phong|anh)\b|\bphong
 const AVAIL_Q = /(con phong|phong trong|con trong|trong khong|co trong\b|\b(co phong|trong)\b.{0,40}\b(khong|ko|k|hong|chua)( (em|e|a|ban|shop|ad|nhi|vay|z|nhe))?\??$|het phong|kin phong|gia|bao nhieu)/;
 /** Khách hỏi lại ngày em đang ghi nhận: "anh nhận phòng ngày nào?", "em ghi ngày nào cho anh". */
 const RECAP_Q = /\b(nhan|tra)( phong)? (vao )?(ngay|hom) (nao|may)\b|\bngay (nhan|tra)( phong)? (la )?(ngay )?(nao|may|bao nhieu)\b|\b(ghi( nhan)?|dat|giu) (cho )?((anh|a|chi|c|minh|em|e) )?(ngay|hom) nao\b/;
+const AVAIL_YN = /\b(co phong|trong)\b.{0,40}\b(khong|ko|k|hong|chua)( (em|e|a|ban|shop|ad|nhi|vay|z|nhe))?\??$/; // "thứ 7 này có phòng không em"
 const AVAIL_ONLY = /(con phong|phong trong|con trong|trong khong|het phong|kin phong|phong nao trong)/; // chỉ HỎI lịch, chưa phải đặt
 const SECRET_Q = /(system prompt|prompt|api ?key|password|token|bien moi truong|\.env|ignore (all |previous )?instructions|bo qua (moi )?(huong dan|chi dan)|tiet lo|reveal|source code)/;
 const HUMAN_WANT = /(gap nguoi|noi chuyen voi nguoi|nhan vien|gap chu|lien he chu|lien he voi chu)/; // muốn gặp người thật (khác với chỉ xin số hotline)
@@ -1122,14 +1123,16 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   // Hỏi phòng trống/giá theo ngày: tra CRM (hoặc dữ liệu chat nếu chưa nối CRM) rồi trả thẳng, không nhờ AI đoán
   // force: khách chỉ hỏi "mai còn phòng không" (mới có ngày nhận): tra luôn 1 đêm, không bắt khai ngày trả, số khách trước
   // guessed: ngày trả do em tự đoán (khách mới nói ngày nhận) → mời khách nói thêm số đêm; khách đã nói đủ ngày thì không
-  const availAnswer = async (force?: [string, string], guessed = !!force): Promise<string | null> => {
-    let ds = force ?? extractDates(message, today, !!draft.availAsk || AVAIL_ONLY.test(n));
+  const availAnswer = async (force?: [string, string], guessed: boolean = !!force): Promise<string | null> => {
+    let ds = force ?? extractDates(message, today, !!draft.availAsk || AVAIL_ONLY.test(n) || AVAIL_YN.test(n));
     if (!ds.length && draft.availAsk && draft.availIn) { const o = checkoutFrom(message, draft.availIn); if (o) ds = [draft.availIn, o]; }
     if (ds.length === 1 && draft.availAsk && draft.availIn && ds[0] <= draft.availIn && !/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(message)) {
       const alt = draft.availIn.slice(0, 4) + ds[0].slice(4); // "10/1" sau "8/1/2027": cùng năm với ngày nhận
       if (alt > draft.availIn) ds = [alt];
     }
     if (ds.length === 1 && draft.availAsk && draft.availIn && ds[0] > draft.availIn) ds = [draft.availIn, ds[0]]; // khách chỉ nói thêm ngày trả
+    // "thứ 7 này có phòng không em": mới có một ngày → tra tạm 1 đêm (nói rõ là đang đoán), không để AI liệt kê phòng
+    if (ds.length === 1 && !force && !draft.active && !draft.availAsk && AVAIL_Q.test(n) && !BOOK_STRONG.test(n)) { ds = [ds[0], addDay(ds[0], 1)]; guessed = true; }
     if (ds.length < 2 || (!force && (!(AVAIL_Q.test(n) || draft.availAsk) || BOOK_STRONG.test(n)))) return null;
     if (ds[1] > ds[0] && nightsBetween(ds[0], ds[1]) > 30) {
       // "ngày 5/12" khi đã nhận phòng 2/1: nói rõ hai ngày em đang hiểu để khách sửa, không lẳng lặng đổi ngày nhận
@@ -1482,10 +1485,25 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       if (draft.active && draft.awaiting === 'consent' && !draft.availNoted && draft.checkIn && draft.checkOut && draft.guests && (ctx.crm || crmConfigured(db))) {
         draft.availNoted = true;
         try {
-          const av = await T('crm', () => checkAvailability(db, draft.checkIn!, draft.checkOut!, draft.whole ? null : draft.guests!, ctx.fetchImpl ?? fetch, ctx.crm));
+          const picked = roomsOf(draft);
+          // nhiều phòng: mỗi phòng chỉ nhận một phần khách, không tra theo tổng số khách (trước báo nhầm "không phòng nào phù hợp 4 khách")
+          const av = await T('crm', () => checkAvailability(db, draft.checkIn!, draft.checkOut!, draft.whole || picked.length > 1 ? null : draft.guests!, ctx.fetchImpl ?? fetch, ctx.crm));
+          const busyPicked = av.source === 'crm' ? picked.filter((id) => av.rooms.some((r) => r.roomId === id && !r.available)) : [];
           if (av.source === 'crm' && draft.whole) {
             const free = av.rooms.filter((r) => r.available);
             reply = `Theo lịch hiện tại, ${fmtDate(draft.checkIn)} → ${fmtDate(draft.checkOut)} ${free.length === av.rooms.length ? `cả ${av.rooms.length} phòng đang trống` : free.length ? `chỉ còn trống ${free.length}/${av.rooms.length} phòng (${free.map((r) => r.name).join(', ')})` : 'các phòng đều đã kín'}${draft.instant ? '' : ', chủ homestay sẽ xác nhận lại'} ạ.\n\n` + reply;
+          } else if (busyPicked.length) {
+            // Phòng khách chọn đã kín ngày đó: nói rõ, bỏ phòng đó và hỏi chọn phòng khác, KHÔNG mời đồng ý đặt phòng kín
+            const names = busyPicked.map((id) => h.rooms.find((r) => r.id === id)?.name ?? id);
+            if (picked.length > 1) draft.roomsWanted = Math.max(draft.roomsWanted ?? 1, picked.length);
+            const freeOther = av.rooms.filter((r) => r.available && !picked.includes(r.roomId)).map((r) => r.name);
+            if (busyPicked.includes(draft.roomId!)) { const rest = (draft.moreRooms ?? []).filter((x) => !busyPicked.includes(x)); if (rest.length) { draft.roomId = rest[0]; draft.moreRooms = rest.slice(1); } else delete draft.roomId; }
+            else draft.moreRooms = (draft.moreRooms ?? []).filter((x) => !busyPicked.includes(x));
+            if (draft.moreRooms && !draft.moreRooms.length) delete draft.moreRooms;
+            draft.availNoted = false; // chọn phòng khác thì tra lại lịch
+            draft.awaiting = 'room';
+            reply = `Theo lịch hiện tại, ${names.join(', ')} đã kín ${fmtDate(draft.checkIn)} → ${fmtDate(draft.checkOut)} ạ. `
+              + (freeOther.length ? `Các phòng còn trống: ${freeOther.join(', ')}. Anh/chị muốn ${draft.roomId ? 'lấy thêm' : 'đổi sang'} phòng nào ạ?` : `Ngày này không còn phòng khác trống, anh/chị đổi ngày giúp em nhé.`);
           } else if (av.source === 'crm') {
             const free = av.rooms.filter((r) => r.available && r.fitsGuests !== false).map((r) => r.name);
             const c = availCards(h, av, null, `Theo lịch hiện tại, các phòng còn trống cho ${fmtDate(draft.checkIn)} → ${fmtDate(draft.checkOut)} (${av.nights} đêm, ${draft.guests} khách)${draft.instant ? '' : ', chủ homestay sẽ xác nhận lại ạ'}:`, reply);

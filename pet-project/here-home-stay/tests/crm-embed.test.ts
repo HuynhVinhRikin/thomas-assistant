@@ -125,3 +125,20 @@ test('CRMX-10 phòng vừa bị người khác lấy: không báo thành công, 
   assert.throws(() => createBooking(ctx, { ...args, contact: '0911222777' }), /không trống/);
   assert.equal((ctx.db.prepare('SELECT COUNT(*) n FROM bookings WHERE contact = ?').get('0911222777') as any).n, 0);
 });
+
+test('CRMX-LIVE2 test lần 2 trên live: phòng đã kín, đặt 2 phòng cho 4 khách, "thứ 7 này có phòng không"', async () => {
+  const k = await admin('POST', '/crm/api/admin/blocks', { room: 'BAI_DAU', from: '2027-04-08', to: '2027-04-10' });
+  assert.equal(k.status, 200, JSON.stringify(k.json));
+  let r = await say(ctx, null, 'đặt Bãi Dâu 08-10/04/2027 cho 2 người');
+  assert.match(r.reply, /Bãi Dâu đã kín/); assert.doesNotMatch(r.reply, /đồng ý để lại/);
+  assert.match(r.reply, /Bãi Trước/);
+  r = await say(ctx, r.conversationId, 'Bãi Trước');
+  assert.match(r.reply, /Bãi Trước/); assert.doesNotMatch(r.reply, /Bãi Dâu/);
+
+  r = await say(ctx, null, 'a muốn đặt Bãi Trước 12/4/2027 đến 14/4/2027 cho 4 người');
+  r = await say(ctx, r.conversationId, 'lấy thêm Bãi Dứa');
+  assert.doesNotMatch(r.reply, /chưa thấy phòng nào trống/); assert.match(r.reply, /Bãi Trước \+ Bãi Dứa/);
+
+  r = await say(ctx, null, 'thứ 7 này có phòng không em');
+  assert.match(r.source, /^(crm|avail_local)$/, r.reply); // đồng hồ test khác lịch CRM: chỉ cần tra lịch 1 đêm, không liệt kê phòng assert.match(r.reply, /Em đang xem 1 đêm/); assert.doesNotMatch(r.reply, /homestay có 4 phòng/);
+});
