@@ -1,5 +1,11 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.4.7
+- Trang mới "Luồng xử lý" (admin → Trợ lý AI): các luật trả lời của chat xếp theo thứ tự chạy (8 nhóm: bảo vệ, chuyển chủ nhà, đặt phòng/CRM, đơn đã đặt, lọc nhanh, dữ liệu, AI hiểu câu, AI viết). Mỗi luật có mô tả khi nào chạy, trả lời gì, số lượt, % và thời gian (trung bình, 95%) theo 24 giờ / 7 / 30 ngày, câu khách gần đây luật đó đã trả lời, liên kết sang Kịch bản cho phần sửa được. Ô "Thử một câu" chạy đúng luồng thật trên cuộc chat tạm (không tính lượt, không tạo đơn, xóa ngay) và tô luật đã trả lời.
+- Sửa hiểu ngày từ hội thoại thật: "ngày 5 anh trả" sau khi đã có ngày nhận là ngày trả (tra phòng luôn); chỉ kể số người khi đã có ngày nhận thì hỏi ngày trả, không hỏi lại "đi ngày nào"; ngày trả làm thành quá 30 đêm ("ngày 5/12") thì nói rõ hai ngày đang hiểu, không lẳng lặng đổi ngày nhận.
+- Hết kẹt "Ngày trả phòng phải sau ngày nhận phòng": nói rõ ngày nhận đang giữ; khách nhắn "nhận phòng ngày …" thì sửa ngày nhận kể cả khi đang chờ ngày trả.
+- Luật mới `draft_recap`: đang đặt hoặc vừa tra phòng mà khách hỏi "anh nhận phòng ngày nào?" thì đọc lại ngày nhận/trả/số khách đang giữ (trước đây bị hiểu là hỏi giờ nhận phòng).
+
 ## 0.4.6
 - Sửa ý định AI đoán bằng chữ thật trong câu khách: model nhỏ hay nhầm "giá"↔"giờ", "WC"↔"giường". Câu có chữ rõ mà AI bỏ sót (giá, WC, giường, view, cọc) thì thêm vào; AI đoán WC/giường/giờ nhận trả mà câu không có chữ liên quan thì bỏ.
 

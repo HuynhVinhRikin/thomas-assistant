@@ -1,6 +1,6 @@
 {
   "name": "homestay-chat-agent",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "private": true,
   "type": "module",
   "description": "Chat agent tối giản cho homestay nhỏ: trang chat, widget nhúng, REST API, admin.",

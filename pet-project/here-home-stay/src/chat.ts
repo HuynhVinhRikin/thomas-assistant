@@ -8,7 +8,7 @@ import type { SheetSync } from './sheets.js';
 import { HttpError, newId, normalize, nowISO, todayISO, type Clock } from './util.js';
 import { classifySmallTalk, spamReason, wordCount } from './intent.js';
 import { effectiveDailyLimit, getScripts } from './settings.js';
-import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, type AvailResult } from './availability.js';
+import { cancelBooking, checkAvailability, crmConfigured, isCancellable, lookupBookings, nightsBetween, type AvailResult } from './availability.js';
 import { canon, fixTypos, isOffTopic } from './text.js';
 import { answerRoomFacts } from './facts.js';
 import { understand, toCanonical, type Nlu } from './nlu.js';
@@ -109,7 +109,9 @@ export function checkoutFrom(text: string, checkIn: string): string | null {
   const nm = t.match(/\b(\d{1,2}|mot|hai|ba|bon|nam)\s*dem\b/);
   const add = (iso: string, k: number) => new Date(Date.parse(iso + 'T00:00:00Z') + k * 86_400_000).toISOString().slice(0, 10);
   if (nm) { const k = NUMW[nm[1]] ?? +nm[1]; if (k >= 1 && k <= 30) return add(checkIn, k); }
-  const dm = t.match(/\b(toi|den|tra phong|tra|qua)\s*(ngay\s*)?(\d{1,2})\b(?!\s*([\/\-.]\s*\d|thang|nguoi|khach|dem|h\b|gio|tr|k\b|trieu))/);
+  const dm = t.match(/\b(toi|den|tra phong|tra|qua)\s*(ngay\s*)?(\d{1,2})\b(?!\s*([\/\-.]\s*\d|thang|nguoi|khach|dem|h\b|gio|tr|k\b|trieu))/)
+    // "ngày 5 anh trả", "ngày 5 về": ngày đứng trước chữ trả
+    ?? t.match(/\b()()ngay\s*(\d{1,2})\s+(?:(?:anh|chi|em|minh|a|c|e|thi|se|moi|la)\s+){0,3}(?:tra|ve)\b/);
   if (dm) {
     const d = +dm[3]; if (d < 1 || d > 31) return null;
     let y = +checkIn.slice(0, 4), m = +checkIn.slice(5, 7);
@@ -211,6 +213,8 @@ const POLICY_Q = /(chinh sach|the nao|nhu the nao|co duoc|duoc khong|mat phi|hoa
 // Muốn xem lại đơn đã đặt: hỏi số điện thoại rồi tra
 const LOOKUP_Q = /(tra cuu|tra|kiem tra|xem lai|xem|check|tim)( lai)? (don|booking|phong da dat|thong tin dat)|(don|phong|booking) (cua (minh|toi|em|anh|chi|mk) )?(da|vua|hom truoc|hom qua) dat|\bma don\b|\bhr\d{3,}\b|(da|vua) dat (phong )?(roi|ben)/;
 const AVAIL_Q = /(con phong|phong trong|con trong|trong khong|het phong|kin phong|gia|bao nhieu)/;
+/** Khách hỏi lại ngày em đang ghi nhận: "anh nhận phòng ngày nào?", "em ghi ngày nào cho anh". */
+const RECAP_Q = /\b(nhan|tra)( phong)? (vao )?(ngay|hom) (nao|may)\b|\bngay (nhan|tra)( phong)? (la )?(ngay )?(nao|may|bao nhieu)\b|\b(ghi( nhan)?|dat|giu) (cho )?((anh|a|chi|c|minh|em|e) )?(ngay|hom) nao\b/;
 const AVAIL_ONLY = /(con phong|phong trong|con trong|trong khong|het phong|kin phong|phong nao trong)/; // chỉ HỎI lịch, chưa phải đặt
 const SECRET_Q = /(system prompt|prompt|api ?key|password|token|bien moi truong|\.env|ignore (all |previous )?instructions|bo qua (moi )?(huong dan|chi dan)|tiet lo|reveal|source code)/;
 const HUMAN_WANT = /(gap nguoi|noi chuyen voi nguoi|nhan vien|gap chu|lien he chu|lien he voi chu)/; // muốn gặp người thật (khác với chỉ xin số hotline)
@@ -649,11 +653,18 @@ function stepBooking(d: Draft, text: string, h: Homestay, today: string, clock: 
   else if (dates.length === 1 && !/\d/.test(n)) errors.push(`Dạ em ghi nhận ngày ${fmtDate(dates[0])} ạ.`);
   if (dates.length >= 2) { d.checkIn = dates[0]; d.checkOut = dates[1]; }
   else if (dates.length === 1) {
-    if (d.awaiting === 'checkOut' || (d.checkIn && !d.checkOut && d.awaiting !== 'checkIn')) d.checkOut = dates[0];
+    // Khách nói rõ "nhận phòng ngày …" thì đổi ngày nhận, kể cả khi em đang chờ ngày trả (để thoát khi em giữ nhầm ngày nhận)
+    const saysIn = /\bnhan( phong)?\b/.test(n) && !/\btra( phong)?\b/.test(n);
+    if (saysIn) { if (d.checkIn !== dates[0] && d.checkOut && d.checkOut <= dates[0]) d.checkOut = undefined; d.checkIn = dates[0]; }
+    else if (d.awaiting === 'checkOut' || (d.checkIn && !d.checkOut && d.awaiting !== 'checkIn')) d.checkOut = dates[0];
     else d.checkIn = dates[0];
   }
   if (d.checkIn && d.checkIn < today) { errors.push('Ngày nhận phòng đó đã qua rồi ạ.'); d.checkIn = undefined; }
-  if (d.checkIn && d.checkOut && d.checkOut <= d.checkIn) { errors.push('Ngày trả phòng phải sau ngày nhận phòng ạ.'); d.checkOut = undefined; }
+  if (d.checkIn && d.checkOut && d.checkOut <= d.checkIn) {
+    // Nói rõ ngày nhận em đang giữ và cách sửa, khỏi lặp mãi một câu
+    errors.push(`Dạ em đang ghi nhận nhận phòng ${fmtDate(d.checkIn)}, ngày trả ${fmtDate(d.checkOut)} lại không sau ngày nhận ạ. Nếu ngày nhận chưa đúng, anh/chị nhắn em "nhận phòng ngày …" để em sửa nhé.`);
+    d.checkOut = undefined;
+  }
   if (d.checkIn && d.checkOut && (Date.parse(d.checkOut) - Date.parse(d.checkIn)) / 86_400_000 > 30) {
     errors.push('Mỗi yêu cầu tối đa 30 đêm ạ.'); d.checkOut = undefined;
   }
@@ -723,7 +734,7 @@ export function quickRepliesFor(d: Draft): string[] {
   return ['Hủy đặt phòng'];
 }
 
-export interface ChatInput { conversationId?: string | null; message: string; /** Khách tự chọn thời gian chờ trước câu đệm (ms, 0 = tắt). Không gửi thì lấy theo Platform, rồi mặc định 5 giây. */ fillerAfterMs?: number | null }
+export interface ChatInput { conversationId?: string | null; message: string; /** Trang "Luồng xử lý" thử một câu: không tính lượt dùng, không báo Platform, không tạo yêu cầu đặt phòng. */ dryRun?: boolean; /** Khách tự chọn thời gian chờ trước câu đệm (ms, 0 = tắt). Không gửi thì lấy theo Platform, rồi mặc định 5 giây. */ fillerAfterMs?: number | null }
 
 export const FILLER_DEFAULT_MS = 5000;
 export const FILLER_DEFAULT_TEXT = 'Dạ anh/chị đợi em một chút nhé, em đang xem ạ.';
@@ -769,7 +780,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
 
   const userMsgId = Number(db.prepare('INSERT INTO messages(conversation_id, role, content, created_at) VALUES(?,?,?,?)').run(convId, 'user', message, ts).lastInsertRowid);
   traceStore.enterWith({ conv: convId, turn: String(userMsgId) }); // từ đây mọi request gửi Platform mang mã hội thoại + lượt
-  bumpUsage(db, cfg, clock, 0, 0, 1);
+  if (!input.dryRun) bumpUsage(db, cfg, clock, 0, 0, 1);
 
   const t0 = Date.now();
   // Đo từng chặng để admin thấy chậm ở đâu: crm (lịch/đơn), retrieve (tìm đoạn liên quan, gồm embedding), llm (model), còn lại là code
@@ -903,6 +914,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       const kid = CHILD.test(normalize(message)) || /\b(be|chau)\b(?! boi)/.test(n);
       const capNote = cap && gSaid > cap ? ` Mỗi phòng bên em đang ghi tối đa ${cap} khách nên nhà mình có thể cần ${Math.ceil(gSaid / cap)} phòng${kid ? `, còn bé ở chung được không thì anh/chị hỏi chủ homestay${contactLine(h) ? ' qua ' + contactLine(h) : ''} giúp em` : ''} ạ.` : '';
       if (!draft.checkIn) draft.availAsk = true;
+      // Đã biết ngày nhận (khách nói ở câu trước): chỉ hỏi ngày trả, không hỏi lại "đi ngày nào"
+      if (draft.availIn) return `Dạ em ghi nhận nhà mình ${gSaid} người${kid ? ' (tính cả bé)' : ''}, nhận phòng ${fmtDate(draft.availIn)} ạ.${capNote} Anh/chị trả phòng ngày nào để em kiểm tra phòng trống nhé?`;
       return `Dạ em ghi nhận nhà mình ${gSaid} người${kid ? ' (tính cả bé)' : ''} ạ.${capNote} Anh/chị dự định đi ngày nào để em kiểm tra phòng trống nhé?`;
     }
     // Chưa đặt gì mà khách nói "chưa đồng ý / chỉ xem giá thôi / không đặt nữa": trấn an bằng câu có sẵn, không gọi AI
@@ -969,7 +982,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       const cached = ck ? cacheGetA(db, ck) : null;
       if (cached) { source = 'cache'; onDelta?.(cached); return cached; }
       const r = await T('llm', () => ctx.llm!.generate(system, hist, onDelta));
-      bumpUsage(db, cfg, clock, r.inputTokens, r.outputTokens);
+      if (!input.dryRun) bumpUsage(db, cfg, clock, r.inputTokens, r.outputTokens);
       const bare = /^chua co thong tin( xac nhan)?[.! ]*$/.test(normalize(r.text ?? '')); // model nhỏ hay chỉ lặp đúng cụm này
       const safe = r.text && !bare ? guardReply(r.text) : null;
       if (!safe || badMoney(h, safe)) { handoff = true; source = 'llm_guard'; return unk(); }
@@ -996,6 +1009,11 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     }
     if (ds.length === 1 && draft.availAsk && draft.availIn && ds[0] > draft.availIn) ds = [draft.availIn, ds[0]]; // khách chỉ nói thêm ngày trả
     if (ds.length < 2 || !(AVAIL_Q.test(n) || draft.availAsk) || BOOK_STRONG.test(n)) return null;
+    if (ds[1] > ds[0] && nightsBetween(ds[0], ds[1]) > 30) {
+      // "ngày 5/12" khi đã nhận phòng 2/1: nói rõ hai ngày em đang hiểu để khách sửa, không lẳng lặng đổi ngày nhận
+      source = 'avail_ask';
+      return `Dạ em đang hiểu là nhận phòng ${fmtDate(ds[0])}, trả phòng ${fmtDate(ds[1])} (${nightsBetween(ds[0], ds[1])} đêm), quá 30 đêm cho một yêu cầu ạ. Anh/chị xem lại giúp em ngày trả phòng nhé?`;
+    }
     delete draft.availAsk; delete draft.availIn;
     const g = extractGuests(message, false) ?? draft.guests ?? null;
     let av: AvailResult;
@@ -1165,6 +1183,15 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
     const c = contactLine(h);
     if (COMPLAIN_Q.test(n)) reply = `Dạ em xin lỗi vì trải nghiệm chưa tốt của anh/chị ạ. Em đã ghi nhận để chủ homestay xử lý, anh/chị liên hệ trực tiếp${c ? ' qua ' + c : ''} để được hỗ trợ nhanh nhất nhé.`;
     else { draft.lookup = 1; reply = `Dạ đổi ngày, đổi phòng hoặc hủy đơn đã đặt thì chủ homestay sẽ hỗ trợ trực tiếp${c ? ' qua ' + c : ''} ạ. Anh/chị gửi em số điện thoại đã đặt, em tra đơn giúp trước để chủ nắm nhé?`; }
+  } else if ((draft.active || draft.availIn || draft.checkIn) && RECAP_Q.test(n) && !/\b(may gio|gio nao|gio)\b/.test(n)) {
+    // Đang đặt mà khách hỏi lại "anh nhận phòng ngày nào?": đọc lại ngày em đang giữ (không nhầm sang giờ nhận phòng)
+    source = 'draft_recap';
+    const ci = draft.checkIn ?? draft.availIn;
+    const room = draft.whole ? 'thuê nguyên căn' : draft.roomId ? h.rooms.find((r) => r.id === draft.roomId)?.name : null;
+    const held = [ci ? `nhận phòng ${fmtDate(ci)}` : '', draft.checkOut ? `trả phòng ${fmtDate(draft.checkOut)}` : '', draft.guests ? `${draft.guests} khách` : '', room ?? ''].filter(Boolean);
+    reply = held.length ? `Dạ em đang ghi nhận: ${held.join(', ')} ạ.` : 'Dạ em chưa ghi nhận ngày nào ạ.';
+    const next = draft.active ? nextPrompt(draft, h) : draft.checkOut ? 'Anh/chị muốn đặt phòng nào ạ?' : 'Anh/chị trả phòng ngày nào để em kiểm tra phòng trống nhé?';
+    reply += ` Chưa đúng thì anh/chị nhắn em "nhận phòng ngày …" để em sửa nhé. ${next}`;
   } else if (!draft.active && (pre = await availAnswer()) !== null) {
     reply = pre;
   } else {
@@ -1214,6 +1241,8 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
       } else if (step.paused) {
         draft.active = false; draft.awaiting = null; delete draft.availNoted;
         reply = step.paused;
+      } else if (step.ready && input.dryRun) {
+        reply = '(Thử) Tới bước này trợ lý sẽ tạo yêu cầu đặt phòng.';
       } else if (step.ready) {
         try {
           const { booking } = createBooking(ctx, {
@@ -1285,7 +1314,7 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
   const ins = db.prepare('INSERT INTO messages(conversation_id, role, content, created_at, source, ms, timings) VALUES(?,?,?,?,?,?,?)').run(convId, 'assistant', reply, ts2, source, ms, JSON.stringify({ ...tm, code: Math.max(0, ms - Object.values(tm).reduce((a, b) => a + b, 0)) }));
   const asstId = Number(ins.lastInsertRowid);
   void intentP.then((it) => { if (it) try { db.prepare('UPDATE messages SET intent = ? WHERE id = ?').run(JSON.stringify(it), asstId); } catch { /* phiên đã bị xóa */ } });
-  void reportTurn(cfg, { conversation_id: convId, turn_id: String(userMsgId), question: message, reply, source, ms, admin_url: `${cfg.appOrigin}/admin.html#ai:chats`, info: customerLine(customerInfo(draft, h)) || undefined }, ctx.fetchImpl ?? fetch);
+  if (!input.dryRun) void reportTurn(cfg, { conversation_id: convId, turn_id: String(userMsgId), question: message, reply, source, ms, admin_url: `${cfg.appOrigin}/admin.html#ai:chats`, info: customerLine(customerInfo(draft, h)) || undefined }, ctx.fetchImpl ?? fetch);
   db.prepare('UPDATE conversations SET state = ?, draft = ?, last_booking_id = ?, msg_count = msg_count + 2, updated_at = ? WHERE id = ?')
     .run(state, JSON.stringify(draft), lastBooking, ts2, convId);
   if (humanRequested) db.prepare('UPDATE conversations SET human_requested_at = ? WHERE id = ?').run(ts2, convId);

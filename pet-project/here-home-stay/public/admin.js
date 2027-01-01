@@ -41,6 +41,7 @@
     ['calendar', 'Lịch phòng', 'Các yêu cầu đặt phòng theo từng phòng và ngày. Bấm vào thanh để xem chi tiết. Đây là yêu cầu, chưa phải phòng đã xác nhận.'],
     ['bookings', 'Yêu cầu đặt phòng', 'Các yêu cầu khách gửi qua chat, chờ chủ nhà xác nhận. Hệ thống không tự xác nhận phòng.'],
     ['chats', 'Hội thoại', 'Khách hỏi gì, tầng nào trả lời (code hay AI) và mất bao lâu. Dùng để sửa kịch bản.'],
+    ['rules', 'Luồng xử lý', 'Câu khách đi qua các nhóm luật từ trên xuống, luật đầu tiên khớp sẽ trả lời; không luật nào khớp mới gọi AI. Số liệu lấy từ hội thoại thật.'],
     ['scripts', 'Kịch bản', 'Câu trả lời có sẵn cho chào hỏi/cảm ơn/spam, dặn thêm cho AI, và bật tắt việc bỏ qua AI.'],
     ['llm', 'Chế độ AI', 'Chọn trả lời nhanh hay suy nghĩ kỹ, đổi model và thử tốc độ ngay, không cần vào server.'],
     ['crm', 'Kết nối CRM', 'Nối CRM của homestay để chat và admin xem phòng trống theo lịch thật.'],
@@ -250,6 +251,91 @@
         card('Lịch sử chat', reBtn, chips, inbox, el('p', { class: 'hint' }, 'Mọi cuộc chat được lưu lại. "Phân tích lại" đọc lại toàn bộ chat để đánh dấu khách đi đến đâu (đặt phòng, bỏ dở, im lặng…) và tìm lỗi. Bấm một cuộc chat bên trái để xem toàn bộ tin nhắn.')),
         card('Tầng nào đang trả lời khách (7 ngày)', null, byTbl, el('p', { class: 'hint' }, 'Tầng "code/dữ liệu" trả lời trong vài mili giây và không tốn AI. Càng nhiều càng nhanh, càng rẻ.')),
         card('Câu hỏi hay phải gọi AI nhất', null, top, el('p', { class: 'hint' }, 'Nếu thấy một câu lặp lại nhiều, hãy thêm vào "Câu hỏi thường gặp" để lần sau trả lời ngay.')));
+    },
+
+    async rules() {
+      const KIND = { code: ['Code', 'k-code'], tool: ['Gọi CRM', 'k-tool'], ai: ['AI', 'k-ai'] };
+      let days = 7, rep = null, hit = null;
+      const ms = (v) => (v == null ? '—' : v >= 1000 ? (v / 1000).toFixed(1) + ' s' : v + ' ms');
+      const body = el('div');
+      const periods = el('span', { class: 'seg' });
+      const drawPeriods = () => periods.replaceChildren(...[[1, '24 giờ'], [7, '7 ngày'], [30, '30 ngày']].map(([d, l]) => el('button', { class: 'btn sm' + (d === days ? ' main' : ''), onclick: () => { days = d; load(); } }, l)));
+      // Thử một câu: chạy đúng luồng thật trên cuộc chat tạm, tô sáng luật đã trả lời
+      const tIn = el('input', { placeholder: 'Gõ câu khách, vd: mốt anh trả anh đi 2 nười' });
+      const tOut = el('div', { class: 'muted' });
+      const runTest = async () => {
+        if (!tIn.value.trim()) return;
+        tOut.replaceChildren('Đang chạy thử…');
+        try {
+          const r = await api('/admin/rules/test', 'POST', { message: tIn.value.trim() });
+          hit = r.source; draw();
+          const rule = rep?.stages.flatMap((s) => s.rules).find((x) => x.id === r.source);
+          const st = r.timings ? Object.entries(r.timings).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${ms(v)}`).join(' · ') : '';
+          tOut.replaceChildren(
+            el('div', {}, el('b', {}, rule ? rule.name : r.source), ' ', el('span', { class: 'pill' }, r.source), ' · ', ms(r.ms), st ? ' (' + st + ')' : ''),
+            el('div', { class: 'rl-reply' }, r.reply),
+            el('p', { class: 'hint' }, 'Thử trên một cuộc chat tạm rồi xóa: không tính lượt dùng, không tạo đơn. Chỉ thử một câu riêng lẻ, không nhớ các câu trước.'));
+          body.querySelector('.rl-hit')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        } catch (e) { tOut.replaceChildren(el('span', { class: 'err' }, e.message)); }
+      };
+      tIn.onkeydown = (e) => { if (e.key === 'Enter') runTest(); };
+      const samples = async (rule, box) => {
+        box.replaceChildren('Đang tải…');
+        try {
+          const { samples: xs } = await api(`/admin/rules/${encodeURIComponent(rule.id)}/samples?days=${days}`);
+          box.replaceChildren(xs.length ? el('table', { class: 'rl-samples' }, el('tr', {}, el('th', {}, 'Lúc'), el('th', {}, 'Khách hỏi'), el('th', {}, 'Trợ lý trả lời'), el('th', {}, 'Thời gian')),
+            ...xs.map((x) => el('tr', {}, el('td', {}, new Date(x.at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })), el('td', {}, x.question || '—'), el('td', {}, x.reply.length > 220 ? x.reply.slice(0, 220) + '…' : x.reply), el('td', {}, ms(x.ms)))))
+            : el('p', { class: 'hint' }, 'Chưa có câu nào trong khoảng thời gian này.'));
+        } catch (e) { box.replaceChildren(el('span', { class: 'err' }, e.message)); }
+      };
+      const ruleCard = (r) => {
+        const off = r.toggle && rep.routing && rep.routing[r.toggle] === false;
+        const more = el('div', { class: 'rl-more', hidden: true });
+        const c = el('div', { class: 'rl-rule' + (r.id === hit ? ' rl-hit' : '') + (off ? ' rl-off' : '') },
+          el('div', { class: 'rl-top' },
+            el('b', {}, r.name), el('span', { class: 'pill ' + KIND[r.kind][1] }, KIND[r.kind][0]),
+            off ? el('span', { class: 'pill' }, 'đang tắt') : '',
+            el('span', { class: 'rl-n' }, r.n ? `${r.n} lượt · ${r.pct}%` : 'chưa có lượt')),
+          el('div', { class: 'rl-bar' }, el('i', { style: `width:${Math.min(100, r.pct * 2)}%` })),
+          el('div', { class: 'rl-when' }, r.when),
+          el('div', { class: 'rl-meta' }, r.n ? `trung bình ${ms(r.avgMs)} · 95% dưới ${ms(r.p95Ms)}` : '', el('code', {}, r.id)),
+          more);
+        c.onclick = (e) => {
+          if (e.target.closest('.rl-more')) return;
+          more.hidden = !more.hidden;
+          if (more.hidden) return;
+          const box = el('div');
+          more.replaceChildren(
+            r.example ? el('p', {}, el('span', { class: 'hint' }, 'Ví dụ câu khách: '), '“' + r.example + '”') : '',
+            el('p', {}, el('span', { class: 'hint' }, 'Trả lời bằng: '), r.reply),
+            r.toggle || r.script ? el('p', {}, el('span', { class: 'hint' }, r.toggle ? 'Bật/tắt và sửa câu trả lời ở ' : 'Sửa câu trả lời ở '), el('button', { class: 'btn sm', onclick: () => show('scripts') }, 'Kịch bản →')) : '',
+            el('h4', {}, 'Câu khách gần đây luật này đã trả lời'), box);
+          samples(r, box);
+        };
+        return c;
+      };
+      const draw = () => {
+        if (!rep) return;
+        const kp = (l, v, sub) => el('div', { class: 'kpi' }, el('span', {}, l), el('b', {}, v), sub ? el('span', {}, sub) : '');
+        body.replaceChildren(
+          el('div', { class: 'kpis' },
+            kp('Câu trả lời', String(rep.total), days === 1 ? '24 giờ qua' : `${days} ngày qua`),
+            kp('Code trả lời', rep.codePct == null ? '—' : rep.codePct + '%', 'không tốn AI'),
+            kp('Phải qua AI', rep.aiPct == null ? '—' : rep.aiPct + '%', 'gồm AI hiểu câu và AI viết')),
+          card('Thử một câu', null, el('div', { class: 'rl-test' }, tIn, el('button', { class: 'btn main', onclick: runTest }, 'Chạy thử')), tOut),
+          ...rep.stages.map((s, i) => el('div', { class: 'rl-stage' },
+            el('div', { class: 'rl-sh' }, el('span', { class: 'rl-no' }, String(i + 1)), el('div', {}, el('h3', {}, s.name, el('span', { class: 'rl-sn' }, s.n ? ` · ${s.n} lượt` : '')), el('p', { class: 'hint' }, s.desc))),
+            el('div', { class: 'rl-rules' }, ...s.rules.map(ruleCard)),
+            i < rep.stages.length - 1 ? el('div', { class: 'rl-arrow' }, '↓ không khớp thì xuống nhóm dưới') : '')),
+          rep.other.length ? card('Mã khác chưa có mô tả', null, el('p', { class: 'hint' }, 'Câu trả lời ghi bằng mã cũ hoặc mã mới chưa có trong danh mục: ' + rep.other.map((o) => `${o.id} (${o.n})`).join(', '))) : '');
+      };
+      const load = async () => {
+        drawPeriods();
+        try { rep = await api('/admin/rules?days=' + days); draw(); } catch (e) { flash(e.message, false); }
+      };
+      setActs(periods);
+      tab.replaceChildren(body);
+      await load();
     },
 
     async scripts() {

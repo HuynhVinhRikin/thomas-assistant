@@ -21,7 +21,7 @@ const toast=(t,bad)=>{const d=h("div",{class:bad?"bad":""},t);$("toast").append(
 async function act(fn,ok){try{await fn();ok&&toast(ok);await load()}catch(e){toast(e.message,1)}}
 const room=id=>D.rooms.find(r=>r.id===id)?.name||id;
 
-const PAGES=[["Vận hành"],["home","Tổng quan","i-home"],["desk","Đến & đi","i-desk"],["cal","Lịch phòng","i-cal"],["Đặt chỗ"],["bk","Đơn đặt phòng","i-bk"],["guests","Khách hàng","i-guest"],["req","Yêu cầu của khách","i-fb"],["Quản lý"],["rooms","Phòng & giá","i-hk"],["rep","Báo cáo","i-rep"],["set","Chính sách & cài đặt","i-set"],["log","Nhật ký hoạt động","i-log"],["Trợ lý AI"],["ai:chats","Hội thoại","i-chat"],["ai:scripts","Kịch bản","i-script"],["ai:llm","Chế độ AI","i-spark"],["ai:kb","Knowledge base","i-book"],["ai:widget","Giao diện chat","i-theme"],["ai:faq","Câu hỏi thường gặp","i-q"],["ai:embed","Nhúng & tích hợp","i-code"]];
+const PAGES=[["Vận hành"],["home","Tổng quan","i-home"],["desk","Đến & đi","i-desk"],["cal","Lịch phòng","i-cal"],["Đặt chỗ"],["bk","Đơn đặt phòng","i-bk"],["guests","Khách hàng","i-guest"],["req","Yêu cầu của khách","i-fb"],["Quản lý"],["rooms","Phòng & giá","i-hk"],["rep","Báo cáo","i-rep"],["set","Chính sách & cài đặt","i-set"],["log","Nhật ký hoạt động","i-log"],["Trợ lý AI"],["ai:chats","Hội thoại","i-chat"],["ai:rules","Luồng xử lý","i-flow"],["ai:scripts","Kịch bản","i-script"],["ai:llm","Chế độ AI","i-spark"],["ai:kb","Knowledge base","i-book"],["ai:widget","Giao diện chat","i-theme"],["ai:faq","Câu hỏi thường gặp","i-q"],["ai:embed","Nhúng & tích hợp","i-code"]];
 function navDraw(){
   const t=D.today,arr=D.bookings.filter(b=>["pending","confirmed"].includes(b.status_code)&&b.check_in==t).length,dep=D.bookings.filter(b=>b.status_code=="checked_in"&&b.check_out<=t).length;
   const cnt={desk:arr+dep,bk:D.bookings.filter(b=>b.status_code=="pending").length,req:D.requests.filter(r=>r.status_code=="new").length};
@@ -44,7 +44,7 @@ async function load(){
   }catch(e){$("live").textContent="Mất kết nối";$("agent").classList.add("off");console.error(e)}
 }
 function go(p){page=p;history.replaceState(null,"",location.pathname+"#"+p);lastSig="";render(true);scrollTo(0,0)}
-const AI={chats:"Khách hỏi gì, tầng nào trả lời (code hay AI) và mất bao lâu. Dùng để sửa kịch bản.",scripts:"Câu trả lời có sẵn, dặn thêm cho AI, bật tắt việc bỏ qua AI.",llm:"Chọn trả lời nhanh hay suy nghĩ kỹ, đổi model và thử tốc độ ngay.",kb:"Cập nhật tri thức cho trợ lý.",widget:"Màu sắc, vị trí và lời chào của khung chat trên website.",faq:"Trợ lý ưu tiên trả lời từ các câu này.",embed:"Mã nhúng website, API, webhook và mức dùng hôm nay."};
+const AI={chats:"Khách hỏi gì, tầng nào trả lời (code hay AI) và mất bao lâu. Dùng để sửa kịch bản.",rules:"Câu khách đi qua các nhóm luật từ trên xuống, luật đầu tiên khớp sẽ trả lời; không khớp mới gọi AI. Số liệu lấy từ hội thoại thật.",scripts:"Câu trả lời có sẵn, dặn thêm cho AI, bật tắt việc bỏ qua AI.",llm:"Chọn trả lời nhanh hay suy nghĩ kỹ, đổi model và thử tốc độ ngay.",kb:"Cập nhật tri thức cho trợ lý.",widget:"Màu sắc, vị trí và lời chào của khung chat trên website.",faq:"Trợ lý ưu tiên trả lời từ các câu này.",embed:"Mã nhúng website, API, webhook và mức dùng hôm nay."};
 let aiShown=null;
 function aiPage(tab){aiShown=page;return h("iframe",{class:"aiframe",src:"/chat-admin.html?embed=1#"+tab,title:"Trợ lý AI"})}
 function render(force){

@@ -16,6 +16,7 @@ import { OUTCOME_LABEL, analyzeAll } from './analysis.js';
 import { CrmSchema, LimitsSchema, LlmSettingsSchema, PRESETS, getLlmSettings, saveLlmSettings, parseExtraBody, ScriptsSchema, effectiveDailyLimit, getCrm, getLimits, getScripts, saveCrm, saveLimits, saveScripts } from './settings.js';
 import { assertSafeCrmUrl, checkAvailability, syncRoomsFromCrm, testCrm } from './availability.js';
 import { loadCrm } from './crm.js';
+import { rulesReport, ruleSamples } from './rules.js';
 import { dumpKnowledge, homestayDocs, kbChunks, kbQuota, kbStale, kbStatus, platformBase } from './kb.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
@@ -284,6 +285,21 @@ export function createApp(ctx: ChatCtx) {
     for (const r of iRows) { const it = JSON.parse(r.intent); const k = `${it.intent}|${it.level}|${r.source}`; const g = ig.get(k) ?? { intent: it.intent, level: it.level, source: r.source ?? 'cũ', n: 0 }; g.n++; ig.set(k, g); }
     const intents = { n: iRows.length, groups: [...ig.values()].sort((a, b) => b.n - a.n).slice(0, 30) };
     res.json({ days, total, llm, stages, intents, savedPercent: total ? Math.round(((total - llm) / total) * 100) : null, bySource, topLlm });
+  }));
+
+  // ---- Luồng xử lý: các luật trả lời theo thứ tự, số liệu thật, thử một câu ----
+  const sinceDays = (q: unknown) => new Date(clock.now().getTime() - Math.min(Math.max(Number(q) || 7, 1), 90) * 86_400_000).toISOString();
+  app.get('/api/admin/rules', requireAdmin, wrap((req, res) => res.json({ ...rulesReport(db, sinceDays(req.query.days)), routing: getScripts(db).routing })));
+  app.get('/api/admin/rules/:id/samples', requireAdmin, wrap((req, res) => res.json({ samples: ruleSamples(db, String(req.params.id).slice(0, 40), sinceDays(req.query.days)) })));
+  app.post('/api/admin/rules/test', requireAdmin, wrap(async (req, res) => {
+    const b = z.object({ message: z.string().min(1).max(cfg.maxMessageChars) }).safeParse(req.body);
+    if (!b.success) throw new HttpError(400, 'invalid_body', 'Nhập một câu để thử');
+    // Chạy đúng luồng thật trên một cuộc chat tạm (không tính lượt dùng, không báo Platform, không tạo đơn), đọc kết quả rồi xóa cuộc chat đó
+    const r = await handleChat(ctx, { message: b.data.message, dryRun: true });
+    const m = db.prepare("SELECT source, ms, timings FROM messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 1").get(r.conversationId) as { source: string; ms: number; timings: string | null } | undefined;
+    db.prepare('DELETE FROM messages WHERE conversation_id = ?').run(r.conversationId);
+    db.prepare('DELETE FROM conversations WHERE id = ?').run(r.conversationId);
+    res.json({ reply: r.reply, source: m?.source ?? r.source, ms: m?.ms ?? null, timings: m?.timings ? JSON.parse(m.timings) : null, handoff: !!r.handoff, cards: r.cards?.items.length ?? 0 });
   }));
 
   // ---- Kết nối CRM + kiểm tra phòng trống ----

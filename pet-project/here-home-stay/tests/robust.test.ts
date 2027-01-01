@@ -122,3 +122,49 @@ test('đang đặt phòng mà hỏi chính sách hủy: trả chính sách, khô
   r = await say(ctx, r.conversationId, 'chính sách hủy phòng thế nào?');
   assert.equal(r.state, 'collecting_booking'); assert.match(r.reply, /chính sách hủy/);
 });
+
+// Hồi quy từ hội thoại thật (02/01/2027): khách nói "ngày 5 anh trả", rồi "ngày 5/12", bot ghi đè ngày nhận và kẹt "Ngày trả phòng phải sau ngày nhận phòng"
+test('ngày: "ngày 5 anh trả" sau khi đã có ngày nhận là ngày trả, tra phòng luôn', async () => {
+  const { ctx, seen } = make();
+  let r: any = await say(ctx, null, 'okie mai còn phòng k e'); assert.equal(r.source, 'avail_ask');
+  r = await say(ctx, r.conversationId, 'anh đi 2 người ngày 5 anh trả');
+  assert.equal(r.source, 'avail_local'); assert.match(r.reply, /02\/06\/2026 → 05\/06\/2026 \(3 đêm, 2 khách\)/);
+  r = await say(ctx, r.conversationId, 'a nhận phòng ngày nào?');
+  assert.equal(r.source, 'draft_recap'); assert.match(r.reply, /nhận phòng 02\/06\/2026, trả phòng 05\/06\/2026, 2 khách/);
+  assert.doesNotMatch(r.reply, /14:00/);
+  assert.equal(seen.length, 0);
+});
+
+test('ngày: chỉ kể số người khi đã có ngày nhận thì hỏi ngày trả, không hỏi lại "đi ngày nào"', async () => {
+  const { ctx } = make();
+  let r: any = await say(ctx, null, 'okie mai còn phòng k e');
+  r = await say(ctx, r.conversationId, 'anh đi 2 người');
+  assert.equal(r.source, 'guests_noted'); assert.match(r.reply, /nhận phòng 02\/06\/2026/); assert.doesNotMatch(r.reply, /đi ngày nào/);
+  // "ngày 5/12" (quá 30 đêm): nói rõ hai ngày đang hiểu, không lẳng lặng đổi ngày nhận
+  r = await say(ctx, r.conversationId, 'ngày 5/12 e');
+  assert.equal(r.source, 'avail_ask'); assert.match(r.reply, /nhận phòng 02\/06\/2026, trả phòng 05\/12\/2026/);
+  r = await say(ctx, r.conversationId, 'ngày 5 anh trả');
+  assert.match(r.reply, /02\/06\/2026 → 05\/06\/2026/);
+});
+
+test('ngày: trả trước ngày nhận thì nói ngày nhận đang giữ; "nhận phòng ngày …" sửa được, không kẹt', async () => {
+  const { ctx } = make();
+  let r: any = await say(ctx, null, 'đặt phòng ngày 20/6');
+  r = await say(ctx, r.conversationId, '2 người');
+  r = await say(ctx, r.conversationId, '5/06');
+  assert.match(r.reply, /đang ghi nhận nhận phòng 20\/06\/2026/); assert.match(r.reply, /nhận phòng ngày …/);
+  r = await say(ctx, r.conversationId, 'nhận phòng ngày 3/6');
+  assert.match(r.reply, /trả phòng/);
+  r = await say(ctx, r.conversationId, '5/6');
+  assert.match(r.reply, /03\/06\/2026 → 05\/06\/2026, 2 khách/);
+});
+
+test('ngày: "trả ngày 5", "ngày 5 về" vẫn hiểu; "ngày 5/12 trả" không nhầm thành ngày 5', async () => {
+  const { checkoutFrom } = await import('../src/chat.js');
+  assert.equal(checkoutFrom('ngày 5 anh trả', '2026-06-02'), '2026-06-05');
+  assert.equal(checkoutFrom('ngay 5 ve', '2026-06-02'), '2026-06-05');
+  assert.equal(checkoutFrom('tra ngay 5', '2026-06-02'), '2026-06-05');
+  assert.equal(checkoutFrom('ngày 1 anh trả', '2026-06-02'), '2026-07-01');
+  assert.equal(checkoutFrom('ngày 5/12 anh trả', '2026-06-02'), null);
+  assert.equal(checkoutFrom('ngày 5 anh đi 2 người', '2026-06-02'), null);
+});
