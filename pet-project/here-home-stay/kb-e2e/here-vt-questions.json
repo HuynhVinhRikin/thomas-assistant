@@ -1,0 +1,245 @@
+{
+ "note": "Câu hỏi kiểu khách nhắn thật. expect: các id tài liệu được coi là đúng (chỉ cần một). Câu cuối: 'Bãi Sau' là tên bãi biển, không phải phòng.",
+ "questions": [
+  {
+   "q": "homestay ở đâu vậy shop",
+   "expect": [
+    "duong-di",
+    "tong-quan"
+   ]
+  },
+  {
+   "q": "dia chi o dau the ban",
+   "expect": [
+    "duong-di",
+    "tong-quan"
+   ]
+  },
+  {
+   "q": "đường vào nhà có dễ đi không, xe hơi vô được k",
+   "expect": [
+    "dau-xe",
+    "duong-di"
+   ]
+  },
+  {
+   "q": "có chỗ đậu ô tô 7 chỗ không",
+   "expect": [
+    "dau-xe"
+   ]
+  },
+  {
+   "q": "từ sài gòn xuống mất bao lâu",
+   "expect": [
+    "duong-di"
+   ]
+  },
+  {
+   "q": "có link google map không em",
+   "expect": [
+    "duong-di"
+   ]
+  },
+  {
+   "q": "cách biển bao xa, đi bộ ra biển được k",
+   "expect": [
+    "xung-quanh",
+    "khong-gian"
+   ]
+  },
+  {
+   "q": "gần đây có quán cafe nào ngắm hoàng hôn không",
+   "expect": [
+    "xung-quanh"
+   ]
+  },
+  {
+   "q": "xung quanh có gì chơi không",
+   "expect": [
+    "xung-quanh"
+   ]
+  },
+  {
+   "q": "nhà có view biển không",
+   "expect": [
+    "khong-gian"
+   ]
+  },
+  {
+   "q": "phòng nào nhìn thấy biển",
+   "expect": [
+    "khong-gian",
+    "phong-bai-dua"
+   ]
+  },
+  {
+   "q": "không gian nhà như thế nào",
+   "expect": [
+    "khong-gian"
+   ]
+  },
+  {
+   "q": "có máy giặt không",
+   "expect": [
+    "khong-gian",
+    "phong-bai-dua"
+   ]
+  },
+  {
+   "q": "có bếp nấu ăn được không",
+   "expect": [
+    "bep",
+    "khong-gian"
+   ]
+  },
+  {
+   "q": "giá phòng cuối tuần bao nhiêu",
+   "expect": [
+    "gia-phong"
+   ]
+  },
+  {
+   "q": "gia phong ngay thuong bn vay",
+   "expect": [
+    "gia-phong"
+   ]
+  },
+  {
+   "q": "tết có tăng giá không",
+   "expect": [
+    "gia-phong"
+   ]
+  },
+  {
+   "q": "đêm 30/4 giá bao nhiêu",
+   "expect": [
+    "gia-phong"
+   ]
+  },
+  {
+   "q": "ở 5 đêm có giảm giá không",
+   "expect": [
+    "gia-phong"
+   ]
+  },
+  {
+   "q": "phòng bãi dứa có gì",
+   "expect": [
+    "phong-bai-dua"
+   ]
+  },
+  {
+   "q": "phòng nào có máy chiếu xem phim",
+   "expect": [
+    "phong-bai-dua"
+   ]
+  },
+  {
+   "q": "phòng nào có bàn làm việc, mình cần làm remote",
+   "expect": [
+    "phong-bai-dua"
+   ]
+  },
+  {
+   "q": "bãi dứa có toilet riêng không",
+   "expect": [
+    "phong-bai-dua"
+   ]
+  },
+  {
+   "q": "phòng Bãi Sau có mấy giường",
+   "expect": [
+    "phong-bai-sau"
+   ]
+  },
+  {
+   "q": "phòng bãi trước ở được mấy người",
+   "expect": [
+    "phong-bai-truoc"
+   ]
+  },
+  {
+   "q": "phòng bãi dâu như nào",
+   "expect": [
+    "phong-bai-dau"
+   ]
+  },
+  {
+   "q": "nhóm 9 người thuê nguyên căn được không",
+   "expect": [
+    "nguyen-can"
+   ]
+  },
+  {
+   "q": "thuê cả nhà giá sao",
+   "expect": [
+    "nguyen-can"
+   ]
+  },
+  {
+   "q": "mấy giờ nhận phòng",
+   "expect": [
+    "chua-cong-bo"
+   ]
+  },
+  {
+   "q": "có cần cọc trước không",
+   "expect": [
+    "chua-cong-bo"
+   ]
+  },
+  {
+   "q": "hủy phòng có hoàn tiền không",
+   "expect": [
+    "chua-cong-bo"
+   ]
+  },
+  {
+   "q": "mang theo chó được không",
+   "expect": [
+    "chua-cong-bo"
+   ]
+  },
+  {
+   "q": "bé 5 tuổi có tính tiền không",
+   "expect": [
+    "chua-cong-bo"
+   ]
+  },
+  {
+   "q": "có ăn sáng không",
+   "expect": [
+    "chua-cong-bo"
+   ]
+  },
+  {
+   "q": "thêm 1 người có phụ thu không",
+   "expect": [
+    "chua-cong-bo"
+   ]
+  },
+  {
+   "q": "số hotline của chủ nhà là gì",
+   "expect": [
+    "tong-quan",
+    "chua-cong-bo"
+   ]
+  },
+  {
+   "q": "có instagram không xem ảnh phòng",
+   "expect": [
+    "tong-quan",
+    "phong-bai-truoc",
+    "phong-bai-sau",
+    "phong-bai-dau"
+   ]
+  },
+  {
+   "q": "bãi sau có đông khách du lịch không",
+   "expect": [
+    "xung-quanh",
+    "tong-quan"
+   ]
+  }
+ ]
+}
