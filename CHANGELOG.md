@@ -1,5 +1,8 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.11.1
+- Tab Pipeline: mẫu mở ra mà chưa lưu giờ ghi "chưa lưu · bấm Lưu để bắt đầu bán", thay cho nhãn sai "đang bán · phiên bản undefined" (CSS của nhãn đè thuộc tính hidden).
+
 ## 1.11.0
 - **Model trả lời khách (Tổng quan):** chọn một pipeline đã xuất bản làm model mặc định. Request không ghi model, hoặc ghi tên model thường (không phải `thomas-xxx`), sẽ chạy qua pipeline này. Để trống thì gọi thẳng model nền như trước. Lưu ở `data/default-model.json`.
 - **Gán model cho từng API key (tab Khách hàng):** key đã gán thì luôn chạy đúng model đó, khách ghi model gì cũng vậy. Không xóa được pipeline đang là model mặc định hoặc đang gán cho khách.

@@ -30,6 +30,7 @@
   .btn.primary{background:var(--accent);color:#0b0d12;border-color:var(--accent)}
   .btn:hover:not(:disabled){transform:translateY(-1px)}.btn:disabled{opacity:.5;cursor:not-allowed}
   .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line)}
+  .badge[hidden]{display:none}
   .ok{color:var(--ok);border-color:var(--ok)}.bad{color:var(--bad);border-color:var(--bad)}.warn{color:var(--accent2);border-color:var(--accent2)}
   .bar{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:12px 0 6px}
   .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .4s}
@@ -1301,7 +1302,7 @@ function flModelSelect(step) {
 function flRender() {
   const f = fl.flow; $('flName').value = f.name || ''; $('flHint').textContent = f.hint || '';
   $('flModel').value = f.model || ''; $('flModelEx').textContent = f.model || 'thomas-…'; $('flPub').checked = !!f.published; $('flDesc').value = f.description || ''; $('flRules').value = f.rules || '';
-  const ver = $('flVer'); ver.hidden = !f.id; ver.textContent = f.published ? 'đang bán · phiên bản ' + f.version : 'chưa xuất bản' + (f.version ? ' · phiên bản ' + f.version : ''); ver.className = 'badge ' + (f.published ? 'ok' : '');
+  const ver = $('flVer'); ver.hidden = false; ver.textContent = !f.id ? (f.published ? 'chưa lưu · bấm Lưu để bắt đầu bán' : 'chưa lưu') : f.published ? 'đang bán · phiên bản ' + f.version : 'chưa xuất bản' + (f.version ? ' · phiên bản ' + f.version : ''); ver.className = 'badge ' + (f.id && f.published ? 'ok' : '');
   const out = $('flOutput'); out.replaceChildren(el('option', { value: '', textContent: 'bước cuối đã chạy' }));
   flSteps().forEach((s) => out.append(el('option', { value: s.id, textContent: s.name ? s.name + ' (' + s.id + ')' : s.id })));
   out.value = f.output || '';
