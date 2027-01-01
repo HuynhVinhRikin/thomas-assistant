@@ -142,3 +142,11 @@ test('CRMX-LIVE2 test lần 2 trên live: phòng đã kín, đặt 2 phòng cho 
   r = await say(ctx, null, 'thứ 7 này có phòng không em');
   assert.match(r.source, /^(crm|avail_local)$/, r.reply); // đồng hồ test khác lịch CRM: chỉ cần tra lịch 1 đêm, không liệt kê phòng assert.match(r.reply, /Em đang xem 1 đêm/); assert.doesNotMatch(r.reply, /homestay có 4 phòng/);
 });
+
+test('CRMX-PICKED đã chọn Bãi Dâu và phòng còn trống: chỉ báo Bãi Dâu còn trống, không chèn thẻ các phòng khác', async () => {
+  let r = await say(ctx, null, 'Đặt phòng Bãi Dâu');
+  r = await say(ctx, r.conversationId, '2 khách');
+  r = await say(ctx, r.conversationId, '20/5/2027 đến 21/5/2027');
+  assert.match(r.reply, /Bãi Dâu còn trống/); assert.doesNotMatch(r.reply, /các phòng còn trống/);
+  assert.ok(!r.cards, 'không có thẻ phòng');
+});

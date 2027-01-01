@@ -3,6 +3,7 @@
 ## 0.6.5
 - Xem chi tiết Bãi Dâu rồi "a chọn phòng nà" / "lấy phòng này" / "phòng đó nha e": đặt đúng phòng vừa xem, nói rõ "em ghi nhận phòng Bãi Dâu" (ảnh admin: câu này rơi xuống AI 6,8 giây, AI còn xin tên + SĐT).
 - Chặn ở lớp đầu ra: AI tự xin tên/SĐT/Zalo thì không gửi câu đó (chỉ luồng đặt phòng được hỏi, sau khi khách đồng ý).
+- Đã chọn phòng (vd Bãi Dâu) mà phòng còn trống: chỉ báo "Bãi Dâu còn trống …", không chèn thẻ các phòng khác kèm nút "Đặt ngay" trước câu tóm tắt (ảnh chụp widget).
 - "Mốt a về" trúng đúng ngày em vừa tạm tính: xác nhận ngắn, không in lại cả bảng phòng trống.
 
 ## 0.6.4
