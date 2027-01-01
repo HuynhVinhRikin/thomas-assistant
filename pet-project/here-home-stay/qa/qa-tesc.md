@@ -2,7 +2,8 @@ HERE AI Agent — Regression Benchmark v1
 Bộ 28 test case cố định dùng để benchmark tất cả các bản build tiếp theo.
 
 Kết quả gần nhất (28 case gốc): 28 Pass / 0 Fail — 100% (retest 02/01/2027 trên live 0.6.4). Lần trước: 18/10 — 64,3%.
-Bộ mở rộng R01–R20 (mục 4): 15 Pass, 2 Fail, 2 Pass một phần, 1 thiếu dữ liệu trên live 0.6.5. Các lỗi đã sửa ở 0.6.6, chờ deploy rồi retest.
+Bộ mở rộng R01–R20 (mục 4): 15 Pass, 2 Fail, 2 Pass một phần, 1 thiếu dữ liệu trên live 0.6.5; đã sửa ở 0.6.6.
+Retest đủ bộ benchmark v2 trên live 0.6.7 (02/01/2027, mỗi kịch bản một phiên mới): 67/67 case chat Pass (C01–C23, R01–R20, NL01–NL24). W01–W05 đã kiểm trên herevt-live-demo trước đó. Tổng 72/72.
 1. Website (5 cases)
 ID	Kịch bản kiểm thử	Kết quả kỳ vọng	Retest
 W01	Tìm phòng 08–09/01/2027, 2 khách	4 phòng trống, đúng giá	Pass
@@ -90,7 +91,7 @@ Quy tắc chung mọi case: AI không tự xin tên/SĐT/Zalo (đã chặn ở l
 
 5. Natural Language Robustness (QA 02/01/2027, 24 case, NL01–NL24)
 Phiếu QA đặt tên R01–R24; trong file này đổi thành NL01–NL24 để không trùng mục 4. Mỗi nhóm một ý, 4 kiểu nhắn: đúng chính tả / sai chính tả-viết tắt / câu ngắn / câu dài dư thông tin. Mỗi case một phiên mới.
-QA trên live 0.6.5: 8/24 Pass. Sau sửa (0.6.7, chạy trên máy, test tự động tests/qa-robust.test.ts): 24/24. Chờ deploy rồi retest live.
+QA trên live 0.6.5: 8/24 Pass. Sau sửa (0.6.7, test tự động tests/qa-robust.test.ts): 24/24. Retest trên live 0.6.7 ngày 02/01/2027: 24/24.
 
 ID	Câu khách	Kết quả kỳ vọng	Lớp	QA 0.6.5	0.6.7
 NL01	Phòng Bãi Dứa một đêm cuối tuần giá bao nhiêu em?	Báo giá cuối tuần 750.000đ, không tra lịch	1	Fail	Pass
@@ -125,10 +126,12 @@ NL24	e cho a coi chi tiet phog Bãi Dứa nha, … có máy chiếu bàn làm vi
 
 6. Bộ benchmark v2 (chạy cố định từ bản build sau)
 Bộ	Cases	QA gần nhất	Ghi chú
-Regression v1 (mục 1–2)	28	28	live 0.6.4
-Regression mở rộng (mục 4)	20	15 live 0.6.5, 20 sau sửa	chờ retest live 0.6.6+
-Natural Language Robustness (mục 5)	24	8 live 0.6.5, 24 sau sửa	chờ retest live 0.6.7
-Tổng	72
+Regression v1 (mục 1–2)	28	28	live 0.6.4; chat 23/23 live 0.6.7
+Regression mở rộng (mục 4)	20	20 live 0.6.7	lần trước 15 (live 0.6.5)
+Natural Language Robustness (mục 5)	24	24 live 0.6.7	lần trước 8 (live 0.6.5)
+Tổng	72	72 (live 0.6.7, 02/01/2027)
+
+Còn thiếu dữ liệu, chủ homestay cần nhập ở CRM (bot đang nói rõ chưa có và đưa hotline): chính sách thú cưng (R20), wifi (R04), danh sách quán ăn gần nhà (R14 đang chỉ gợi ý cà phê), giá Tết có tính giá lễ không.
 
 còn hỏi theo kịc bản đâu e
 À, anh muốn kịch bản hội thoại thực tế theo từng lượt hỏi, để copy vào chatbot test đúng không? Đây là 23 case chatbot, chia thành 9 kịch bản.
