@@ -103,7 +103,10 @@ async function chatCompletions(req, res) {
 
 async function completeChat(req, res, k, t0, mk) {
   const body = await readJson(req);
-  const pf = flows.findPublished(body.model);
+  // Key đã gán model (tab Khách hàng) thì luôn chạy model đó, khách ghi model gì cũng vậy.
+  // Chưa gán: model Thomas khách ghi tên; không ghi tên (hoặc tên model thường) thì dùng model mặc định ở Tổng quan.
+  const named = typeof body.model === 'string' && body.model.trim().toLowerCase().startsWith('thomas-');
+  const pf = (k.model && flows.findPublished(k.model)) || flows.findPublished(body.model) || (named ? null : flows.defaultFlow());
   if (pf) return pipelineChat(req, res, k, t0, (extra) => mk({ domain: pf.model, ...extra }), body, pf);
   let dom;
   try { dom = resolveDomain(body.model); } catch (e) { if (e instanceof DomainError) { mk({ stage: 'error', ms: Date.now() - t0, status: 404 }); return err(res, 404, e.code, e.message, CORS); } throw e; }
@@ -414,6 +417,17 @@ async function admin(req, res, pathname) {
     const b = await readJson(req);
     try { return json(res, 200, await clf.classify(cm[1], String(b.text || '').slice(0, 500))); } catch (e) { if (e instanceof clf.ClassifierError) return err(res, e.status, e.code, e.message); throw e; }
   }
+  // Model trả lời khách (Tổng quan): một pipeline đã xuất bản, hoặc gọi thẳng model nền
+  if (pathname === '/api/admin/default-model' && m === 'GET') {
+    const cur = flows.defaultModel();
+    return json(res, 200, { model: cur, active: !!flows.defaultFlow(), options: flows.list().filter((f) => f.published).map(flows.summary), drafts: flows.list().filter((f) => !f.published).length, base: { backend: llm.backend(), model: llm.backend() === 'anthropic' ? config.anthropicModel : activeModel() } });
+  }
+  if (pathname === '/api/admin/default-model' && m === 'PUT') {
+    const b = await readJson(req);
+    try { flows.setDefault(b.model || null); } catch (e) { if (e instanceof flows.FlowError) return err(res, 400, e.code, e.message); throw e; }
+    pipeline.clearCache();
+    return json(res, 200, { model: flows.defaultModel() });
+  }
   // Pipeline ghép nhiều model (tab Pipeline): lưu, xóa, chạy thử
   if (pathname === '/api/admin/flows' && m === 'GET') return json(res, 200, { flows: flows.list(), presets: flows.PRESETS, anthropic: !!config.anthropicApiKey, active: activeModel(), classifiers: (await clf.list()).classifiers.map((c) => ({ id: c.id, labels: c.labels, eval: c.meta?.eval ?? null })) });
   if (pathname === '/api/admin/flows' && m === 'PUT') {
@@ -425,7 +439,13 @@ async function admin(req, res, pathname) {
     catch (e) { if (e instanceof flows.FlowError) return err(res, 400, e.code, e.message); throw e; }
   }
   const fd = pathname.match(/^\/api\/admin\/flows\/([\w-]{1,40})$/);
-  if (fd && m === 'DELETE') return flows.remove(fd[1]) ? json(res, 200, { ok: true }) : err(res, 404, 'not_found', 'Không có pipeline này');
+  if (fd && m === 'DELETE') {
+    const f = flows.list().find((x) => x.id === fd[1]);
+    if (f?.model && f.model === flows.defaultModel()) return err(res, 409, 'default_model', `Pipeline này đang là model trả lời khách (${f.model}). Chọn model khác ở Tổng quan trước khi xóa.`);
+    const users = f?.model ? keys.listKeys().filter((k) => k.model === f.model) : [];
+    if (users.length) return err(res, 409, 'model_in_use', `Pipeline này đang gán cho khách ${users.map((k) => k.name).join(', ')}. Đổi model của họ ở tab Khách hàng trước khi xóa.`);
+    return flows.remove(fd[1]) ? json(res, 200, { ok: true }) : err(res, 404, 'not_found', 'Không có pipeline này');
+  }
   if (pathname === '/api/admin/flows/run' && m === 'POST') {
     const b = await readJson(req);
     let flow, inputs;
@@ -458,7 +478,16 @@ async function admin(req, res, pathname) {
   }
   if (pathname === '/api/admin/keys' && m === 'POST') {
     const b = await readJson(req);
-    return json(res, 201, { key: keys.createKey(b.name), note: 'Chỉ hiển thị một lần, hãy lưu lại.' });
+    if (b.model && !flows.findPublished(b.model)) return err(res, 400, 'invalid_model', `Không có model đã xuất bản tên ${b.model}`);
+    return json(res, 201, { key: keys.createKey(b.name, b.model || null), note: 'Chỉ hiển thị một lần, hãy lưu lại.' });
+  }
+  const km = pathname.match(/^\/api\/admin\/keys\/([a-f0-9]{6,12})\/model$/);
+  if (km && m === 'PUT') {
+    const b = await readJson(req);
+    if (b.model && !flows.findPublished(b.model)) return err(res, 400, 'invalid_model', `Không có model đã xuất bản tên ${b.model}`);
+    if (!keys.setKeyModel(km[1], b.model || null)) return err(res, 404, 'not_found', 'Không có key này');
+    pipeline.clearCache();
+    return json(res, 200, { model: b.model || null });
   }
   if (pathname === '/api/admin/dumps' && m === 'GET') {
     return json(res, 200, { window_days: kb.kbConfig.windowDays, default_quota: kb.kbConfig.dumpsPerYear, embed: { ...(await kb.embedInfo()), pull: kb.embedPull },
@@ -479,7 +508,19 @@ async function admin(req, res, pathname) {
     const name = `thomas-export-${data.meta.key.replace(/[^\w-]/g, '_')}-${data.meta.range}-${data.meta.exportedAt.slice(0, 16).replace(/[-:T]/g, '')}.json`;
     return json(res, 200, data, { 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store' });
   }
-  if (pathname === '/api/admin/tenants' && m === 'GET') return json(res, 200, tenants.list(keys.listKeys(), new URL(req.url, 'http://x').searchParams.get('range')));
+  if (pathname === '/api/admin/tenants' && m === 'GET') return json(res, 200, { month: usage.month(), ...tenants.list(keys.listKeys(), new URL(req.url, 'http://x').searchParams.get('range'), usage.get) });
+  const ts = pathname.match(/^\/api\/admin\/tenants\/([a-f0-9]{6,12})\/summary$/);
+  if (ts && m === 'GET') {
+    const key = keys.listKeys().find((k) => k.id === ts[1]);
+    if (!key) return err(res, 404, 'not_found', 'Không có key này');
+    const set = intent.getSet(key.id);
+    return json(res, 200, {
+      key: { id: key.id, name: key.name, prefix: key.prefix, created: key.created, copyable: key.copyable, model: key.model || null, modelLive: key.model ? !!flows.findPublished(key.model) : null },
+      month: { id: usage.month(), ...usage.get(key.id) },
+      kb: kb.quotaOf(key.id), intents: set ? { count: set.intents?.length ?? 0, preset: set.preset ?? null } : null,
+      ...tenants.detail(key, new URL(req.url, 'http://x').searchParams.get('range')),
+    });
+  }
   const tm = pathname.match(/^\/api\/admin\/tenants\/([a-f0-9]{6,12})(?:\/conversations(?:\/([\w.:-]{1,80}))?)?$/);
   if (tm && m === 'GET') {
     const key = keys.listKeys().find((k) => k.id === tm[1]);

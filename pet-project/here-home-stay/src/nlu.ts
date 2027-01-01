@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { Config } from './config.js';
 import { platformBase } from './kb.js';
 import { traceHeaders } from './trace.js';
+import { normalize } from './util.js';
 
 export const INTENTS = [
   'hoi_gia', 'hoi_phong_trong', 'hoi_phong_cho_so_nguoi', 'hoi_tien_nghi', 'hoi_wc', 'hoi_view', 'hoi_giuong',
@@ -43,6 +44,29 @@ export function parseNlu(raw: string): Nlu | null {
   } catch { return null; }
 }
 
+// Ý định có dấu hiệu chữ rõ: model nhỏ hay nhầm "giá"↔"giờ", "WC"↔"giường". Đối chiếu với chữ thật trong câu khách:
+// có chữ mà AI bỏ sót → thêm; AI đoán ra mà câu không có chữ nào liên quan → bỏ. Ý không có dấu hiệu thì giữ như AI hiểu.
+// add: có chữ mà AI bỏ sót thì thêm. drop: AI đoán ra mà câu không có chữ nào liên quan thì bỏ (chỉ cho các ý hay bị nhầm).
+const CUES: { y: (typeof INTENTS)[number]; re: RegExp; add: boolean; drop: boolean }[] = [
+  { y: 'hoi_gia', re: /\bgia\b|nhieu tien|\btong\b|\bbn\b|tinh lai|bao nhieu(?! (nguoi|khach|dem|ngay|tuoi|phong|km|met|m\b|phut))/, add: true, drop: false },
+  { y: 'hoi_wc', re: /ve sinh|\bwc\b|toilet|phong tam|nha tam/, add: true, drop: true },
+  { y: 'hoi_giuong', re: /giuong|\bnem\b|\bbed\b/, add: true, drop: true },
+  { y: 'hoi_view', re: /\bview\b|nhin ra|huong (ra )?bien|cua so/, add: true, drop: false },
+  { y: 'hoi_coc', re: /\bcoc\b|deposit/, add: true, drop: false },
+  { y: 'hoi_gio_nhan_tra', re: /\bgio\b|check ?in|check ?out|may h\b|luc may/, add: false, drop: true },
+];
+export function reconcileNlu(x: Nlu, text: string): Nlu {
+  const t = normalize(text);
+  let y = [...x.y];
+  for (const c of CUES) {
+    const hit = c.re.test(t);
+    if (hit && c.add && !y.includes(c.y)) y.push(c.y);
+    if (!hit && c.drop) y = y.filter((i) => i !== c.y);
+  }
+  if (!y.length) y = ['khac'];
+  return { ...x, y: y.slice(0, 4) };
+}
+
 export const nluMode = (cfg: Config) => cfg.nluMode;
 
 /** Hỏi AI hiểu câu khách. Lỗi, chậm, chưa cấu hình → null (chat chạy như cũ). */
@@ -59,7 +83,8 @@ export async function understand(cfg: Config, text: string, fetchImpl: typeof fe
     if (!res.ok) return { nlu: null, raw: `HTTP ${res.status}`, ms: Date.now() - t0 };
     const j: any = await res.json();
     const raw = String(j.choices?.[0]?.message?.content ?? '');
-    return { nlu: parseNlu(raw), raw: raw.slice(0, 300), ms: Date.now() - t0 };
+    const p = parseNlu(raw);
+    return { nlu: p && reconcileNlu(p, text), raw: raw.slice(0, 300), ms: Date.now() - t0 };
   } catch (e: any) { return { nlu: null, raw: String(e?.name ?? 'error'), ms: Date.now() - t0 }; }
 }
 

@@ -1,5 +1,8 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.4.6
+- Sửa ý định AI đoán bằng chữ thật trong câu khách: model nhỏ hay nhầm "giá"↔"giờ", "WC"↔"giường". Câu có chữ rõ mà AI bỏ sót (giá, WC, giường, view, cọc) thì thêm vào; AI đoán WC/giường/giờ nhận trả mà câu không có chữ liên quan thì bỏ.
+
 ## 0.4.5
 Từ test lại CONV-05 trên server 0.4.4:
 - Khách tăng số người vượt sức chứa phòng đã chọn: giữ số khách cũ (không hỏi lại "đi mấy khách"), nói rõ phòng nào đủ chỗ, hoặc cần đặt mấy phòng / thuê nguyên căn, kèm hotline; không mở đầu "đã cập nhật" vì chưa đổi gì.

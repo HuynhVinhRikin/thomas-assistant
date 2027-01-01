@@ -104,43 +104,27 @@
   <p class="sub">Chạy Qwen3 0.6B trên server riêng, mở API tương thích OpenAI cho người khác dùng. Câu hỏi đi qua lớp lọc và cache trước, chỉ câu thật sự cần mới vào LLM.</p>
 
   <div class="tabs" role="tablist" id="tabs">
-    <button data-go="home">Tổng quan</button><button data-go="chat">Chat thử</button><button data-go="lab">Phòng lab<span class="dot" id="labDot" hidden></span></button><button data-go="flow">Pipeline<span class="dot" id="flDot" hidden></span></button><button data-go="tenant">Khách hàng</button><button data-go="mon">Monitor</button><button data-go="ana">Phân tích</button><button data-go="keys">API keys</button><button data-go="kb">Knowledge base</button><button data-go="intent">Ý định</button><button data-go="api">Thử nhanh &amp; API</button>
+    <button data-go="home">Tổng quan</button><button data-go="flow">Pipeline<span class="dot" id="flDot" hidden></span></button><button data-go="tenant">Khách hàng</button><button data-go="mon">Monitor</button><button data-go="ana">Phân tích</button><button data-go="chat">Chat thử &amp; API</button><button data-go="lab">Phòng lab<span class="dot" id="labDot" hidden></span></button><button data-go="infra">Hạ tầng</button><button data-go="kb">Knowledge base</button><button data-go="intent">Ý định</button>
   </div>
 
   <section class="card" id="modelCard" data-tab="home">
-    <h2>Model</h2>
-    <div class="row" style="justify-content:space-between">
-      <div><b id="mName">qwen3:0.6b</b> <span class="muted" id="mSize"></span><br>
-        <span id="bOllama" class="badge">Ollama …</span> <span id="bModel" class="badge">Model …</span></div>
-      <button class="btn primary" id="pullBtn">⬇ Tải model về server</button>
-    </div>
-    <div class="row" style="margin-top:12px;gap:10px;align-items:center">
-      <label for="backendSel"><b>Model đang trả lời khách:</b></label>
-      <select id="backendSel" style="background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit">
-        <option value="ollama">Local (Ollama trên server)</option>
-        <option value="anthropic">Anthropic API</option>
-      </select>
-      <span id="bBackend" class="badge"></span>
-    </div>
-    <div class="row" style="margin-top:10px;gap:10px;align-items:center" id="modelRow">
-      <label for="modelSel"><b>Model local đang dùng:</b></label>
-      <select id="modelSel" class="sel" style="min-width:220px"></select>
-      <span class="muted" id="modelMsg">Chọn từ danh sách model đã có trên Ollama (không cần sửa .env). Đổi có hiệu lực ngay và xoá cache. Muốn tải thêm model: tab Phòng lab.</span>
-    </div>
-    <p class="muted" id="backendMsg">Khách vẫn gọi đúng API của platform, không biết bên dưới dùng model nào. Đổi có hiệu lực ngay và xoá cache.</p>
-    <div class="bar" id="barWrap" hidden><i id="bar"></i></div>
-    <p class="muted" id="pullMsg"></p>
+    <div class="mon-head"><h2 style="margin:0">Model trả lời khách</h2><span id="dmBadge" class="badge"></span></div>
+    <p class="muted" style="margin:0 0 12px">Một model của anh là một pipeline đã xuất bản: bên trong ghép bao nhiêu model nền cũng được. Khách gọi API mà không ghi <code>model</code> (hoặc ghi tên model thường) sẽ được pipeline này trả lời. Khách ghi đúng tên <code>thomas-…</code> thì chạy model đó. Khách đã được gán model riêng ở tab Khách hàng thì luôn chạy model đó.</p>
+    <div class="row"><select id="dmSel" class="sel" style="min-width:320px;font-size:14px"></select><button class="btn" id="dmEdit">Sửa pipeline này</button><span class="muted" id="dmMsg"></span></div>
+    <div id="dmSteps" style="margin-top:14px"></div>
+    <p class="muted" id="dmBase" style="margin-top:10px"></p>
   </section>
 
   <section id="statsSec" data-tab="home">
-    <h2>Pipeline</h2>
+    <h2>Lớp lọc khi gọi thẳng model nền</h2>
+    <p class="muted" style="margin:-6px 0 12px">Áp dụng cho request không đi qua pipeline (chưa chọn model ở trên, hoặc Chat thử &amp; API không kèm model).</p>
     <div class="flow" style="margin-bottom:14px">
       <div><b>1 · Validate</b><span>rỗng, quá dài, sai định dạng</span></div>
       <div><b>2 · Rules</b><span>chào hỏi, phép tính, giờ/ngày</span></div>
       <div><b>3 · FAQ</b><span>câu hỏi có đáp án sẵn</span></div>
       <div><b>4 · Cache</b><span>đã từng hỏi → trả lại ngay</span></div>
       <div><b>5 · Coalesce</b><span>gộp request trùng đang chạy</span></div>
-      <div><b>6 · LLM</b><span>Qwen3 0.6B (hàng đợi)</span></div>
+      <div><b>6 · LLM</b><span id="stLlm">model nền (hàng đợi)</span></div>
     </div>
     <div class="grid" id="stats"></div>
     <p class="muted" style="margin-top:10px"><button class="btn" id="clearCache">Xoá cache</button></p>
@@ -168,8 +152,7 @@
     <p class="muted" style="margin:0 0 12px">Mọi model đang có trên máy này (Ollama). Tick các model muốn so, chọn số lượt rồi chạy: mỗi model lần lượt trả lời cùng một kịch bản khách hỏi nhiều lượt (có nhớ hội thoại, bỏ qua cache/faq nên đo đúng model). Chạy lần lượt từng model để CPU không bị chia, số đo mới công bằng.</p>
     <div id="labModels"></div>
     <p class="muted" id="labNone" hidden>Chưa thấy model nào. Ollama chưa chạy hoặc chưa tải model: dùng ô bên dưới để tải.</p>
-    <div class="row" style="margin-top:10px"><input id="labPullName" placeholder="Tải thêm model: tên Ollama (vd qwen3:1.7b, gemma3:1b) hoặc hf.co/user/repo:Q4_K_M" style="flex:1;min-width:260px"><button class="btn" id="labPull">⬇ Tải về</button></div>
-    <div class="bar" id="labPullBarWrap" hidden><i id="labPullBar"></i></div><p class="muted" id="labPullMsg"></p>
+    <p class="muted" style="margin-top:8px">Tải thêm, gỡ hoặc xóa model ở tab <a href="#infra" style="text-decoration:underline">Hạ tầng</a>.</p>
     <div class="row" style="margin-top:14px;gap:14px">
       <label class="muted">Số lượt <input id="labTurns" type="number" min="1" max="20" value="15" style="width:80px;padding:6px 8px"></label>
       <label class="muted">max token mỗi câu <input id="labMax" type="number" min="20" max="1024" value="150" style="width:90px;padding:6px 8px"></label>
@@ -194,13 +177,6 @@
       <span class="muted" id="benchMsg"></span>
     </div>
     <div id="benchOut" style="margin-top:14px"></div>
-  </section>
-
-  <section class="card" id="keysSec" data-tab="keys">
-    <h2>API keys</h2>
-    <div class="row"><input id="keyName" placeholder="Tên người/ứng dụng dùng key" style="flex:1;min-width:220px"><button class="btn primary" id="newKey">Tạo key</button></div>
-    <pre id="newKeyOut" hidden></pre>
-    <table style="margin-top:12px"><thead><tr><th>Tên</th><th>Key</th><th>Tạo lúc</th><th id="usageHead">Tháng này</th><th></th></tr></thead><tbody id="keyRows"></tbody></table>
   </section>
 
   <section class="card" id="kbSec" data-tab="kb">
@@ -259,27 +235,59 @@ hủy giúp a cái đơn hôm qua</textarea>
   </section>
 
   <section class="card" id="tnSec" data-tab="tenant">
-    <div class="mon-head"><h2 style="margin:0" id="tnTitle">Khách hàng (tenant)</h2><div class="row"><button class="btn" id="tnBack" hidden>← Quay lại</button><button class="btn" id="tnExportAll" title="Tải file JSON của mọi khách hàng trong khoảng thời gian đang chọn">Xuất dữ liệu</button><div class="seg" id="tnRange"></div></div></div>
-    <p class="muted" id="tnSub">Mỗi API key là một khách hàng. Bấm vào một dòng để xem hội thoại và tốc độ riêng của khách đó.</p>
-    <div id="tnList"><div class="tw"><table><thead><tr><th>Khách hàng</th><th class="num">Hội thoại</th><th class="num">Lượt chat</th><th class="num">Request</th><th class="num">Gọi model</th><th class="num">Chữ đầu TB</th><th class="num">Token prompt TB</th><th class="num">Lỗi</th><th>Gần nhất</th></tr></thead><tbody id="tnRows"></tbody></table></div></div>
+    <div class="mon-head"><h2 style="margin:0" id="tnTitle">Khách hàng</h2><div class="row"><button class="btn" id="tnBack" hidden>← Danh sách</button><div class="seg" id="tnRange"></div></div></div>
+    <div id="tnList">
+      <p class="muted" style="margin:0 0 12px">Mỗi khách hàng là một API key. Token tính theo số model báo về (vào = prompt, ra = câu trả lời), chỉ ở request thật sự gọi model. Bấm một dòng để xem chi tiết.</p>
+      <div class="grid" id="tnTotals"></div>
+      <div class="row" style="margin-top:14px"><input id="keyName" placeholder="Tên khách hàng mới (người/ứng dụng dùng key)" style="flex:1;min-width:220px"><select id="keyModel" class="sel" style="max-width:340px;font-size:14px" title="Model (pipeline) trả lời cho khách này"></select><button class="btn primary" id="newKey">+ Thêm khách hàng</button><button class="btn" id="tnExportAll" title="Tải file JSON của mọi khách hàng trong khoảng thời gian đang chọn">Xuất dữ liệu</button></div>
+      <pre id="newKeyOut" hidden style="margin-top:10px"></pre>
+      <div class="tw" style="margin-top:12px"><table><thead><tr><th>Khách hàng</th><th>Model</th><th class="num">Request</th><th class="num">Gọi model</th><th class="num">Token vào</th><th class="num">Token ra</th><th class="num">Token tháng này</th><th class="num">Chi phí</th><th class="num">TB · p95</th><th class="num">Lỗi</th><th>Gần nhất</th></tr></thead><tbody id="tnRows"></tbody></table></div>
+    </div>
     <div id="tnOne" hidden>
-      <div class="grid" id="tnKpi" style="margin-top:8px"></div>
-      <div class="row" style="margin-top:14px"><input id="tnQ" placeholder="Tìm trong câu khách / câu trả lời" style="flex:1;min-width:220px"><button class="btn" id="tnMon">Xem Monitor của khách này</button><button class="btn primary" id="tnExport">Xuất dữ liệu khách này</button></div>
+      <div class="row" style="justify-content:space-between;margin-bottom:4px"><span class="muted" id="tnKeyInfo"></span><div class="row"><button class="btn" id="tnCopy">Copy key</button><button class="btn" id="tnMon">Xem Monitor</button><button class="btn" id="tnExport">Xuất dữ liệu</button><button class="btn" id="tnRevoke" style="color:var(--bad);border-color:var(--bad)">Thu hồi key</button></div></div>
+      <h3 class="sh">Model trả lời khách này</h3>
+      <div class="row"><select id="tnModelSel" class="sel" style="min-width:320px;font-size:14px"></select><span class="muted" id="tnModelMsg"></span></div>
+      <h3 class="sh">Token và chi phí</h3>
+      <div class="grid" id="tnTok"></div>
+      <svg class="chart" id="tnChart" viewBox="0 0 800 180" preserveAspectRatio="none" role="img" aria-label="Token theo thời gian" style="height:180px;margin-top:10px"></svg>
+      <div class="lg"><span><i style="background:var(--accent)"></i>Token vào</span><span><i style="background:var(--accent2)"></i>Token ra</span></div>
+      <h3 class="sh">Tốc độ</h3>
+      <div class="grid" id="tnSpeed"></div>
+      <h3 class="sh">Theo model khách gọi</h3>
+      <div class="tw"><table><thead><tr><th>Model</th><th class="num">Request</th><th class="num">Gọi model</th><th class="num">Token vào</th><th class="num">Token ra</th><th class="num">TB</th><th class="num">p95</th><th class="num">Lỗi</th></tr></thead><tbody id="tnModels"></tbody></table></div>
+      <p class="muted" id="tnStages" style="margin-top:8px"></p>
+      <h3 class="sh">Dữ liệu của khách</h3>
+      <div class="row" id="tnData"></div>
+      <h3 class="sh">Hội thoại <span class="muted" style="font-weight:400">(30 ngày gần nhất)</span></h3>
+      <div class="row"><input id="tnQ" placeholder="Tìm trong câu khách / câu trả lời" style="flex:1;min-width:220px"></div>
       <div class="tw" style="margin-top:10px"><table><thead><tr><th>Lúc</th><th>Câu đầu tiên</th><th class="num">Lượt</th><th class="num">Gọi model</th><th class="num">Token</th><th class="num">Lượt chậm nhất</th><th class="num">Lỗi</th></tr></thead><tbody id="tnConvs"></tbody></table></div>
       <p class="muted" id="tnConvNote" style="margin-top:8px"></p>
     </div>
     <div id="tnConv" hidden></div>
-    <p class="muted" style="margin-top:14px">Nội dung chat do bên khách gửi qua <code>POST /v1/turns</code>, đã che số điện thoại và email, giữ 30 ngày; thu hồi key thì xóa luôn. Số đo request lấy từ Monitor (giữ 50.000 request gần nhất, nên lượt rất cũ có thể không còn số đo).</p>
+    <p class="muted" style="margin-top:14px">Nội dung chat do bên khách gửi qua <code>POST /v1/turns</code>, đã che số điện thoại và email, giữ 30 ngày; thu hồi key thì xóa luôn. Số đo request lấy từ Monitor (giữ 50.000 request gần nhất).</p>
   </section>
 
-  <section class="card" id="mdSec" data-tab="mon">
+  <section class="card" id="baseSec" data-tab="infra">
+    <h2>Model nền mặc định</h2>
+    <p class="muted" style="margin:0 0 10px">Dùng cho bước pipeline để "Model nền mặc định" và cho request gọi thẳng (không qua pipeline). Đổi có hiệu lực ngay và xoá cache.</p>
+    <div class="row"><span id="bOllama" class="badge">Ollama …</span><span id="bBackend" class="badge"></span></div>
+    <div class="row" style="margin-top:12px"><label for="backendSel" class="muted">Chạy ở</label>
+      <select id="backendSel" class="sel"><option value="ollama">Local (Ollama trên server)</option><option value="anthropic">Anthropic API</option></select>
+      <span id="modelRow" class="row"><label for="modelSel" class="muted">Model local</label><select id="modelSel" class="sel" style="min-width:220px"></select></span></div>
+    <p class="muted" id="modelMsg" style="margin-top:8px"></p>
+  </section>
+
+  <section class="card" id="mdSec" data-tab="infra">
     <div class="mon-head"><h2 style="margin:0">Model trên server</h2><div class="row"><span class="muted" id="mdMem"></span><button class="btn" id="mdRefresh">Làm mới</button></div></div>
     <p class="muted" style="margin:0 0 10px">Mọi model Ollama đang có trên ổ đĩa. <b>Gỡ khỏi RAM</b> chỉ giải phóng bộ nhớ, lần gọi sau tự nạp lại. <b>Xóa</b> là xóa hẳn file model, muốn dùng lại phải tải về. Không xóa được model đang trả lời khách và model vector hóa.</p>
     <div class="tw"><table><thead><tr><th>Model</th><th class="num">Dung lượng</th><th>Tham số</th><th>Nén</th><th>Trạng thái</th><th></th></tr></thead><tbody id="mdRows"></tbody></table></div>
     <div class="row" style="margin-top:12px"><input id="mdPullName" placeholder="Tên model để tải, vd gemma3:270m" style="flex:1;min-width:240px"><button class="btn primary" id="mdPull">⬇ Tải về</button></div>
     <div style="margin-top:8px"><span class="muted" style="font-size:12px;margin-right:6px">Gợi ý model nhẹ:</span><span id="mdSuggest"></span></div>
     <div class="bar" id="mdBarWrap" hidden><i id="mdBar"></i></div><p class="muted" id="mdMsg"></p>
-    <h3 class="sh">Bộ phân loại PhoBERT (bộ file fine-tune của từng model) <span id="clSvc" class="badge"></span></h3>
+  </section>
+
+  <section class="card" id="clSec" data-tab="infra">
+    <div class="mon-head"><h2 style="margin:0">Bộ phân loại PhoBERT</h2><span id="clSvc" class="badge"></span></div>
     <p class="muted" style="margin:0 0 8px">Mỗi bộ là PhoBERT đã fine-tune cho một model Thomas (vd phân loại ý định homestay), nén int8, chạy bằng service <code>thomas-classifier</code> trên server. Tạo bằng <code>classifier/train.py</code> trên máy có GPU/Apple chip rồi tải file <code>.tgz</code> lên đây. Dùng ở tab Pipeline, loại bước "Phân loại PhoBERT".</p>
     <div class="tw"><table><thead><tr><th>Mã</th><th>Nhãn</th><th>Model gốc</th><th class="num">Bộ chấm</th><th class="num">Dữ liệu học</th><th class="num">Dung lượng</th><th class="num">ms/câu</th><th>Train lúc</th><th></th></tr></thead><tbody id="clRows"></tbody></table></div>
     <div class="row" style="margin-top:10px"><input id="clId" placeholder="Mã bộ phân loại, vd homestay-intent" style="width:260px"><input id="clFile" type="file" accept=".tgz,.tar.gz" style="flex:1;min-width:200px"><button class="btn primary" id="clUp">⬆ Tải lên</button></div>
@@ -287,7 +295,7 @@ hủy giúp a cái đơn hôm qua</textarea>
     <p class="muted" id="clMsg"></p>
   </section>
 
-  <section class="card" id="tuneSec" data-tab="mon">
+  <section class="card" id="tuneSec" data-tab="infra">
     <div class="mon-head"><h2 style="margin:0">Thông số tốc độ (chỉnh trực tiếp)</h2><span id="tuneLive" class="muted"></span></div>
     <p class="muted" style="margin:0 0 12px">Đổi ở đây có hiệu lực ngay ở request kế tiếp, không cần khởi động lại. Lưu vào <code>data/tuning.json</code> và thắng giá trị trong <code>.env</code>. Muốn tìm con số tốt nhất thì thử từng cấu hình ở tab Phòng lab trước.</p>
     <div id="tuneForm"></div>
@@ -298,7 +306,7 @@ hủy giúp a cái đơn hôm qua</textarea>
 
   <section class="card" id="monSec" data-tab="mon">
     <div class="mon-head">
-      <h2 style="margin:0">Monitor tốc độ API</h2>
+      <h2 style="margin:0">Monitor tốc độ</h2>
       <div class="row">
         <select id="monKey" style="background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px"><option value="">Tất cả key</option></select>
         <div class="seg" id="monRange"></div>
@@ -309,18 +317,12 @@ hủy giúp a cái đơn hôm qua</textarea>
     <h2 style="margin:22px 0 4px;font-size:16px">Thời gian trả lời theo thời gian</h2>
     <svg class="chart" id="monChart" viewBox="0 0 800 200" preserveAspectRatio="none" role="img" aria-label="Biểu đồ thời gian phản hồi"></svg>
     <div class="lg"><span><i style="background:var(--accent)"></i>Trung bình</span><span><i style="background:var(--accent2)"></i>p95 (95% request nhanh hơn mức này)</span><span><i style="background:var(--bad)"></i>Có lỗi</span></div>
-    <h2 style="margin:22px 0 8px;font-size:16px">Theo từng API key</h2>
-    <div class="tw"><table><thead><tr><th>Key</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p50</th><th class="num">p95</th><th class="num">Chậm nhất</th><th class="num">Qua LLM</th><th class="num">LLM TB</th><th class="num">Lỗi</th><th>Tầng đã trả lời</th></tr></thead><tbody id="monKeys"></tbody></table></div>
     <h2 style="margin:22px 0 8px;font-size:16px">Theo model Thomas (model bán qua API)</h2>
     <div class="tw"><table><thead><tr><th>Model</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p50</th><th class="num">p95</th><th class="num">Lỗi</th><th>Từng bước (chạy · TB · p95 · tốc độ viết · model nền)</th></tr></thead><tbody id="monModels"></tbody></table></div>
     <p class="muted">Model Thomas là tên khách gọi ở <code>model</code>: model domain (thomas-homestay) và model pipeline đã xuất bản. Một lượt khách gọi là một request; các bước bên trong pipeline hiện ở cột cuối, không tính thêm request.</p>
     <h2 style="margin:22px 0 8px;font-size:16px">Theo tầng pipeline</h2>
     <div class="tw"><table><thead><tr><th>Tầng</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p95</th></tr></thead><tbody id="monStages"></tbody></table></div>
-    <h3 style="margin:18px 0 6px">Theo chế độ (nhanh / suy nghĩ)</h3>
-    <div class="tw"><table><thead><tr><th>Chế độ</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p95</th><th class="num">Qua LLM</th><th class="num">LLM TB</th></tr></thead><tbody id="monModes"></tbody></table></div>
-    <h3 style="margin:18px 0 6px">Theo model trả lời (local / Anthropic)</h3>
-    <div class="tw"><table><thead><tr><th>Model</th><th class="num">Request</th><th class="num">Trung bình</th><th class="num">p50</th><th class="num">p95</th><th class="num">Chậm nhất</th><th class="num">Lỗi</th></tr></thead><tbody id="monBackends"></tbody></table></div>
-    <p class="muted">Chỉ tính câu thật sự phải qua model (tầng llm và coalesce). Request cũ ghi trước khi có cột này không có nhãn model nên không nằm trong bảng.</p>
+    <p class="muted">Theo khách hàng: tab <a href="#tenant" style="text-decoration:underline">Khách hàng</a>. Theo model nền và chế độ nhanh/suy nghĩ: tab <a href="#ana" style="text-decoration:underline">Phân tích</a>.</p>
     <h2 style="margin:22px 0 8px;font-size:16px">10 request chậm nhất</h2>
     <div class="tw"><table><thead><tr><th>Lúc</th><th>Key</th><th>Tầng</th><th class="num">Thời gian</th><th class="num">Token</th><th class="num">Mã</th></tr></thead><tbody id="monSlow"></tbody></table></div>
     <h2 style="margin:22px 0 8px;font-size:16px">Request gần đây</h2>
@@ -355,22 +357,21 @@ hủy giúp a cái đơn hôm qua</textarea>
     <div class="tw"><table id="anaMatrix"></table></div>
     <h3 class="sh">Lỗi</h3>
     <div class="tw"><table id="anaErr"></table></div>
-    <h3 class="sh">Chi phí theo khách (API key)</h3>
-    <div class="tw"><table id="anaCost"></table></div>
     <h3 class="sh">Request không cần gọi model</h3>
     <div id="anaPipe" class="muted"></div>
     <p class="muted" style="margin-top:12px" id="anaNote"></p>
   </section>
 
-  <section class="card" id="playSec" data-tab="api">
-    <h2>Thử nhanh</h2>
+  <section class="card" id="playSec" data-tab="chat">
+    <h2>Thử qua API (như khách gọi)</h2>
+    <p class="muted" style="margin:-6px 0 10px">Đi đúng đường của khách: model trả lời khách ở Tổng quan (nếu đã chọn), hoặc lớp lọc + model nền.</p>
     <div class="row"><input id="apiKey" placeholder="API key (để trống = dùng phiên đăng nhập của anh)" type="password"></div>
     <textarea id="prompt" rows="3" style="margin-top:10px" placeholder="Hỏi gì đó… thử “xin chào”, “12*(3+4)”, rồi hỏi một câu dài hai lần để thấy cache"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="send">Gửi</button><span id="stage" class="badge" hidden></span></div>
     <div id="answer"></div>
   </section>
 
-  <section data-tab="api">
+  <section data-tab="chat">
     <h2>Dùng API</h2>
     <p class="muted" style="margin-bottom:10px">Tương thích OpenAI — dùng được với SDK <code>openai</code> bằng cách đổi <code>baseURL</code>.</p>
     <pre id="curl"></pre>
@@ -403,49 +404,19 @@ async function refresh() {
   try {
     const s = await api('/api/admin/status');
     if (s.version) $('ver').textContent = '· phiên bản ' + s.version;
-        $('mName').textContent = s.model; $('mSize').textContent = s.size ? '· ' + mb(s.size) : '';
     badge($('bOllama'), s.ollama ? 'Ollama: chạy' : 'Ollama: không kết nối', s.ollama ? 'ok' : 'bad');
-    badge($('bModel'), s.installed ? `Model: đã cài (${mb(s.size)})` : 'Model: chưa cài', s.installed ? 'ok' : 'warn');
-    $('backendSel').value = s.backend; $('modelRow').hidden = s.backend === 'anthropic';
-    badge($('bBackend'), s.backend === 'anthropic' ? (s.anthropic.ready ? `Anthropic: ${s.anthropic.model}` : 'Anthropic: thiếu API key') : `Local: ${s.model}`, s.backend === 'anthropic' && !s.anthropic.ready ? 'bad' : 'ok');
-    const p = s.pull, running = p.state === 'running';
-    $('pullBtn').disabled = running || !s.ollama;
-    $('pullBtn').textContent = running ? 'Đang tải…' : s.installed ? '⟳ Tải lại / cập nhật' : '⬇ Tải model về server';
-    $('barWrap').hidden = !running && p.state !== 'done';
-    const pct = p.total ? (p.completed / p.total) * 100 : p.state === 'done' ? 100 : 0;
-    $('bar').style.width = pct + '%';
-    $('pullMsg').textContent = !s.ollama ? 'Cần cài và chạy Ollama trên server trước (ollama.com).'
-      : running ? `${p.status} ${p.total ? mb(p.completed) + ' / ' + mb(p.total) + ' (' + pct.toFixed(0) + '%)' : ''}`
-      : p.state === 'error' ? '✗ ' + p.error : p.state === 'done' ? '✓ Tải xong' : '';
+    if (document.activeElement !== $('backendSel')) $('backendSel').value = s.backend;
+    $('modelRow').hidden = s.backend === 'anthropic';
+    badge($('bBackend'), s.backend === 'anthropic' ? (s.anthropic.ready ? `Đang dùng: Anthropic · ${s.anthropic.model}` : 'Anthropic: thiếu API key') : `Đang dùng: Local · ${s.model}${s.installed ? '' : ' (chưa cài)'}`, s.backend === 'anthropic' ? (s.anthropic.ready ? 'ok' : 'bad') : s.installed ? 'ok' : 'warn');
+    $('stLlm').textContent = (s.backend === 'anthropic' ? 'Anthropic · ' + s.anthropic.model : s.model) + ' (hàng đợi)';
     const st = s.stats, saved = st.total - st.llm;
     const cells = [['Tổng request', st.total], ['Rules', st.rules], ['FAQ', st.faq], ['Cache', st.cache], ['Coalesce', st.coalesce], ['Vào LLM', st.llm],
       ['Tiết kiệm LLM', st.total ? Math.round((saved / st.total) * 100) + '%' : '—'], ['Cache entries', s.cache], ['Hàng đợi', `${s.queue.active} chạy / ${s.queue.waiting} chờ`]];
     $('stats').replaceChildren(...cells.map(([k, v]) => { const d = document.createElement('div'); d.className = 'stat'; const b = document.createElement('b'); b.textContent = v; const sp = document.createElement('span'); sp.textContent = k; d.append(b, sp); return d; }));
-    clearTimeout(timer); timer = setTimeout(refresh, running ? 1000 : 5000);
+    clearTimeout(timer); timer = setTimeout(refresh, 5000);
   } catch (e) {
-    $('pullMsg').textContent = '✗ ' + e.message;
+    $('modelMsg').textContent = '✗ ' + e.message;
   }
-}
-async function loadKeys() {
-  try {
-    const { keys } = await api('/api/admin/keys');
-    $('keyRows').replaceChildren(...keys.map((k) => {
-      const tr = document.createElement('tr');
-      [k.name, k.prefix + '…', new Date(k.created).toLocaleString('vi-VN'), `${k.usage.requests} req · ${k.usage.llm} LLM · ${k.usage.tokens} token`].forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.append(td); });
-      const td = document.createElement('td'); const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Thu hồi';
-      b.onclick = async () => { if (confirm('Thu hồi key "' + k.name + '"?')) { await api('/api/admin/keys/' + k.id, 'DELETE'); loadKeys(); } };
-      const cp = document.createElement('button'); cp.className = 'btn'; cp.textContent = 'Copy key'; cp.style.marginRight = '6px';
-      if (!k.copyable) { cp.disabled = true; cp.title = 'Key tạo trước khi có tính năng này, chỉ còn bản băm. Tạo key mới để copy được.'; }
-      cp.onclick = async () => {
-        try {
-          const { key } = await api('/api/admin/keys/' + k.id + '/reveal');
-          try { await navigator.clipboard.writeText(key); } catch { const t = document.createElement('textarea'); t.value = key; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
-          $('apiKey').value = key; cp.textContent = 'Đã copy ✓'; setTimeout(() => (cp.textContent = 'Copy key'), 1500);
-        } catch (e) { alert(e.message); }
-      };
-      td.append(cp, b); tr.append(td); return tr;
-    }));
-  } catch {}
 }
 const cell = (tr, t) => { const td = document.createElement('td'); td.textContent = t; tr.append(td); return td; };
 const when = (iso) => (iso ? new Date(iso).toLocaleString('vi-VN') : '—');
@@ -500,14 +471,18 @@ async function loadModelSel() {
     sel.value = j.active;
   } catch {}
 }
-$('modelSel').onchange = async () => { try { await api('/api/admin/model', 'PUT', { model: $('modelSel').value }); $('modelMsg').textContent = '✓ Đã chuyển sang ' + $('modelSel').value + ', cache đã xoá.'; } catch (e) { $('modelMsg').textContent = '✗ ' + e.message; } refresh(); loadModelSel(); };
+$('modelSel').onchange = async () => { try { await api('/api/admin/model', 'PUT', { model: $('modelSel').value }); $('modelMsg').textContent = '✓ Đã chuyển sang ' + $('modelSel').value + ', cache đã xoá.'; } catch (e) { $('modelMsg').textContent = '✗ ' + e.message; } refresh(); loadModelSel(); dmLoad(); };
 loadModelSel(); setInterval(loadModelSel, 15000);
-$('backendSel').onchange = async () => { try { await api('/api/admin/backend', 'PUT', { backend: $('backendSel').value }); $('backendMsg').textContent = '✓ Đã chuyển model.'; } catch (e) { $('backendMsg').textContent = '✗ ' + e.message; } refresh(); };
-$('pullBtn').onclick = async () => { $('pullBtn').disabled = true; try { await api('/api/admin/model/pull', 'POST'); } catch (e) { $('pullMsg').textContent = '✗ ' + e.message; } refresh(); };
+$('backendSel').onchange = async () => { try { await api('/api/admin/backend', 'PUT', { backend: $('backendSel').value }); $('modelMsg').textContent = '✓ Đã chuyển model nền.'; } catch (e) { $('modelMsg').textContent = '✗ ' + e.message; } refresh(); dmLoad(); };
 $('clearCache').onclick = async () => { await api('/api/admin/cache/clear', 'POST'); refresh(); };
 $('newKey').onclick = async () => {
-  const r = await api('/api/admin/keys', 'POST', { name: $('keyName').value || 'unnamed' });
-  $('newKeyOut').hidden = false; $('newKeyOut').textContent = r.key + '\n(Chỉ hiển thị một lần — hãy lưu lại)'; $('keyName').value = ''; loadKeys(); loadDumps();
+  const name = $('keyName').value.trim();
+  if (!name) { $('keyName').focus(); return; }
+  try {
+    const model = $('keyModel').value || null;
+    const r = await api('/api/admin/keys', 'POST', { name, model });
+    $('newKeyOut').hidden = false; $('newKeyOut').textContent = `Key của "${name}" (model: ${tnModelLabel(model)}): ${r.key}\nGửi key này cho khách. Bấm "Copy key" ở trang khách hàng nếu cần lấy lại.`; $('keyName').value = ''; tnLoad(); loadDumps();
+  } catch (e) { alert(e.message); }
 };
 $('send').onclick = async () => {
   const key = $('apiKey').value.trim();
@@ -532,7 +507,49 @@ $('send').onclick = async () => {
   } catch (e) { $('answer').textContent = '✗ ' + e.message; }
   $('send').disabled = false; refresh();
 };
-refresh(); loadKeys(); loadDumps();
+refresh(); loadDumps();
+
+// ---------- Model trả lời khách (Tổng quan) ----------
+let dmData = null;
+const baseName = (b) => (b.backend === 'anthropic' ? 'Anthropic · ' + b.model : 'Local · ' + b.model);
+async function dmLoad() {
+  try {
+    const d = dmData = await api('/api/admin/default-model');
+    const sel = $('dmSel');
+    if (document.activeElement !== sel) {
+      sel.replaceChildren(new Option(`Gọi thẳng model nền (${baseName(d.base)}), không qua pipeline`, ''));
+      for (const f of d.options) sel.append(new Option(`${f.name} · ${f.model} · phiên bản ${f.version}`, f.model));
+      if (d.model && !d.options.some((f) => f.model === d.model)) sel.append(new Option(`${d.model} (đã gỡ xuất bản)`, d.model));
+      sel.value = d.model || '';
+    }
+    const f = d.options.find((x) => x.model === d.model);
+    badge($('dmBadge'), f ? 'Đang chạy: ' + f.model : d.model ? 'Pipeline đã gỡ xuất bản, đang gọi thẳng model nền' : 'Gọi thẳng model nền', f ? 'ok' : d.model ? 'bad' : '');
+    $('dmEdit').hidden = !f;
+    $('dmBase').textContent = `Model nền mặc định: ${baseName(d.base)}. Dùng cho bước để "model nền mặc định" và khi gọi thẳng. Đổi ở tab Hạ tầng.` + (!d.options.length ? ' Chưa có pipeline nào xuất bản: tạo và bật "Xuất bản" ở tab Pipeline.' : '');
+    const box = $('dmSteps'); box.replaceChildren();
+    if (f) {
+      if (f.description) box.append(monEl('p', f.description, 'muted'));
+      const flow = monEl('div', null, 'flow');
+      f.columns.forEach((col, ci) => {
+        const c = monEl('div'); c.append(monEl('b', `Cột ${ci + 1}${col.length > 1 ? ' · song song' : ''}`));
+        for (const st of col) {
+          const what = st.type === 'classify' ? 'PhoBERT · ' + st.classifier : st.type === 'vote' ? 'bỏ phiếu' : (st.model ? st.model.replace(/^ollama:/, 'Local · ').replace(/^anthropic$/, 'Anthropic') : baseName(d.base) + ' (mặc định)');
+          const line = monEl('span', `${st.name}: ${what}${st.id === f.output ? ' · kết quả cuối' : ''}${st.when ? ' · khi ' + st.when : ''}`); line.style.display = 'block'; c.append(line);
+        }
+        flow.append(c);
+      });
+      box.append(flow);
+    }
+  } catch (e) { $('dmMsg').textContent = '✗ ' + e.message; }
+}
+$('dmSel').onchange = async () => {
+  const v = $('dmSel').value;
+  try { await api('/api/admin/default-model', 'PUT', { model: v || null }); $('dmMsg').textContent = v ? `✓ Khách gọi không ghi model giờ được ${v} trả lời. Cache đã xoá.` : '✓ Đã chuyển về gọi thẳng model nền.'; }
+  catch (e) { $('dmMsg').textContent = '✗ ' + e.message; }
+  dmLoad();
+};
+$('dmEdit').onclick = () => { const f = dmData?.options.find((x) => x.model === dmData.model); if (f) { fl.pending = f.id; showTab('flow'); } };
+dmLoad();
 
 // ---------- Monitor ----------
 const monEl = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -578,13 +595,6 @@ async function loadMonitor() {
     $('monKpi').replaceChildren(...[['Request', t.requests], ['Trung bình', fmtMs(t.avg)], ['p50', fmtMs(t.p50)], ['p95', fmtMs(t.p95)], ['Chậm nhất', fmtMs(t.max)], ['TB khi qua LLM', t.llmRequests ? fmtMs(t.llmAvg) : '—'], ['Tỉ lệ lỗi', (t.errorRate * 100).toFixed(1) + '%']]
       .map(([k, v]) => { const d = monEl('div', null, 'stat'); d.append(monEl('b', v), monEl('span', k)); return d; }));
     drawChart(m.series, m.rangeMs);
-    const kb = $('monKeys'); kb.replaceChildren();
-    if (!m.keys.length) monRow(kb, [{ text: 'Chưa có request nào trong khoảng này.' }]);
-    for (const k of m.keys) {
-      const tr = monRow(kb, [k.keyName || k.keyId, { text: k.requests, num: 1 }, { text: fmtMs(k.avg), num: 1 }, { text: fmtMs(k.p50), num: 1 }, { text: fmtMs(k.p95), num: 1, cls: msCls(k.p95) }, { text: fmtMs(k.max), num: 1 }, { text: k.llmRequests, num: 1 }, { text: k.llmRequests ? fmtMs(k.llmAvg) : '—', num: 1 }, { text: k.errors, num: 1, cls: k.errors ? 'slow' : '' }, '']);
-      for (const [s, n] of Object.entries(k.stages)) tr.lastChild.append(monEl('span', `${s} ${n}`, 'tag'));
-      if (k.keyId !== 'admin') { tr.firstChild.style.cursor = 'pointer'; tr.firstChild.title = 'Bấm để lọc theo key này'; tr.firstChild.onclick = () => { $('monKey').value = k.keyId; loadMonitor(); }; }
-    }
     const mm = $('monModels'); mm.replaceChildren();
     if (!(m.models || []).length) monRow(mm, [{ text: 'Chưa có request nào gọi bằng model Thomas trong khoảng này.' }]);
     for (const x of m.models || []) {
@@ -592,10 +602,6 @@ async function loadMonitor() {
       for (const st of x.steps) tr.lastChild.append(monEl('div', `${st.step}: ${st.runs} lần · ${fmtMs(st.avg)} · p95 ${fmtMs(st.p95)}${st.tps ? ' · ' + st.tps + ' tok/s' : ''}${st.errors ? ' · ' + st.errors + ' lỗi' : ''} · ${st.models.map((n) => n.replace(/^ollama:/, '')).join(', ')}`, 'muted'));
       if (!x.steps.length) tr.lastChild.append(monEl('span', 'model domain (không có bước)', 'muted'));
     }
-    const bb = $('monBackends'); bb.replaceChildren();
-    for (const x of m.backends || []) monRow(bb, [x.backend === 'anthropic' ? 'Anthropic API' : 'Local (Ollama)', { text: x.requests, num: 1 }, { text: fmtMs(x.avg), num: 1 }, { text: fmtMs(x.p50), num: 1 }, { text: fmtMs(x.p95), num: 1 }, { text: fmtMs(x.max), num: 1 }, { text: x.errors, num: 1, cls: x.errors ? 'slow' : '' }]);
-    const mb = $('monModes'); mb.replaceChildren();
-    for (const x of m.modes || []) monRow(mb, [x.mode === 'thinking' ? 'Suy nghĩ' : 'Nhanh', { text: x.requests, num: 1 }, { text: fmtMs(x.avg), num: 1 }, { text: fmtMs(x.p95), num: 1 }, { text: x.llmRequests, num: 1 }, { text: x.llmRequests ? fmtMs(x.llmAvg) : '—', num: 1 }]);
     const sb = $('monStages'); sb.replaceChildren();
     for (const s of m.stages) monRow(sb, [s.stage, { text: s.requests, num: 1 }, { text: fmtMs(s.avg), num: 1 }, { text: fmtMs(s.p95), num: 1 }]);
     const row = (tb, r, ttfb) => monRow(tb, [hhmm(r.t), r.keyName || r.keyId, r.sl || r.s, { text: fmtMs(r.ms), num: 1, cls: r.s === 'error' ? '' : msCls(r.ms, r.s) }, ...(ttfb ? [{ text: r.ttfb == null ? '—' : fmtMs(r.ttfb), num: 1 }] : []), { text: r.tk || '—', num: 1 }, { text: r.st, num: 1, cls: r.st >= 400 ? 'slow' : '' }]);
@@ -700,7 +706,6 @@ async function loadAnalytics() {
     anaTable($('anaLen'), ['Model', 'Độ dài trả lời', 'Request', 'Thời gian TB', 'Sinh chữ (tok/s)'], lenRows);
     anaTable($('anaMatrix'), ['Model', 'Chế độ', 'Request', 'Trung vị', 'p95', 'Token trả lời TB'], a.matrix.map((r) => [r.label, MODE_VN[r.mode] || r.mode, { text: r.n, num: 1 }, { text: fmtMs(r.p50), num: 1 }, { text: fmtMs(r.p95), num: 1 }, { text: r.avgCompletion, num: 1 }]));
     anaTable($('anaErr'), ['Model', 'Mã lỗi', 'Số lần'], a.errors.map((e) => [e.label, e.status, { text: e.n, num: 1, cls: 'slow' }]), 'Không có lỗi từ model trong khoảng này.');
-    anaTable($('anaCost'), ['Key', 'Request qua model', 'Token vào', 'Token ra', 'Chi phí (ước tính)'], a.keysCost.map((k) => [k.keyName || k.keyId, { text: k.requests, num: 1 }, { text: k.pt.toLocaleString('vi-VN'), num: 1 }, { text: k.ct.toLocaleString('vi-VN'), num: 1 }, { text: vnd(k.vnd), num: 1 }]));
     const p = a.pipeline, st = p.stages;
     $('anaPipe').textContent = p.total ? `Tổng ${p.total} request: gọi model ${p.llm}, rules ${st.rules || 0}, faq ${st.faq || 0}, cache ${st.cache || 0}, gộp chung ${st.coalesce || 0}, lỗi ${st.error || 0}. ${(p.savedRate * 100).toFixed(0)}% không tốn lượt gọi model.` : 'Chưa có request.';
     $('anaNote').textContent = `Chi phí tính theo giá niêm yết (1 USD = ${a.usdVnd.toLocaleString('vi-VN')} đ, đổi bằng biến USD_VND). Model chạy local không tính tiền token. "Sinh chữ" lấy số do Ollama báo; với Anthropic là số token trả lời chia cho thời gian sau chữ đầu tiên. Chữ đầu tiên chỉ có ở request stream. Request lỗi chỉ tính vào bảng lỗi.`;
@@ -890,35 +895,119 @@ $('inTestBtn').onclick = async () => {
 $('inTest').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('inTestBtn').click(); });
 
 // ---------- Khách hàng (tenant) ----------
-let tnRange = '24h', tnKey = null, tnKeyName = '', tnQTimer;
+let tnRange = '24h', tnKey = null, tnKeyName = '', tnQTimer, tnMd = { options: [], model: null };
 const tnAgo = (t) => (t ? new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—');
 const tnMs = (n) => (n == null ? '—' : fmtMs(n));
+const tnNum = (n) => (n == null ? '—' : Number(n).toLocaleString('vi-VN'));
+const tnVnd = (v, known) => (v ? tnNum(v) + ' đ' : known === false ? '?' : '0 đ') + (known === false && v ? ' +?' : '');
 const SRC_VN = { llm: 'AI trả lời', cache: 'cache', data: 'dữ liệu', data_multi: 'dữ liệu (nhiều ý)', smalltalk: 'câu chào', offtopic: 'ngoài chủ đề', spam: 'tin rác', booking: 'đặt phòng', avail: 'phòng trống', lookup: 'tra đơn', cancel: 'hủy đơn', handoff: 'chuyển chủ nhà', llm_error: 'AI lỗi', llm_guard: 'bộ lọc chặn' };
-function tnView(v) { $('tnExportAll').hidden = v !== 'list'; $('tnList').hidden = v !== 'list'; $('tnOne').hidden = v !== 'one'; $('tnConv').hidden = v !== 'conv'; $('tnBack').hidden = v === 'list'; $('tnRange').hidden = v !== 'list'; }
+const STAGE_VN = { pipeline: 'qua pipeline', llm: 'gọi thẳng model', coalesce: 'gộp câu hỏi trùng', cache: 'cache', faq: 'FAQ', rules: 'luật', error: 'lỗi', embed: 'knowledge base', intent: 'phân loại ý định' };
+function tnView(v) { $('tnList').hidden = v !== 'list'; $('tnOne').hidden = v !== 'one'; $('tnConv').hidden = v !== 'conv'; $('tnBack').hidden = v === 'list'; $('tnRange').hidden = v === 'conv'; }
 function tnSeg() {
   const box = $('tnRange'); box.replaceChildren();
   for (const [v, l] of [['1h', '1 giờ'], ['24h', '24 giờ'], ['7d', '7 ngày'], ['30d', '30 ngày']]) {
-    const b = monEl('button', l); b.setAttribute('aria-pressed', String(v === tnRange)); b.onclick = () => { tnRange = v; tnLoad(); }; box.append(b);
+    const b = monEl('button', l); b.setAttribute('aria-pressed', String(v === tnRange));
+    b.onclick = () => { tnRange = v; (tnKey && $('tnList').hidden ? tnOpen(tnKey, tnKeyName) : tnLoad()).catch((e) => alert(e.message)); };
+    box.append(b);
   }
 }
+const stat = (k, v, sub) => { const d = monEl('div', null, 'stat'); d.append(monEl('b', String(v))); d.append(monEl('span', k)); if (sub) { const s = monEl('span', sub); s.style.display = 'block'; s.style.fontSize = '12px'; d.append(s); } return d; };
+// Tên hiển thị model gán cho key: null = theo model mặc định ở Tổng quan
+const tnModelLabel = (m) => (m ? m : 'mặc định' + (tnMd.model ? ' (' + tnMd.model + ')' : ' (gọi thẳng model nền)'));
+function tnFillModels(sel, cur) {
+  sel.replaceChildren(new Option('Theo model mặc định ở Tổng quan' + (tnMd.model ? ' · ' + tnMd.model : ' · gọi thẳng model nền'), ''));
+  for (const f of tnMd.options) sel.append(new Option(`${f.name} · ${f.model}`, f.model));
+  if (cur && !tnMd.options.some((f) => f.model === cur)) sel.append(new Option(`${cur} (đã gỡ xuất bản, đang dùng mặc định)`, cur));
+  sel.value = cur || '';
+}
+async function tnModelsLoad() { try { tnMd = await api('/api/admin/default-model'); } catch {} }
 async function tnLoad() {
-  tnSeg(); tnView('list'); tnKey = null; $('tnTitle').textContent = 'Khách hàng (tenant)';
-  $('tnSub').textContent = 'Mỗi API key là một khách hàng. Bấm vào một dòng để xem hội thoại và tốc độ riêng của khách đó.';
-  const j = await api('/api/admin/tenants?range=' + tnRange);
+  tnSeg(); tnView('list'); tnKey = null; $('tnTitle').textContent = 'Khách hàng';
+  const [j] = await Promise.all([api('/api/admin/tenants?range=' + tnRange), tnModelsLoad()]);
+  if (document.activeElement !== $('keyModel')) tnFillModels($('keyModel'), $('keyModel').value);
+  const T = j.tenants, sum = (f) => T.reduce((a, t) => a + (t[f] || 0), 0);
+  const unknown = T.some((t) => t.costKnown === false);
+  $('tnTotals').replaceChildren(
+    stat('Khách hàng', T.length, `${T.filter((t) => t.requests).length} khách có request`),
+    stat('Request', tnNum(sum('requests')), `${tnNum(sum('modelCalls'))} gọi model · ${tnNum(sum('errors'))} lỗi`),
+    stat('Token vào / ra', `${tnNum(sum('promptTokens'))} / ${tnNum(sum('completionTokens'))}`, 'trong ' + tnRange),
+    stat('Token tháng ' + j.month, tnNum(T.reduce((a, t) => a + (t.month?.tokens || 0), 0)), 'cộng dồn theo tháng'),
+    stat('Chi phí API ngoài', tnVnd(sum('costVnd'), !unknown), 'model local không tính tiền'));
   const tb = $('tnRows'); tb.replaceChildren();
-  for (const t of j.tenants) {
-    const tr = monRow(tb, [t.name, { text: t.conversations, num: 1 }, { text: t.turns, num: 1 }, { text: t.requests, num: 1 }, { text: t.llmRequests, num: 1 }, { text: tnMs(t.llmTtfb), num: 1, cls: t.llmTtfb ? msCls(t.llmTtfb) : '' }, { text: t.promptTokensAvg ?? '—', num: 1 }, { text: t.errors, num: 1, cls: t.errors ? 'slow' : '' }, tnAgo(t.lastAt)]);
-    tr.style.cursor = 'pointer'; tr.onclick = () => tnOpen(t.id, t.name, t);
+  for (const t of T) {
+    const nm = monEl('td'); nm.append(monEl('b', t.name), monEl('span', ' ' + (t.prefix || '') + '…', 'muted'));
+    const md = monEl('td', tnModelLabel(t.assigned), t.assigned ? '' : 'muted');
+    const tr = document.createElement('tr'); tr.append(nm, md); tb.append(tr);
+    for (const c of [{ text: tnNum(t.requests), num: 1 }, { text: tnNum(t.modelCalls), num: 1 }, { text: tnNum(t.promptTokens), num: 1 }, { text: tnNum(t.completionTokens), num: 1 }, { text: tnNum(t.month?.tokens), num: 1 }, { text: tnVnd(t.costVnd, t.costKnown), num: 1 }, { text: t.requests ? `${fmtMs(t.avg)} · ${fmtMs(t.p95)}` : '—', num: 1, cls: t.requests ? msCls(t.p95) : '' }, { text: t.errors, num: 1, cls: t.errors ? 'slow' : '' }, tnAgo(t.lastAt)]) {
+      const td = monEl('td', c.text ?? c, c.cls); if (c.num) td.classList.add('num'); tr.append(td);
+    }
+    tr.style.cursor = 'pointer'; tr.onclick = () => tnOpen(t.id, t.name).catch((e) => alert(e.message));
   }
-  if (!j.tenants.length) monRow(tb, [{ text: 'Chưa có API key nào.', cls: 'muted' }]);
+  if (!T.length) monRow(tb, [{ text: 'Chưa có khách hàng nào. Nhập tên rồi bấm "+ Thêm khách hàng".', cls: 'muted' }]);
 }
-async function tnOpen(id, name, t) {
-  tnKey = id; tnKeyName = name; tnView('one');
-  $('tnTitle').textContent = name; $('tnSub').textContent = `Hội thoại 30 ngày gần nhất. Số đo bên dưới tính trong ${tnRange}.`;
-  if (t) $('tnKpi').replaceChildren(...[['Hội thoại', t.conversations], ['Lượt chat', t.turns], ['Request', t.requests], ['Gọi model', t.llmRequests], ['Chữ đầu tiên TB', tnMs(t.llmTtfb)], ['Model TB (cả câu)', t.llmRequests ? fmtMs(t.llmAvg) : '—'], ['Token prompt TB', t.promptTokensAvg ?? '—'], ['Tỉ lệ lỗi', (t.errorRate * 100).toFixed(1) + '%']]
-    .map(([k, v]) => { const d = monEl('div', null, 'stat'); d.append(monEl('b', String(v)), monEl('span', k)); return d; }));
+function tnChart(series, bucketMs) {
+  const svg = $('tnChart'); svg.replaceChildren();
+  const W = 800, H = 180, L = 46, B = 20, T = 8, R = 6, ns = 'http://www.w3.org/2000/svg';
+  const mk = (n, a) => { const e = document.createElementNS(ns, n); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+  const max = Math.max(10, ...series.map((b) => b.pt + b.ct));
+  const y = (v) => T + (H - T - B) * (1 - v / max), bw = (W - L - R) / series.length;
+  for (let g = 0; g <= 4; g++) { const v = (max * g) / 4, yy = y(v); mk('line', { x1: L, x2: W - R, y1: yy, y2: yy, stroke: '#262a33', 'stroke-width': 1 }); mk('text', { x: L - 4, y: yy + 3, 'text-anchor': 'end' }).textContent = v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v); }
+  const day = bucketMs >= 86_400_000, lab = (t) => (day ? new Date(t).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : hhmm(t).slice(0, 5));
+  series.forEach((b, i) => {
+    const x = L + i * bw + 1, w = Math.max(1, bw - 2);
+    const r1 = mk('rect', { x, y: y(b.pt), width: w, height: y(0) - y(b.pt), fill: 'var(--accent)' });
+    const r2 = mk('rect', { x, y: y(b.pt + b.ct), width: w, height: y(b.pt) - y(b.pt + b.ct), fill: 'var(--accent2)' });
+    for (const r of [r1, r2]) { const tt = document.createElementNS(ns, 'title'); tt.textContent = `${lab(b.t)}: ${b.requests} request · vào ${tnNum(b.pt)} · ra ${tnNum(b.ct)} token`; r.append(tt); }
+    if (i % Math.ceil(series.length / 8) === 0) mk('text', { x: x + w / 2, y: H - 5, 'text-anchor': 'middle' }).textContent = lab(b.t);
+  });
+}
+async function tnOpen(id, name) {
+  tnKey = id; tnKeyName = name; tnSeg(); tnView('one'); $('tnTitle').textContent = name;
+  const [j] = await Promise.all([api(`/api/admin/tenants/${id}/summary?range=${tnRange}`), tnModelsLoad()]);
+  const k = j.key, t = j.totals;
+  $('tnKeyInfo').textContent = `Key ${k.prefix}… · tạo ${k.created ? new Date(k.created).toLocaleDateString('vi-VN') : '—'} · số đo trong ${j.range}`;
+  $('tnCopy').hidden = !k.copyable;
+  if (document.activeElement !== $('tnModelSel')) tnFillModels($('tnModelSel'), k.model);
+  $('tnModelMsg').textContent = k.model && !k.modelLive ? '⚠ Model đã gỡ xuất bản: khách đang được model mặc định trả lời.' : k.model ? 'Khách gọi ghi model gì cũng chạy model này.' : 'Khách ghi tên model thomas-… thì chạy model đó, không ghi thì chạy model mặc định.';
+  $('tnTok').replaceChildren(
+    stat('Token vào (prompt)', tnNum(t.promptTokens), t.modelCalls ? `TB ${tnNum(Math.round(t.promptTokens / t.modelCalls))} / lượt gọi` : ''),
+    stat('Token ra (trả lời)', tnNum(t.completionTokens), t.truncated ? `${t.truncated} câu bị cắt vì hết max_tokens` : ''),
+    stat('Tổng token', tnNum(t.tokens), t.tokensPerCall ? `${tnNum(t.tokensPerCall)} token / lượt gọi` : ''),
+    stat('Token tháng ' + j.month.id, tnNum(j.month.tokens), `${tnNum(j.month.requests)} request tháng này`),
+    stat('Chi phí API ngoài', tnVnd(t.costVnd, t.costKnown), 'model local không tính tiền'));
+  tnChart(j.series, j.bucketMs);
+  $('tnSpeed').replaceChildren(
+    stat('Request', tnNum(t.requests), `${tnNum(t.modelCalls)} gọi model · ${t.conversations} hội thoại · ${t.turns} lượt chat`),
+    stat('Thời gian TB', t.requests ? fmtMs(t.avg) : '—', t.requests ? `p95 ${fmtMs(t.p95)} · chậm nhất ${fmtMs(t.max)}` : ''),
+    stat('Chữ đầu tiên TB', tnMs(t.ttfb), 'lúc khách bắt đầu thấy chữ'),
+    stat('Lỗi', t.errors, t.requests ? (t.errorRate * 100).toFixed(1) + '% request' : ''));
+  const tb = $('tnModels'); tb.replaceChildren();
+  for (const m of j.models) monRow(tb, [m.model, { text: m.requests, num: 1 }, { text: m.modelCalls, num: 1 }, { text: tnNum(m.promptTokens), num: 1 }, { text: tnNum(m.completionTokens), num: 1 }, { text: tnMs(m.avg), num: 1 }, { text: tnMs(m.p95), num: 1, cls: m.p95 ? msCls(m.p95) : '' }, { text: m.errors, num: 1, cls: m.errors ? 'slow' : '' }]);
+  if (!j.models.length) monRow(tb, [{ text: 'Chưa có request trong khoảng này.', cls: 'muted' }]);
+  const st = Object.entries(j.stages).sort((a, b) => b[1] - a[1]);
+  $('tnStages').textContent = st.length ? 'Request theo tầng trả lời: ' + st.map(([s, n]) => `${STAGE_VN[s] || s} ${n}`).join(' · ') : '';
+  const link = (text, tab) => { const a = monEl('a', text, 'btn'); a.href = '#' + tab; return a; };
+  $('tnData').replaceChildren(
+    monEl('span', `Knowledge base: đã dump ${j.kb.used}/${j.kb.limit} lần trong 12 tháng` + (j.kb.custom ? ' (hạn mức riêng)' : ''), 'muted'), link('Mở Knowledge base', 'kb'),
+    monEl('span', j.intents ? `Ý định: ${j.intents.count} nhãn` + (j.intents.preset ? ` (mẫu ${j.intents.preset})` : '') : 'Ý định: chưa cài bộ câu mẫu', 'muted'), link('Mở Ý định', 'intent'));
   await tnConvs();
 }
+$('tnModelSel').onchange = async () => {
+  const v = $('tnModelSel').value;
+  try { await api(`/api/admin/keys/${tnKey}/model`, 'PUT', { model: v || null }); $('tnModelMsg').textContent = v ? `✓ ${tnKeyName} giờ được ${v} trả lời. Cache đã xoá.` : `✓ ${tnKeyName} về dùng model mặc định.`; }
+  catch (e) { $('tnModelMsg').textContent = '✗ ' + e.message; }
+};
+$('tnCopy').onclick = async () => {
+  try {
+    const { key } = await api(`/api/admin/keys/${tnKey}/reveal`);
+    await navigator.clipboard.writeText(key).catch(() => {});
+    $('apiKey').value = key; $('tnCopy').textContent = 'Đã copy ✓ (đã điền vào Chat thử)'; setTimeout(() => ($('tnCopy').textContent = 'Copy key'), 2500);
+  } catch (e) { alert(e.message); }
+};
+$('tnRevoke').onclick = async () => {
+  if (!confirm(`Thu hồi key của "${tnKeyName}"? Ứng dụng của khách sẽ ngừng gọi được ngay, nội dung chat đã lưu cũng bị xóa.`)) return;
+  try { await api(`/api/admin/keys/${tnKey}`, 'DELETE'); tnLoad(); loadDumps(); } catch (e) { alert(e.message); }
+};
 async function tnConvs() {
   const j = await api(`/api/admin/tenants/${tnKey}/conversations?q=${encodeURIComponent($('tnQ').value)}`);
   const tb = $('tnConvs'); tb.replaceChildren();
@@ -932,7 +1021,6 @@ async function tnConvs() {
 async function tnConvOpen(cid) {
   const j = await api(`/api/admin/tenants/${tnKey}/conversations/${encodeURIComponent(cid)}`);
   tnView('conv'); $('tnTitle').textContent = tnKeyName + ' · hội thoại';
-  $('tnSub').textContent = 'Mỗi lượt: câu khách, câu trả lời, tầng đã trả lời, và các request Platform của lượt đó.';
   const box = $('tnConv'); box.replaceChildren();
   const head = monEl('div', null, 'row'); head.append(monEl('span', 'Mã hội thoại: ' + j.id, 'muted'));
   if (j.link) { const a = monEl('a', 'Mở ở trang admin của khách ↗', 'btn'); a.href = j.link; a.target = '_blank'; a.rel = 'noopener'; head.append(a); }
@@ -983,8 +1071,10 @@ $('tnExport').onclick = () => exportData(tnRange, tnKey, $('tnExport'));
 $('tnExportAll').onclick = () => exportData(tnRange, '', $('tnExportAll'));
 
 // ---------- Tab ----------
-const TABS = ['home','chat','lab','flow','tenant','mon','ana','keys','kb','intent','api'];
+const TABS = ['home','flow','tenant','mon','ana','chat','lab','infra','kb','intent'];
+const OLD_TABS = { keys: 'tenant', api: 'chat' };
 function showTab(t) {
+  t = OLD_TABS[t] || t;
   if (!TABS.includes(t)) t = 'home';
   document.querySelectorAll('[data-tab]').forEach((el) => { el.hidden = el.dataset.tab !== t; });
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.go === t ? 'true' : 'false'));
@@ -992,7 +1082,8 @@ function showTab(t) {
   if (t === 'lab') labInit();
   if (t === 'intent') inLoad();
   if (t === 'tenant') tnLoad();
-  if (t === 'mon') { tuneLoad().catch(() => {}); tuneLive(); mdLoad().catch(() => {}); clLoad().catch((e) => ($('clMsg').textContent = '✗ ' + e.message)); }
+  if (t === 'infra') { tuneLoad().catch(() => {}); tuneLive(); mdLoad().catch(() => {}); clLoad().catch((e) => ($('clMsg').textContent = '✗ ' + e.message)); }
+  if (t === 'home') dmLoad();
   if (t === 'flow') flInit();
 }
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { showTab(b.dataset.go); window.scrollTo({ top: 0 }); }));
@@ -1018,11 +1109,6 @@ async function labModels() {
     if (m.loaded) { const t = document.createElement('span'); t.className = 'badge ok'; t.textContent = 'đang nạp · ' + (m.processor || ''); row.append(t); }
     box.append(row);
   }
-  const p = j.pull;
-  $('labPullBarWrap').hidden = p.state !== 'running';
-  if (p.state === 'running') { $('labPullBar').style.width = (p.total ? Math.round((p.completed / p.total) * 100) : 5) + '%'; $('labPullMsg').textContent = 'Đang tải ' + (p.model || '') + ': ' + p.status + (p.total ? ' · ' + mb(p.completed) + '/' + mb(p.total) : ''); setTimeout(labModels, 2000); }
-  else if (p.state === 'error') $('labPullMsg').textContent = '✗ ' + p.error;
-  else if (p.state === 'done' && p.model) $('labPullMsg').textContent = '✓ Đã tải ' + p.model;
 }
 function labRender(j) {
   const run = j.status === 'running';
@@ -1074,7 +1160,6 @@ async function labTick() {
 }
 function labInit() { labModels().catch(() => {}); labTick(); }
 $('labRefresh').onclick = () => labModels();
-$('labPull').onclick = async () => { const name = $('labPullName').value.trim(); if (!name) return; try { await api('/api/admin/model/pull', 'POST', { model: name }); $('labPullMsg').textContent = 'Bắt đầu tải ' + name + '…'; setTimeout(labModels, 800); } catch (e) { $('labPullMsg').textContent = '✗ ' + e.message; } };
 $('labRun').onclick = async () => {
   if (!labSel.size) { $('labMsg').textContent = 'Chọn ít nhất một model.'; return; }
   try { await api('/api/admin/lab', 'POST', { models: [...labSel], turns: +$('labTurns').value, maxTokens: +$('labMax').value, think: $('labThink').checked, numCtx: +$('labCtx').value || undefined, numThread: +$('labThreads').value || undefined }); labTick(); if (!labPoll) labPoll = setInterval(labTick, 1500); }
@@ -1170,6 +1255,7 @@ async function flInit() {
   const [f, m] = await Promise.all([api('/api/admin/flows'), api('/api/admin/models').catch(() => ({ models: [] }))]);
   fl.saved = f.flows; fl.presets = f.presets; fl.anthropic = f.anthropic; fl.active = f.active; fl.classifiers = f.classifiers || [];
   fl.models = m.models.filter((x) => x.chat).map((x) => x.name);
+  if (fl.pending) { const p = fl.saved.find((x) => x.id === fl.pending); if (p) { fl.flow = flClone(p); fl.res = []; } fl.pending = null; }
   if (!fl.flow) fl.flow = flClone(fl.presets[0]);
   flPickRender(); flRender();
 }
@@ -1189,12 +1275,13 @@ $('flPick').onchange = () => {
 $('flNew').onclick = () => { fl.flow = { name: 'Pipeline mới', columns: [[flNewStep()]], output: null, model: '', published: false, description: '', rules: '' }; fl.res = []; flPickRender(); flRender(); flResRender(); };
 $('flSave').onclick = async () => {
   const body = flClone(fl.flow); delete body.preset; delete body.hint;
-  try { const r = await api('/api/admin/flows', 'PUT', body); fl.flow = flClone(r); const j = await api('/api/admin/flows'); fl.saved = j.flows; flPickRender(); flRender(); $('flMsg').textContent = r.published ? `✓ Đã lưu phiên bản ${r.version}. Khách gọi được bằng model "${r.model}".` : '✓ Đã lưu'; }
+  try { const r = await api('/api/admin/flows', 'PUT', body); fl.flow = flClone(r); const j = await api('/api/admin/flows'); fl.saved = j.flows; flPickRender(); flRender(); $('flMsg').textContent = r.published ? `✓ Đã lưu phiên bản ${r.version}. Khách gọi được bằng model "${r.model}". Muốn dùng làm model trả lời khách mặc định: chọn ở Tổng quan.` : '✓ Đã lưu'; dmLoad(); }
   catch (e) { $('flMsg').textContent = '✗ ' + e.message; }
 };
 $('flDel').onclick = async () => {
   if (!fl.flow.id || !confirm('Xóa pipeline "' + fl.flow.name + '"?')) return;
-  await api('/api/admin/flows/' + fl.flow.id, 'DELETE'); fl.flow = flClone(fl.presets[0]); await flInit(); $('flMsg').textContent = '✓ Đã xóa';
+  try { await api('/api/admin/flows/' + fl.flow.id, 'DELETE'); } catch (e) { $('flMsg').textContent = '✗ ' + e.message; return; }
+  fl.flow = flClone(fl.presets[0]); await flInit(); $('flMsg').textContent = '✓ Đã xóa'; dmLoad();
 };
 $('flName').oninput = () => { fl.flow.name = $('flName').value; };
 $('flModel').oninput = () => { fl.flow.model = $('flModel').value.trim().toLowerCase(); $('flModelEx').textContent = fl.flow.model || 'thomas-…'; };
@@ -1205,7 +1292,7 @@ $('flOutput').onchange = () => { fl.flow.output = $('flOutput').value || null; }
 
 function flModelSelect(step) {
   const s = el('select', { onchange: () => { step.model = s.value; } });
-  s.append(el('option', { value: '', textContent: 'Model đang trả lời khách (' + fl.active + ')' }));
+  s.append(el('option', { value: '', textContent: 'Model nền mặc định (' + fl.active + ')' }));
   const names = [...new Set([...fl.models, ...(step.model.startsWith('ollama:') ? [step.model.slice(7)] : [])])];
   names.forEach((n) => s.append(el('option', { value: 'ollama:' + n, textContent: n + (fl.models.includes(n) ? '' : ' (chưa tải)') })));
   if (fl.anthropic || step.model === 'anthropic') s.append(el('option', { value: 'anthropic', textContent: 'Anthropic API' + (fl.anthropic ? '' : ' (chưa có key)') }));

@@ -1,5 +1,10 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.11.0
+- **Model trả lời khách (Tổng quan):** chọn một pipeline đã xuất bản làm model mặc định. Request không ghi model, hoặc ghi tên model thường (không phải `thomas-xxx`), sẽ chạy qua pipeline này. Để trống thì gọi thẳng model nền như trước. Lưu ở `data/default-model.json`.
+- **Gán model cho từng API key (tab Khách hàng):** key đã gán thì luôn chạy đúng model đó, khách ghi model gì cũng vậy. Không xóa được pipeline đang là model mặc định hoặc đang gán cho khách.
+- **Trang chi tiết từng khách:** token vào/ra, chi phí ước tính (VND), tốc độ theo model, tầng đã trả lời, biểu đồ token theo thời gian, usage theo tháng. Token không còn bị cộng hai lần ở các bước bên trong pipeline.
+
 ## 1.10.1
 - Mẫu mặc định mới ở tab Pipeline: **"Thomas homestay: PhoBERT → trả lời"**. Bộ `homestay-intent` đoán ý định, rồi rẽ 3 nhánh: trả lời / chuyển nhân viên (gặp người, phàn nàn) / hỏi lại (PhoBERT không chắc). Mỗi câu chỉ gọi một LLM. Tên model gợi ý `thomas-homestay-v2`.
 - Deploy: cài python3-venv không hỏi (DEBIAN_FRONTEND=noninteractive).
