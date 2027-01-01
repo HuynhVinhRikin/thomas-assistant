@@ -2,3 +2,4 @@
 -r requirements.txt
 torch>=2.2
 onnx>=1.15
+onnxscript>=0.1  # torch>=2.9 cần để xuất ONNX

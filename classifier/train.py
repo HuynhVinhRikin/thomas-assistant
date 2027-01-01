@@ -27,6 +27,7 @@ ap.add_argument('--lr', type=float, default=3e-5)
 ap.add_argument('--batch', type=int, default=16)
 ap.add_argument('--out', default='classifier-out')
 ap.add_argument('--seed', type=int, default=0)
+ap.add_argument('--score-map', help='JSON {nhãn_mới: nhãn_cũ}: gộp nhãn mới về nhãn của bộ chấm khi tính điểm (bộ chấm gán theo bộ nhãn cũ)')
 a = ap.parse_args()
 assert a.id.replace('-', '').replace('_', '').isalnum() and a.id[0].isalpha() and a.id == a.id.lower(), 'id: chữ thường, số, - _'
 
@@ -70,10 +71,12 @@ def predict_torch(texts):
     return out
 
 
-ev = {}
+smap = {k: v for k, v in json.load(open(a.score_map, encoding='utf-8')).items() if not k.startswith('_')} if a.score_map else {}
+scored = set(labels) | set(smap.values())
+ev = {'scoreMap': smap} if smap else {}
 if gold:
-    known = [(t, g) for t, g in gold if g in labels]
-    pred = predict_torch([t for t, _ in known])
+    known = [(t, g) for t, g in gold if g in scored]
+    pred = [smap.get(p, p) for p in predict_torch([t for t, _ in known])]
     ev = {'gold_n': len(known), 'gold_skipped_unknown_label': len(gold) - len(known), 'acc_all': round(sum(p == g for p, (_, g) in zip(pred, known)) / max(1, len(known)), 4)}
     nk = [(p, g) for p, (_, g) in zip(pred, known) if g != 'khac']
     if nk: ev['acc_intent'] = round(sum(p == g for p, g in nk) / len(nk), 4)
@@ -108,8 +111,8 @@ for t, r in zip(probe, ref):
     s = time.perf_counter(); p = predict_onnx(t); ts.append((time.perf_counter() - s) * 1000); agree += p == r
 ts.sort()
 if gold:
-    known = [(t, g) for t, g in gold if g in labels]
-    pq = [predict_onnx(t) for t, _ in known]
+    known = [(t, g) for t, g in gold if g in scored]
+    pq = [smap.get(p, p) for p in (predict_onnx(t) for t, _ in known)]
     ev['acc_all_int8'] = round(sum(p == g for p, (_, g) in zip(pq, known)) / max(1, len(known)), 4)
 size_mb = round(os.path.getsize(os.path.join(dst, 'model.onnx')) / 2 ** 20, 1)
 meta = {'id': a.id, 'base': a.base, 'labels': labels, 'trainedAt': time.strftime('%Y-%m-%dT%H:%M:%S'), 'trainSeconds': round(train_s), 'device': dev,
