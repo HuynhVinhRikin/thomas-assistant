@@ -8,6 +8,7 @@
 - Hỏi quanh homestay ("gần đây có quán cafe…", "quanh đây có gì ăn ngon", "bãi sau có đông không"): trả mục FAQ gần nhà (Trạm Bình Minh, Bụi Retreat…), trước AI đoán thành hỏi giá/hỏi phòng. Câu dài cũng đi tầng dữ liệu.
 - AI đoán "hỏi giá" cho câu không có chữ nào về tiền thì bỏ ý đó (không ra bảng giá vô cớ).
 - "không cần đâu bạn": đáp lời xã giao, trước bị hiểu "đâu" là "đậu xe".
+- Benchmark QA 28 case (chạy lại trên live 0.6.3): chọn phòng thì nói rõ "em ghi nhận phòng Bãi Trước" (C03); "Không" trơn ngoài luồng đặt đáp ngay, không gọi AI mất 14 giây (C15).
 - scripts/qa-local.ts không vào bản build (server không có tests/).
 
 ## 0.6.3

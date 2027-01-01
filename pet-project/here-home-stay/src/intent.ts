@@ -18,7 +18,8 @@ const BYE = new RegExp(`^(?:bye|bye bye|goodbye|tam biet|hen gap lai|chao tam bi
 const ACK = new RegExp(`^(?:ok+|oke+|okay|okie+|o k|da|vang|vâng|u|uh|uhm|um|ừ|duoc|duoc roi|ok roi|oke roi|roi|hieu roi|da hieu|ok nhe|ok nha|da vang|da roi|a|ah|a ra vay|the a|vay a|vay ha|hay|tot|tuyet|ok tot|ok em|ok ban|da ok|da oke|haha|hihi|hehe|ha ha|hi hi)${ADDR}$`);
 
 // "không cần đâu bạn": khách từ chối lời mời, không hỏi gì. Bỏ dấu thì "đâu" thành "dau" giống "đậu (xe)", trước bị trả lời chỗ đậu ô tô
-const DECLINE = new RegExp(`^(?:khong|ko|k|hong) can(?: dau)?${ADDR}$`);
+// "Không" trơn khi không có câu hỏi nào đang chờ (luồng đặt phòng tự xử lý "không" của nó trước khi tới đây)
+const DECLINE = new RegExp(`^(?:(?:khong|ko|k|hong) can(?: dau)?|khong|ko|hong|khong a|thoi khong)${ADDR}$`);
 export function classifySmallTalk(text: string): SmallTalk | null {
   const n = squash(text);
   if (!n) return /[:;=]-?[)dp]|[\u{1F44D}\u{1F64F}\u{1F60A}\u{1F600}\u{1F642}\u{2764}]/u.test(text) ? 'ack' : null; // mặt cười, 👍, 🙏

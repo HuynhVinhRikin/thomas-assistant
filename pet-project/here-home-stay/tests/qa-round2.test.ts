@@ -118,3 +118,13 @@ test('QA2-LIVE3 hỏi quanh homestay, "bãi sau có đông không", "không cầ
   assert.equal(r.source, 'smalltalk'); assert.doesNotMatch(r.reply, /ô tô/);
   assert.match((await here()('phòng bãi sau giá bao nhiêu')).reply, /Bãi Sau/, 'hỏi giá phòng Bãi Sau vẫn như cũ');
 });
+
+test('QA2-C03b/C15 chọn phòng thì nói rõ tên phòng; "Không" trơn ngoài luồng đặt không gọi AI', async () => {
+  const say = here();
+  await say('Xem các phòng');
+  assert.match((await say('Bãi trước nhé e')).reply, /ghi nhận phòng Bãi Trước/);
+  const s2 = here();
+  await s2('Cho mình xem chi tiết phòng Bãi Dứa');
+  const r = await s2('Không');
+  assert.equal(r.source, 'smalltalk');
+});

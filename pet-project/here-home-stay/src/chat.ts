@@ -1480,6 +1480,10 @@ export async function handleChat(ctx: ChatCtx, input: ChatInput, onDelta?: (chun
         reply = [...step.errors, step.prompt].join(' ');
         if (changed && !u?.nlu?.gia_dinh) reply = (addedRoom ? `Dạ em thêm phòng ${addedRoom}. ` : draft.roomId && draft.roomId !== prevRoom && !draft.whole ? `Dạ em đã cập nhật phòng ${h.rooms.find((r) => r.id === draft.roomId)?.name}. ` : 'Dạ em đã cập nhật ạ. ') + reply;
         if (startedNow && !step.errors.length) reply = /^Dạ/.test(step.prompt) ? step.prompt : 'Dạ ' + step.prompt.replace(/^Anh/, 'anh');
+        // "Bãi trước nhé e": nói rõ đã ghi nhận phòng nào rồi mới hỏi tiếp (QA C03: khách không biết em đã nhớ phòng chưa)
+        if (startedNow && !step.errors.length && draft.roomId && !draft.moreRooms?.length && !draft.checkIn && findRoom(h, message)?.id === draft.roomId) {
+          reply = `Dạ em ghi nhận phòng ${findRoom(h, message)!.name} ạ. ` + reply.replace(/^Dạ\s+/, '').replace(/^anh/, 'Anh');
+        }
         if (startedNow) {
           const asks = splitClauses(message).filter((x) => INFO_MID.test(fixTypos(x)) && !isBookIntent(fixTypos(x)) && !/\b(chot|lay|dat)\b/.test(fixTypos(x)))
             .map((x) => dataAnswer(h, fixTypos(x), true, x)).filter(Boolean).map((a) => a!.text.replace(/^Dạ\s+/, ''));
