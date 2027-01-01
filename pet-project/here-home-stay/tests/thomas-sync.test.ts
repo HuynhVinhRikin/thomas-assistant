@@ -30,8 +30,9 @@ test('SYNC-02 model trả lời khách: Platform gán theo key thì luôn là mo
   const t = (managedBy: 'key' | 'default' | null, model: string | null) => ({ reply: managedBy ? { ...V2, model: model!, managedBy } : { model: null, managedBy: null }, assigned: managedBy === 'key' ? model : null, assignedLive: true, options: [V2] }) as any;
   assert.deepEqual(effectiveReplyModel(t('key', 'thomas-homestay-v2'), 'qwen3:1.7b', 'thomas-homestay'), { model: 'thomas-homestay-v2', by: 'thomas' });
   assert.deepEqual(effectiveReplyModel(t(null, null), 'thomas-homestay-v2', 'thomas-homestay'), { model: 'thomas-homestay-v2', by: 'admin' });
-  assert.deepEqual(effectiveReplyModel(t('default', 'thomas-homestay-v2'), '', 'qwen3:0.6b'), { model: 'thomas-homestay-v2', by: 'default' });
-  assert.deepEqual(effectiveReplyModel(t('default', 'thomas-homestay-v2'), '', 'thomas-homestay'), { model: 'thomas-homestay', by: 'env' }, 'ghi đích danh thomas-… thì Platform không áp mặc định');
+  assert.deepEqual(effectiveReplyModel(t('default', 'thomas-homestay-v2'), '', ''), { model: 'thomas-homestay-v2', by: 'default' });
+  assert.deepEqual(effectiveReplyModel(t('default', 'thomas-homestay-v2'), '', 'qwen3:0.6b'), { model: 'qwen3:0.6b', by: 'env' }, 'Platform 1.13: ghi tên model nào chạy đúng model đó, không áp mặc định');
+  assert.deepEqual(effectiveReplyModel(t('default', 'thomas-homestay-v2'), '', 'thomas-homestay'), { model: 'thomas-homestay', by: 'env' });
   assert.deepEqual(effectiveReplyModel(null, '', 'qwen3:0.6b'), { model: 'qwen3:0.6b', by: 'env' });
 });
 

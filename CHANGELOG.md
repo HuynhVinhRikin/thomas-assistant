@@ -1,5 +1,11 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.13.0
+Phần Platform của bản yêu cầu "bộ cấu hình cho khách" (P1, P2, P5): những thứ cần khóa sau khi bàn giao code cho khách.
+- **Lọc số tiền ở câu trả lời (P2).** Số tiền trong câu model viết cho khách phải có trong dữ liệu khách gửi lên (system prompt, câu khách, kết quả tool; không tính câu trả lời cũ của model) hoặc câu chữ trong pipeline, hoặc tính được (đơn giá × 2–30, tổng hai khoản). Chế độ ở Tổng quan: chỉ cảnh báo (mặc định, ghi Monitor), chặn (thay câu "chưa có thông tin xác nhận", không stream), tắt. Áp cho model pipeline và `thomas-…`, không áp cho lời gọi phụ hay gọi thẳng model nền. Tab Khách hàng hiện số câu bị cờ / bị chặn; response có `thomas.money_guard`.
+- **Lõi quy tắc (P1):** thêm "chỉ nói đã đặt, đã hủy, đã đổi, đã nhận tiền khi dữ liệu hoặc kết quả công cụ ghi rõ thành công" và "không nêu số tiền không có trong dữ liệu".
+- **Chọn model tường minh (P5):** ghi tên model nào (kể cả model nền như `qwen3:0.6b`) thì chạy đúng model đó; model mặc định ở Tổng quan chỉ áp cho request không ghi `model`. Key đã gán model vẫn luôn chạy model được gán.
+
 ## 1.12.0
 Chuẩn tích hợp cho hệ thống của khách, để model (pipeline) do Thomas quản lý:
 - Header `x-thomas-purpose` trên `/v1/chat/completions`: `reply` (mặc định) là câu trả lời cho khách, áp model gán theo key / model mặc định như cũ; `nlu` (hay mục đích khác) là lời gọi phụ như hiểu câu ra JSON, đi thẳng model nền, không bị ép qua pipeline. Sửa tình trạng gán v2 cho key `here-homestay` làm hỏng bước hiểu câu của chat Here và chạy pipeline hai lần mỗi câu.

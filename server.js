@@ -21,6 +21,7 @@ import * as kb from './lib/knowledge.js';
 import * as intent from './lib/intent.js';
 import { presetList } from './lib/intent-presets.js';
 import { resolveDomain, domainList, DomainError, withDomainSystem, DOMAINS, CORE_PROMPT } from './lib/domains.js';
+import * as moneyGuard from './lib/money-guard.js';
 import * as turns from './lib/turns.js';
 import * as tenants from './lib/tenants.js';
 import * as exporter from './lib/export.js';
@@ -123,8 +124,8 @@ function modelInfoOf(k) {
 async function completeChat(req, res, k, t0, mk) {
   const body = await readJson(req);
   // Key đã gán model (tab Khách hàng) thì luôn chạy model đó, khách ghi model gì cũng vậy.
-  // Chưa gán: model Thomas khách ghi tên; không ghi tên (hoặc tên model thường) thì dùng model mặc định ở Tổng quan.
-  const named = typeof body.model === 'string' && body.model.trim().toLowerCase().startsWith('thomas-');
+  // Chưa gán: chạy đúng model khách ghi (thomas-… hay model nền). Chỉ request KHÔNG ghi model mới dùng model mặc định ở Tổng quan.
+  const named = typeof body.model === 'string' && body.model.trim() !== '';
   // Lời gọi phụ của hệ thống khách (x-thomas-purpose: nlu, hiểu câu ra JSON…) không phải câu trả lời cho khách:
   // không áp model gán theo key hay model mặc định, chỉ chạy pipeline khi khách ghi đích danh tên thomas-…
   const aux = isAuxPurpose(req);
@@ -145,6 +146,9 @@ async function completeChat(req, res, k, t0, mk) {
   const model = dom ? dom.id : activeModel(); // gọi theo domain thì trả lại đúng tên domain, không lộ model nền
   const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 
+  // Bộ lọc số tiền cho model Thomas theo ngành (thomas-…), chỉ câu trả lời cho khách
+  const guard = dom && !isAuxPurpose(req) ? moneyGuard.getMode() : 'off';
+  const guardOf = (text) => moneyGuard.apply(text, moneyGuard.sourcesOf(body.messages), guard);
   if (body.stream) {
     let started = false, ttfb = null;
     const start = () => { if (!started) { started = true; ttfb = Date.now() - t0; res.writeHead(200, { ...CORS, 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(chunk({ role: 'assistant' })); } };
@@ -152,10 +156,11 @@ async function completeChat(req, res, k, t0, mk) {
     res.on('close', () => ac.abort());
     opts.signal = ac.signal;
     try {
-      const r = await pipeline.run(body.messages, opts, (d) => { start(); res.write(chunk({ content: d })); });
+      const r = await pipeline.run(body.messages, opts, guard === 'block' ? undefined : (d) => { start(); res.write(chunk({ content: d })); });
+      const g = guardOf(r.text);
       usage.record(k.id, r);
-      mk({ stage: r.stage, ...fields(r), backend: bk(r.stage), mode, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
-      if (!started) { start(); res.write(chunk({ content: r.text })); }
+      mk({ stage: r.stage, ...fields(r), backend: bk(r.stage), mode, ms: Date.now() - t0, ttfb, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0), moneyFlag: g.flagged, moneyBlocked: g.blocked });
+      if (!started) { start(); res.write(chunk({ content: g.text })); }
       res.write(chunk({}, r.truncated ? 'length' : 'stop') + `data: ${JSON.stringify({ thomas: { stage: r.stage, mode, ms: r.ms } })}\n\n` + 'data: [DONE]\n\n');
       res.end();
     } catch (e) {
@@ -167,13 +172,14 @@ async function completeChat(req, res, k, t0, mk) {
   }
 
   const r = await pipeline.run(body.messages, opts);
+  const g = guardOf(r.text);
   usage.record(k.id, r);
-  mk({ stage: r.stage, ...fields(r), backend: bk(r.stage), mode, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0) });
+  mk({ stage: r.stage, ...fields(r), backend: bk(r.stage), mode, ms: Date.now() - t0, tokens: (r.usage?.prompt_tokens || 0) + (r.usage?.completion_tokens || 0), moneyFlag: g.flagged, moneyBlocked: g.blocked });
   json(res, 200, {
     id, object: 'chat.completion', created, model,
-    choices: [{ index: 0, message: { role: 'assistant', content: r.text }, finish_reason: r.truncated ? 'length' : 'stop' }], // chạm trần max_tokens thì báo length như OpenAI
+    choices: [{ index: 0, message: { role: 'assistant', content: g.text }, finish_reason: r.truncated ? 'length' : 'stop' }], // chạm trần max_tokens thì báo length như OpenAI
     usage: { ...r.usage, total_tokens: r.usage.prompt_tokens + r.usage.completion_tokens },
-    thomas: { stage: r.stage, mode, ms: r.ms }, // tầng nào đã trả lời: rules | faq | cache | coalesce | llm
+    thomas: { stage: r.stage, mode, ms: r.ms, ...(g.flagged.length ? { money_guard: { mode: guard, flagged: g.flagged.length, blocked: g.blocked } } : {}) }, // tầng nào đã trả lời: rules | faq | cache | coalesce | llm
   }, { ...CORS, 'x-pipeline-stage': r.stage });
 }
 
@@ -227,21 +233,26 @@ async function pipelineChat(req, res, k, t0, mk, body, flow) {
   // và chỉ bám một bước: bước nào ra chữ trước thì stream bước đó, để không lẫn chữ của nhiều nhánh hay của bước phân loại.
   const cand = new Set([...(flow.output ? [flow.output] : []), ...flow.columns.at(-1).filter((x) => x.type === 'llm').map((x) => x.id)]);
   let lock = null, streamed = '';
-  const onDelta = body.stream ? (sid, d) => { if (!d || !cand.has(sid) || (lock && lock !== sid)) return; lock = sid; streamed += d; start(); res.write(chunk({ content: d })); } : undefined;
+  // Bộ lọc số tiền: câu trả lời cho khách (không phải lời gọi phụ). Chế độ chặn thì không stream, lọc xong mới gửi
+  const guard = isAuxPurpose(req) ? 'off' : moneyGuard.getMode();
+  const onDelta = body.stream && guard !== 'block' ? (sid, d) => { if (!d || !cand.has(sid) || (lock && lock !== sid)) return; lock = sid; streamed += d; start(); res.write(chunk({ content: d })); } : undefined;
   const r = await flows.run(flow, last.content, { chat: stepChat({ signal: ac.signal, record: mk }), classify: stepClassify({ signal: ac.signal, record: mk }), signal: ac.signal, ctx, onDelta });
   const done = Object.values(r.results).filter((x) => x.status === 'done' && x.completionTokens != null);
   const u = { prompt_tokens: done.reduce((a, x) => a + (x.promptTokens || 0), 0), completion_tokens: done.reduce((a, x) => a + (x.completionTokens || 0), 0) };
   const steps = Object.fromEntries(Object.entries(r.results).map(([sid, x]) => [sid, { status: x.status, ms: x.ms ?? null }])); // không lộ model nền cho khách
-  const text = (r.output || '').trim();
-  if (!text) {
+  const raw = (r.output || '').trim();
+  if (!raw) {
     mk({ stage: 'error', ms: Date.now() - t0, status: 502, ttfb });
     if (started) { res.write(`data: ${JSON.stringify({ error: { code: 'pipeline_empty', message: 'Pipeline không ra câu trả lời' } })}\n\n`); return res.end(); }
     return err(res, 502, 'pipeline_empty', 'Pipeline không ra câu trả lời (các bước lỗi hoặc bị bỏ qua hết).', CORS);
   }
+  // Nguồn hợp lệ cho số tiền: dữ liệu khách gửi (system, câu khách, tool) + câu chữ anh viết trong pipeline (luật, prompt, câu mẫu)
+  const g = moneyGuard.apply(raw, [...moneyGuard.sourcesOf(msgs), flow.rules || '', ...flow.columns.flat().flatMap((x) => [x.prompt || '', x.system || ''])], guard);
+  const text = g.text;
   usage.record(k.id, { stage: 'llm', usage: u });
   const truncated = !!r.results[r.outputStep]?.truncated;
-  mk({ stage: 'pipeline', ms: Date.now() - t0, ttfb, tokens: u.prompt_tokens + u.completion_tokens, promptTokens: u.prompt_tokens, completionTokens: u.completion_tokens, truncated, mode: 'fast' });
-  const thomas = { stage: 'pipeline', version: flow.version, ms: r.ms, output: r.outputStep, steps };
+  mk({ stage: 'pipeline', ms: Date.now() - t0, ttfb, tokens: u.prompt_tokens + u.completion_tokens, promptTokens: u.prompt_tokens, completionTokens: u.completion_tokens, truncated, mode: 'fast', moneyFlag: g.flagged, moneyBlocked: g.blocked });
+  const thomas = { stage: 'pipeline', version: flow.version, ms: r.ms, output: r.outputStep, steps, ...(g.flagged.length ? { money_guard: { mode: guard, flagged: g.flagged.length, blocked: g.blocked } } : {}) };
   if (body.stream) {
     if (!started) { start(); res.write(chunk({ content: text })); }
     else if (lock !== r.outputStep) res.write(chunk({ content: '\n' + text })); // hiếm: đã stream nhầm nhánh, gửi thêm kết quả đúng
@@ -440,6 +451,12 @@ async function admin(req, res, pathname) {
     try { return json(res, 200, await clf.classify(cm[1], String(b.text || '').slice(0, 500))); } catch (e) { if (e instanceof clf.ClassifierError) return err(res, e.status, e.code, e.message); throw e; }
   }
   // Model trả lời khách (Tổng quan): một pipeline đã xuất bản, hoặc gọi thẳng model nền
+  // Bộ lọc số tiền ở đầu ra (Tổng quan): off | warn | block
+  if (pathname === '/api/admin/money-guard' && m === 'GET') return json(res, 200, { mode: moneyGuard.getMode(), modes: moneyGuard.MODES, fallback: moneyGuard.FALLBACK });
+  if (pathname === '/api/admin/money-guard' && m === 'PUT') {
+    const b = await readJson(req);
+    try { return json(res, 200, { mode: moneyGuard.setMode(String(b.mode || '')) }); } catch (e) { if (e.code === 'invalid_mode') return err(res, 400, e.code, e.message); throw e; }
+  }
   if (pathname === '/api/admin/default-model' && m === 'GET') {
     const cur = flows.defaultModel();
     return json(res, 200, { model: cur, active: !!flows.defaultFlow(), options: flows.list().filter((f) => f.published).map(flows.summary), drafts: flows.list().filter((f) => !f.published).length, base: { backend: llm.backend(), model: llm.backend() === 'anthropic' ? config.anthropicModel : activeModel() } });

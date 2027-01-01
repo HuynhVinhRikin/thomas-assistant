@@ -35,6 +35,7 @@ export async function thomasInfo(cfg: Config, fetchImpl: typeof fetch = fetch, f
 export function effectiveReplyModel(t: ThomasInfo | null, chosen: string, envModel: string): { model: string | null; by: 'thomas' | 'admin' | 'default' | 'env' } {
   if (t?.reply.model && t.reply.managedBy === 'key') return { model: t.reply.model, by: 'thomas' };
   if (chosen) return { model: chosen, by: 'admin' };
-  if (t?.reply.model && t.reply.managedBy === 'default' && !envModel.startsWith('thomas-')) return { model: t.reply.model, by: 'default' };
+  // Platform 1.13: model mặc định chỉ áp cho lời gọi không ghi model; Here luôn ghi tên nên chỉ rơi vào đây khi .env để trống
+  if (t?.reply.model && t.reply.managedBy === 'default' && !envModel) return { model: t.reply.model, by: 'default' };
   return { model: envModel || null, by: 'env' };
 }

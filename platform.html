@@ -110,10 +110,20 @@
 
   <section class="card" id="modelCard" data-tab="home">
     <div class="mon-head"><h2 style="margin:0">Model trả lời khách</h2><span id="dmBadge" class="badge"></span></div>
-    <p class="muted" style="margin:0 0 12px">Một model của anh là một pipeline đã xuất bản: bên trong ghép bao nhiêu model nền cũng được. Khách gọi API mà không ghi <code>model</code> (hoặc ghi tên model thường) sẽ được pipeline này trả lời. Khách ghi đúng tên <code>thomas-…</code> thì chạy model đó. Khách đã được gán model riêng ở tab Khách hàng thì luôn chạy model đó.</p>
+    <p class="muted" style="margin:0 0 12px">Một model của anh là một pipeline đã xuất bản: bên trong ghép bao nhiêu model nền cũng được. Khách gọi API mà không ghi <code>model</code> sẽ được pipeline này trả lời. Khách ghi tên model nào (<code>thomas-…</code> hay model nền) thì chạy đúng model đó. Khách đã được gán model riêng ở tab Khách hàng thì luôn chạy model đó.</p>
     <div class="row"><select id="dmSel" class="sel" style="min-width:320px;font-size:14px"></select><button class="btn" id="dmEdit">Sửa pipeline này</button><span class="muted" id="dmMsg"></span></div>
     <div id="dmSteps" style="margin-top:14px"></div>
     <p class="muted" id="dmBase" style="margin-top:10px"></p>
+  </section>
+
+  <section class="card" id="mgCard" data-tab="home">
+    <div class="mon-head"><h2 style="margin:0">Lọc số tiền ở câu trả lời</h2><span id="mgBadge" class="badge"></span></div>
+    <p class="muted" style="margin:0 0 12px">Số tiền trong câu model viết cho khách phải có trong dữ liệu khách gửi lên (system prompt, câu khách, kết quả tool, câu chữ trong pipeline), hoặc tính được từ số có sẵn (đơn giá × 2 đến 30 đêm, cộng hai khoản). Áp cho model pipeline và model <code>thomas-…</code>, không áp cho lời gọi phụ (<code>x-thomas-purpose: nlu</code>) hay gọi thẳng model nền. Nằm ở Platform nên khách sửa code bên họ cũng không mất.</p>
+    <div class="row"><select id="mgSel" class="sel" style="min-width:320px;font-size:14px">
+      <option value="warn">Chỉ cảnh báo: gửi nguyên câu, ghi vào Monitor</option>
+      <option value="block">Chặn: thay bằng câu "chưa có thông tin xác nhận"</option>
+      <option value="off">Tắt</option>
+    </select><span class="muted" id="mgMsg"></span></div>
   </section>
 
   <section id="statsSec" data-tab="home">
@@ -567,8 +577,18 @@ $('dmSel').onchange = async () => {
   catch (e) { $('dmMsg').textContent = '✗ ' + e.message; }
   dmLoad();
 };
+// ---------- Lọc số tiền (Tổng quan) ----------
+const MG_BADGE = { warn: ['Đang chỉ cảnh báo', ''], block: ['Đang chặn', 'ok'], off: ['Đang tắt', 'bad'] };
+async function mgLoad() {
+  try { const d = await api('/api/admin/money-guard'); if (document.activeElement !== $('mgSel')) $('mgSel').value = d.mode; badge($('mgBadge'), ...MG_BADGE[d.mode]); $('mgSel').title = 'Câu thay khi chặn: ' + d.fallback; }
+  catch (e) { $('mgMsg').textContent = '✗ ' + e.message; }
+}
+$('mgSel').onchange = async () => {
+  try { const r = await api('/api/admin/money-guard', 'PUT', { mode: $('mgSel').value }); $('mgMsg').textContent = '✓ Đã lưu, có hiệu lực ngay.'; badge($('mgBadge'), ...MG_BADGE[r.mode]); }
+  catch (e) { $('mgMsg').textContent = '✗ ' + e.message; }
+};
 $('dmEdit').onclick = () => { const f = dmData?.options.find((x) => x.model === dmData.model); if (f) { fl.pending = f.id; showTab('flow'); } };
-dmLoad();
+dmLoad(); mgLoad();
 
 // ---------- Monitor ----------
 const monEl = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -999,7 +1019,8 @@ async function tnOpen(id, name) {
     stat('Request', tnNum(t.requests), `${tnNum(t.modelCalls)} gọi model · ${t.conversations} hội thoại · ${t.turns} lượt chat`),
     stat('Thời gian TB', t.requests ? fmtMs(t.avg) : '—', t.requests ? `p95 ${fmtMs(t.p95)} · chậm nhất ${fmtMs(t.max)}` : ''),
     stat('Chữ đầu tiên TB', tnMs(t.ttfb), 'lúc khách bắt đầu thấy chữ'),
-    stat('Lỗi', t.errors, t.requests ? (t.errorRate * 100).toFixed(1) + '% request' : ''));
+    stat('Lỗi', t.errors, t.requests ? (t.errorRate * 100).toFixed(1) + '% request' : ''),
+    stat('Số tiền bị cờ', t.moneyFlagged || 0, t.moneyBlocked ? `${t.moneyBlocked} câu đã bị chặn` : 'câu có số tiền không thấy trong dữ liệu'));
   const tb = $('tnModels'); tb.replaceChildren();
   for (const m of j.models) monRow(tb, [m.model, { text: m.requests, num: 1 }, { text: m.modelCalls, num: 1 }, { text: tnNum(m.promptTokens), num: 1 }, { text: tnNum(m.completionTokens), num: 1 }, { text: tnMs(m.avg), num: 1 }, { text: tnMs(m.p95), num: 1, cls: m.p95 ? msCls(m.p95) : '' }, { text: m.errors, num: 1, cls: m.errors ? 'slow' : '' }]);
   if (!j.models.length) monRow(tb, [{ text: 'Chưa có request trong khoảng này.', cls: 'muted' }]);
@@ -1110,7 +1131,7 @@ function showTab(t) {
   if (t === 'intent') inLoad();
   if (t === 'tenant') tnLoad();
   if (t === 'infra') { tuneLoad().catch(() => {}); tuneLive(); mdLoad().catch(() => {}); clLoad().catch((e) => ($('clMsg').textContent = '✗ ' + e.message)); }
-  if (t === 'home') dmLoad();
+  if (t === 'home') { dmLoad(); mgLoad(); }
   if (t === 'flow') flInit();
 }
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { showTab(b.dataset.go); window.scrollTo({ top: 0 }); }));

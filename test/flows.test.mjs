@@ -86,7 +86,7 @@ const mock = http.createServer(async (req, res) => {
   if (req.url === '/api/chat') {
     seen.chat.push(body);
     if (!models.some((m) => m.name === body.model)) { res.writeHead(404); return res.end('{"error":"model not found"}'); }
-    const text = body.model === 'gemma3:270m' || /^Phân loại/.test(body.messages[0]?.content || '') ? 'dat_phong' : 'Dạ em kiểm tra phòng cho anh ạ';
+    const text = /GIA450/.test(body.messages.at(-1)?.content || '') ? 'Dạ phòng giá 450k/đêm ạ' : body.model === 'gemma3:270m' || /^Phân loại/.test(body.messages[0]?.content || '') ? 'dat_phong' : 'Dạ em kiểm tra phòng cho anh ạ';
     res.writeHead(200, { 'content-type': 'application/x-ndjson' });
     res.write(JSON.stringify({ message: { content: text } }) + '\n');
     return res.end(JSON.stringify({ done: true, prompt_eval_count: 40, eval_count: 5, prompt_eval_duration: 2e8, eval_duration: 5e8, load_duration: 1e6 }) + '\n');
@@ -324,5 +324,33 @@ test('FLOW-16 chuẩn tích hợp: model gán theo key chỉ áp cho lời gọi
   assert.notEqual(nlu.model, 'thomas-sync-v1', 'lời gọi phụ không bị ép qua pipeline');
   assert.equal(nlu.thomas?.steps, undefined);
   await call('PUT', `/api/admin/keys/${kid}/model`, { model: null });
+  await call('PUT', '/api/admin/flows', { ...f.json, published: false });
+});
+
+test('FLOW-17 chọn model tường minh: ghi tên model thường thì chạy đúng model đó, chỉ request không ghi model mới vào model mặc định; lọc số tiền ghi Monitor, chế độ chặn thì thay câu', async () => {
+  const f = await call('PUT', '/api/admin/flows', { name: 'Gia', model: 'thomas-gia-v1', published: true, output: 'tl',
+    columns: [[{ id: 'tl', type: 'llm', context: 'chat', prompt: 'GIA450 {{input}}' }]] });
+  assert.equal(f.status, 200);
+  assert.equal((await call('PUT', '/api/admin/default-model', { model: 'thomas-gia-v1' })).status, 200);
+  const key = (await call('POST', '/api/admin/keys', { name: 'khach-gia' })).json.key;
+  const kid = (await call('GET', '/api/admin/keys')).json.keys.find((x) => x.name === 'khach-gia').id;
+  const auth = { 'content-type': 'application/json', authorization: 'Bearer ' + key };
+  const ask = async (body, h = {}) => (await fetch(base + '/v1/chat/completions', { method: 'POST', headers: { ...auth, ...h }, body: JSON.stringify(body) })).json();
+  const msgs = [{ role: 'system', content: 'Phòng 550.000đ/đêm.' }, { role: 'user', content: 'giá bao nhiêu' }];
+  assert.notEqual((await ask({ model: 'qwen3:0.6b', messages: msgs })).model, 'thomas-gia-v1', 'ghi model nền thì chạy model nền');
+  const def = await ask({ messages: msgs });
+  assert.equal(def.model, 'thomas-gia-v1', 'không ghi model thì vào model mặc định');
+  assert.equal(def.thomas.money_guard.flagged, 1, 'mock trả 450k, dữ liệu chỉ có 550k');
+  assert.match(def.choices[0].message.content, /450/, 'chế độ cảnh báo vẫn gửi nguyên câu');
+  assert.equal((await call('PUT', '/api/admin/money-guard', { mode: 'block' })).json.mode, 'block');
+  const blocked = await ask({ messages: msgs });
+  assert.match(blocked.choices[0].message.content, /chưa có thông tin xác nhận/);
+  const ok = await ask({ messages: [{ role: 'system', content: 'Phòng 450k/đêm.' }, { role: 'user', content: 'giá bao nhiêu' }] });
+  assert.match(ok.choices[0].message.content, /450/, 'số có trong dữ liệu thì cho qua');
+  const det = (await call('GET', `/api/admin/tenants/${kid}/summary?range=1h`)).json;
+  assert.equal(det.totals.moneyFlagged, 2); assert.equal(det.totals.moneyBlocked, 1);
+  assert.equal((await call('PUT', '/api/admin/money-guard', { mode: 'x' })).status, 400);
+  await call('PUT', '/api/admin/money-guard', { mode: 'warn' });
+  await call('PUT', '/api/admin/default-model', { model: null });
   await call('PUT', '/api/admin/flows', { ...f.json, published: false });
 });
