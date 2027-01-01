@@ -1,5 +1,8 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.13.1
+- **Trang hội thoại (tab Khách hàng) hiện rõ mỗi lượt đi đường nào.** Nhãn cạnh từng lượt: "AI · thomas-homestay-v2 (n bước)" khi qua pipeline, "AI · <model> · <model nền>" khi gọi model trực tiếp, "Platform trả sẵn" (cache / câu hỏi mẫu / quy tắc), "Code bên khách trả lời · không gọi model", "Lỗi 502 · …", hoặc cảnh báo khi bên khách báo AI mà Platform không thấy lời gọi. Đầu trang có dòng tổng "x/y lượt qua model" theo từng model. Dòng `intent` ghi rõ chỉ là nhãn chạy song song, không đổi câu trả lời. API hội thoại thêm `route` mỗi lượt và `routes` cả hội thoại.
+
 ## 1.13.0
 Phần Platform của bản yêu cầu "bộ cấu hình cho khách" (P1, P2, P5): những thứ cần khóa sau khi bàn giao code cho khách.
 - **Lọc số tiền ở câu trả lời (P2).** Số tiền trong câu model viết cho khách phải có trong dữ liệu khách gửi lên (system prompt, câu khách, kết quả tool; không tính câu trả lời cũ của model) hoặc câu chữ trong pipeline, hoặc tính được (đơn giá × 2–30, tổng hai khoản). Chế độ ở Tổng quan: chỉ cảnh báo (mặc định, ghi Monitor), chặn (thay câu "chưa có thông tin xác nhận", không stream), tắt. Áp cho model pipeline và `thomas-…`, không áp cho lời gọi phụ hay gọi thẳng model nền. Tab Khách hàng hiện số câu bị cờ / bị chặn; response có `thomas.money_guard`.

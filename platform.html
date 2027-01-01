@@ -74,6 +74,7 @@
   .cmp td.best{color:var(--ok);font-weight:700}.cmp td.worst{color:var(--bad)}
   .lbar{height:8px;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden}.lbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
   details.turn{border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin-bottom:6px}details.turn summary{cursor:pointer;font-size:14px}
+  .rt{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;margin-left:6px;border:1px solid}.rt.model{color:var(--accent);border-color:var(--accent)}.rt.platform{color:var(--ok);border-color:var(--ok)}.rt.code{color:var(--muted);border-color:var(--line)}.rt.error,.rt.unknown{color:var(--bad);border-color:var(--bad)}
   #flSec{width:min(1500px,calc(100vw - 32px));position:relative;left:50%;transform:translateX(-50%)}
   .fl-canvas{display:flex;gap:0;overflow-x:auto;padding:6px 2px 14px;align-items:flex-start}
   .fl-col{flex:0 0 260px;max-width:260px;min-width:0;display:flex;flex-direction:column;gap:10px}
@@ -1078,13 +1079,27 @@ async function tnConvOpen(cid) {
     const w = monEl('div', null, 'tw'); const t = document.createElement('table'); t.style.marginTop = '6px';
     t.innerHTML = '<thead><tr><th>Tầng</th><th class="num">Thời gian</th><th class="num">Chữ đầu tiên</th><th class="num">Token vào / ra</th><th class="num">Đọc prompt</th><th class="num">Viết</th><th class="num">Nạp model</th><th class="num">Tốc độ viết</th></tr></thead>';
     const tb = document.createElement('tbody'); t.append(tb); w.append(t);
-    for (const r of rs) monRow(tb, [(r.stage === 'step' ? '↳ bước ' + r.step + (r.model ? ' · ' + r.model.replace(/^ollama:/, '') : '') : r.stage + (r.domain ? ' · ' + r.domain : '')) + (r.truncated ? ' (bị cắt)' : '') + (r.status >= 400 ? ' · ' + r.status : ''), { text: fmtMs(r.ms), num: 1, cls: r.status >= 400 ? 'slow' : msCls(r.ms, r.stage) }, { text: tnMs(r.ttfb), num: 1 }, { text: r.promptTokens != null ? `${r.promptTokens} / ${r.completionTokens ?? 0}` : (r.tokens ?? '—'), num: 1 }, { text: tnMs(r.prefillMs), num: 1 }, { text: tnMs(r.decodeMs), num: 1 }, { text: r.loadMs ? fmtMs(r.loadMs) : '—', num: 1, cls: r.loadMs > 1000 ? 'slow' : '' }, { text: r.tps ? r.tps + ' token/s' : '—', num: 1 }]);
+    for (const r of rs) monRow(tb, [(r.stage === 'intent' ? 'intent · ghi nhãn song song, không đổi câu trả lời' : r.stage === 'step' ? '↳ bước ' + r.step + (r.model ? ' · ' + r.model.replace(/^ollama:/, '') : '') : r.stage + (r.domain ? ' · ' + r.domain : '')) + (r.truncated ? ' (bị cắt)' : '') + (r.status >= 400 ? ' · ' + r.status : ''), { text: fmtMs(r.ms), num: 1, cls: r.status >= 400 ? 'slow' : msCls(r.ms, r.stage) }, { text: tnMs(r.ttfb), num: 1 }, { text: r.promptTokens != null ? `${r.promptTokens} / ${r.completionTokens ?? 0}` : (r.tokens ?? '—'), num: 1 }, { text: tnMs(r.prefillMs), num: 1 }, { text: tnMs(r.decodeMs), num: 1 }, { text: r.loadMs ? fmtMs(r.loadMs) : '—', num: 1, cls: r.loadMs > 1000 ? 'slow' : '' }, { text: r.tps ? r.tps + ' token/s' : '—', num: 1 }]);
     return w;
   };
+  // Nhãn đường đi của lượt: để nhìn là biết lượt nào qua model (pipeline v2…), lượt nào code tự trả
+  const rtText = (r) => r.kind === 'model' ? (r.via === 'pipeline' ? `AI · ${r.model || 'pipeline'}` + (r.steps ? ` (${r.steps} bước)` : '') : `AI · ${r.model || 'model nền'}` + (r.base ? ' · ' + r.base.replace(/^ollama:/, '') : ''))
+    : r.kind === 'platform' ? `Platform trả sẵn (${r.label}) · không gọi model`
+    : r.kind === 'error' ? `Lỗi ${r.status}` + (r.model ? ' · ' + r.model : '')
+    : r.kind === 'unknown' ? 'Bên khách báo AI nhưng Platform không thấy lời gọi'
+    : 'Code bên khách trả lời · không gọi model';
+  const rtTip = (r) => (r.shadow ? 'Dòng "intent" chỉ ghi nhãn ý định chạy song song, không quyết định câu trả lời. ' : '') + (r.kind === 'unknown' ? 'Có thể số đo đã hết hạn, hoặc bên khách gọi model khác ngoài Platform.' : '');
+  if (j.routes) {
+    const n = j.turns.length, m = j.routes.model || 0;
+    const p = monEl('p', null); p.style.margin = '6px 0';
+    p.append(monEl('b', `${m}/${n} lượt qua model`), document.createTextNode(Object.keys(j.routes.models).length ? ': ' + Object.entries(j.routes.models).map(([k, v]) => `${k} ${v}`).join(', ') : ''), monEl('span', ` · ${j.routes.code || 0} lượt code tự trả` + (j.routes.platform ? ` · ${j.routes.platform} Platform trả sẵn` : '') + (j.routes.error ? ` · ${j.routes.error} lỗi` : ''), 'muted'));
+    box.append(p);
+  }
   for (const t of j.turns) {
     const d = document.createElement('details'); d.className = 'turn'; d.open = true;
     const sm = document.createElement('summary');
     sm.append(monEl('b', hhmm(t.at) + ' '), document.createTextNode(t.question.length > 90 ? t.question.slice(0, 90) + '…' : t.question), monEl('span', ` · ${SRC_VN[t.source] || t.source || '?'} · ${tnMs(t.ms)}`, 'muted'));
+    if (t.route) { const b = monEl('span', rtText(t.route), 'rt ' + t.route.kind); b.title = rtTip(t.route); sm.append(b); }
     d.append(sm);
     const q = monEl('p', null); q.append(monEl('b', 'Khách: '), document.createTextNode(t.question)); q.style.margin = '8px 0 4px';
     const a = monEl('p', null); a.append(monEl('b', 'Trả lời: '), document.createTextNode(t.reply || '—')); a.style.margin = '0 0 6px'; a.style.whiteSpace = 'pre-wrap';
