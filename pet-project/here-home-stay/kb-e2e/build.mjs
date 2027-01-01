@@ -47,4 +47,6 @@ if (unknown.length) add('chua-cong-bo', 'Chính sách Here chưa công bố',
 
 const out = { documents: docs };
 writeFileSync(here('./here-vt-kbase.json'), JSON.stringify(out, null, 1) + '\n');
-console.log(`${docs.length} tài liệu → kb-e2e/here-vt-kbase.json:`, docs.map((d) => d.id).join(', '));
+// Bản .md để nạp tay ở Platform (Khách hàng → Nạp kiến thức): mỗi "## tiêu đề" là một tài liệu, dòng tiêu đề = Tên, phần dưới = Nội dung
+writeFileSync(here('./here-vt-kbase.md'), docs.map((d) => `## ${d.title}\n\n${d.text}\n`).join('\n'));
+console.log(`${docs.length} tài liệu → kb-e2e/here-vt-kbase.json + .md:`, docs.map((d) => d.id).join(', '));
