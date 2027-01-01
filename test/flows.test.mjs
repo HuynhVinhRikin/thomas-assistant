@@ -247,6 +247,13 @@ test('FLOW-14 mẫu mặc định Thomas homestay (PhoBERT): trả lời / chuy�
   }
 });
 
+test('FLOW-15 mọi nhánh trả lời bị bỏ qua: không trả nhãn PhoBERT cho khách, ra rỗng để API báo lỗi', async () => {
+  const flow = F.normalize({ columns: [[{ id: 'loai', type: 'classify', classifier: 'homestay-intent' }], [step('tl', { when: { step: 'loai', op: 'equals', value: 'hoi_gia' } })]], output: 'tl' });
+  const r = await F.run(flow, 'ngày mai', { chat: fake({ tl: 'x' }, 1).chat, classify: async () => ({ label: 'hoi_ngay', score: 0.9, top: [], ms: 1 }) });
+  assert.equal(r.output, '');
+  assert.equal(r.outputStep, null);
+});
+
 const makeTgz = async (files) => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'tgz-'));
   for (const [n, c] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, n)), { recursive: true }); fs.writeFileSync(path.join(d, n), c); }

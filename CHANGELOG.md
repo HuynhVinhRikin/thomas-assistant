@@ -1,5 +1,8 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.11.2
+- Sửa: khi mọi nhánh trả lời của pipeline bị bỏ qua, kết quả cuối không còn lấy nhãn của bước PhoBERT (khách từng nhận nguyên chữ "hoi_ngay"). Chỉ lấy bước gọi model; không có thì API báo lỗi để app của khách dùng câu dự phòng.
+
 ## 1.11.1
 - Tab Pipeline: mẫu mở ra mà chưa lưu giờ ghi "chưa lưu · bấm Lưu để bắt đầu bán", thay cho nhãn sai "đang bán · phiên bản undefined" (CSS của nhãn đè thuộc tính hidden).
 
