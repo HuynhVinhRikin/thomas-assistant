@@ -238,3 +238,9 @@ body.embed main{padding:4px 2px 24px;max-width:none}
 .pill.k-tool { background: #e7eefb; color: #2b5cab; }
 .pill.k-ai { background: #f6ecdf; color: #9a5b12; }
 @media (max-width: 700px) { .rl-rules, .rl-arrow { margin-left: 0; } }
+/* Model Thomas: model (pipeline) trả lời khách và các bước của nó */
+.tm{margin:0 0 12px}
+.tm p{margin:0 0 6px}
+.tm-steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rl-stage>.tm{padding:10px 12px;border:1px dashed var(--line);border-radius:var(--r);background:#fff}
+.tm-col{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 6px;border:1px solid var(--line);border-radius:10px}

@@ -76,7 +76,8 @@ export async function understand(cfg: Config, text: string, fetchImpl: typeof fe
   try {
     const res = await fetchImpl(`${platformBase(cfg)}/chat/completions`, {
       method: 'POST', signal: AbortSignal.timeout(timeoutMs),
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.llmApiKey}`, ...traceHeaders() },
+      // x-thomas-purpose: nlu = lời gọi phụ (ra JSON): Platform không ép qua model trả lời khách đã gán cho key
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.llmApiKey}`, 'x-thomas-purpose': 'nlu', ...traceHeaders() },
       // model thường (không phải domain thomas-*): Platform không chèn lời dặn trả lời khách vào trước, prompt gọn
       body: JSON.stringify({ model: cfg.nluModel || cfg.llmModel, temperature: 0, max_tokens: 80, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: `${text.slice(0, 300)} /no_think` }] }),
     });

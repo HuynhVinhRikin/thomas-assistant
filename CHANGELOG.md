@@ -1,5 +1,12 @@
 # Thomas Platform: lịch sử phiên bản
 
+## 1.12.0
+Chuẩn tích hợp cho hệ thống của khách, để model (pipeline) do Thomas quản lý:
+- Header `x-thomas-purpose` trên `/v1/chat/completions`: `reply` (mặc định) là câu trả lời cho khách, áp model gán theo key / model mặc định như cũ; `nlu` (hay mục đích khác) là lời gọi phụ như hiểu câu ra JSON, đi thẳng model nền, không bị ép qua pipeline. Sửa tình trạng gán v2 cho key `here-homestay` làm hỏng bước hiểu câu của chat Here và chạy pipeline hai lần mỗi câu.
+- `GET /v1/model`: hệ thống khách hỏi key của mình đang được model nào trả lời, ai quản lý (`key` / `default`), các bước của pipeline (tên, loại, cột, điều kiện; không lộ model nền) và danh sách model đã xuất bản.
+- Tab Khách hàng → chi tiết khách: phần mới "Luồng phía khách" gom các lượt chat khách báo về (`POST /v1/turns`, trường `source`) theo mã luật: bao nhiêu % do code bên khách tự trả lời, bao nhiêu tới model, thời gian TB và p95 của từng luật.
+- Tab Chat thử & API: thêm mục "Chuẩn tích hợp cho hệ thống của khách".
+
 ## 1.11.2
 - Sửa: khi mọi nhánh trả lời của pipeline bị bỏ qua, kết quả cuối không còn lấy nhãn của bước PhoBERT (khách từng nhận nguyên chữ "hoi_ngay"). Chỉ lấy bước gọi model; không có thì API báo lỗi để app của khách dùng câu dự phòng.
 

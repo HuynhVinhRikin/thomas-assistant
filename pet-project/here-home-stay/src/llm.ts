@@ -85,7 +85,7 @@ async function callProvider(t: Target, cfg: Config, fetchImpl: typeof fetch, sys
   const qs = tn?.extraQuery ? new URLSearchParams(Object.entries(tn.extraQuery).map(([k, v]) => [k, String(v)])).toString() : '';
   const res = await fetchImpl((t.baseUrl || 'https://api.openai.com/v1') + '/chat/completions' + (qs ? '?' + qs : ''), {
     method: 'POST', signal,
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${t.apiKey}`, ...(t.baseUrl ? traceHeaders() : {}) }, // mã hội thoại chỉ gửi cho Platform, không gửi OpenAI
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${t.apiKey}`, ...(t.baseUrl ? { 'x-thomas-purpose': 'reply', ...traceHeaders() } : {}) }, // mã hội thoại, mục đích chỉ gửi cho Platform, không gửi OpenAI
     body: JSON.stringify({ model: t.model, max_tokens: tn?.maxTokens ?? cfg.maxOutputTokens, temperature: cfg.llmTemperature, ...(onDelta ? { stream: true } : {}), messages: [{ role: 'system', content: system }, ...withThinkSwitch(msgs, tn)], ...(t.baseUrl && tn?.thinking ? { think: tn.thinking === 'on' } : {}), ...(tn?.extraBody ?? {}) }),
   });
   if (!res.ok) throw new LlmHttpError(res.status);

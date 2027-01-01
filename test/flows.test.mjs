@@ -301,3 +301,28 @@ test('FLOW-13 rẽ nhánh: bước kết quả cuối bị bỏ qua thì lấy b
   const r2 = await F.run(flow, 'giá?', { chat: fake({ loai: 'hoi_gia', tl: 'Dạ giá…', chao: 'x' }).chat });
   assert.equal(r2.outputStep, 'tl');
 });
+
+test('FLOW-16 chuẩn tích hợp: model gán theo key chỉ áp cho lời gọi trả lời khách (x-thomas-purpose: nlu đi thẳng model nền); GET /v1/model cho khách biết model, người quản lý, các bước', async () => {
+  const f = await call('PUT', '/api/admin/flows', { name: 'Dong bo', model: 'thomas-sync-v1', published: true, output: 'tl',
+    columns: [[{ id: 'loai', type: 'llm', model: 'ollama:qwen3:0.6b', maxTokens: 8 }], [{ id: 'tl', type: 'llm', context: 'chat', prompt: '{{input}} ({{loai}})' }]] });
+  assert.equal(f.status, 200);
+  const key = (await call('POST', '/api/admin/keys', { name: 'khach-sync' })).json.key;
+  const kid = (await call('GET', '/api/admin/keys')).json.keys.find((x) => x.name === 'khach-sync').id;
+  const auth = { 'content-type': 'application/json', authorization: 'Bearer ' + key };
+  assert.equal((await fetch(base + '/v1/model')).status, 401);
+  let info = await (await fetch(base + '/v1/model', { headers: auth })).json();
+  assert.equal(info.assigned, null); assert.ok(info.options.some((o) => o.model === 'thomas-sync-v1'));
+  assert.equal((await call('PUT', `/api/admin/keys/${kid}/model`, { model: 'thomas-sync-v1' })).status, 200);
+  const res = await fetch(base + '/v1/model', { headers: auth }); const txt = await res.text(); info = JSON.parse(txt);
+  assert.equal(info.reply.model, 'thomas-sync-v1'); assert.equal(info.reply.managedBy, 'key'); assert.equal(info.assignedLive, true);
+  assert.deepEqual(info.reply.steps.map((s) => s.id + ':' + s.type), ['loai:llm', 'tl:llm']);
+  assert.doesNotMatch(txt, /qwen|ollama|gemma/i, 'không lộ model nền');
+  const messages = [{ role: 'system', content: 'Trả JSON' }, { role: 'user', content: 'giá phòng?' }];
+  const reply = await (await fetch(base + '/v1/chat/completions', { method: 'POST', headers: auth, body: JSON.stringify({ model: 'qwen3:0.6b', messages }) })).json();
+  assert.equal(reply.model, 'thomas-sync-v1', 'không ghi mục đích: coi là trả lời khách, chạy model gán theo key');
+  const nlu = await (await fetch(base + '/v1/chat/completions', { method: 'POST', headers: { ...auth, 'x-thomas-purpose': 'nlu' }, body: JSON.stringify({ model: 'qwen3:0.6b', messages }) })).json();
+  assert.notEqual(nlu.model, 'thomas-sync-v1', 'lời gọi phụ không bị ép qua pipeline');
+  assert.equal(nlu.thomas?.steps, undefined);
+  await call('PUT', `/api/admin/keys/${kid}/model`, { model: null });
+  await call('PUT', '/api/admin/flows', { ...f.json, published: false });
+});

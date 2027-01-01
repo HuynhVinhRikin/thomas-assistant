@@ -17,6 +17,7 @@ import { CrmSchema, LimitsSchema, LlmSettingsSchema, PRESETS, getLlmSettings, sa
 import { assertSafeCrmUrl, checkAvailability, syncRoomsFromCrm, testCrm } from './availability.js';
 import { loadCrm } from './crm.js';
 import { rulesReport, ruleSamples } from './rules.js';
+import { effectiveReplyModel, thomasInfo } from './thomas.js';
 import { dumpKnowledge, homestayDocs, kbChunks, kbQuota, kbStale, kbStatus, platformBase } from './kb.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
@@ -186,14 +187,20 @@ export function createApp(ctx: ChatCtx) {
   }));
   // ---- Chế độ AI: nhanh / cân bằng / suy nghĩ kỹ, đổi model, thử tốc độ ngay trên admin ----
   const llmInfo = () => ({ ...getLlmSettings(db), live: cfg.llmMode === 'live', envModel: cfg.llmModel, provider: cfg.llmProvider, apiKeySet: !!cfg.llmApiKey, presets: PRESETS });
-  app.get('/api/admin/llm', requireAdmin, wrap((_req, res) => res.json(llmInfo())));
-  app.put('/api/admin/llm', requireAdmin, wrap((req, res) => {
+  // Đồng bộ Thomas Platform: model trả lời khách (pipeline) do Platform quản lý; admin thấy model đang chạy, người quản lý, các bước
+  const thomasBlock = async (fresh = false) => {
+    const t = await thomasInfo(cfg, ctx.fetchImpl ?? fetch, fresh);
+    const chosen = getLlmSettings(db).model;
+    return { thomas: t, effective: effectiveReplyModel(t, chosen, cfg.llmProvider === 'openai' && cfg.llmBaseUrl ? cfg.thomasModel : cfg.llmModel) };
+  };
+  app.get('/api/admin/llm', requireAdmin, wrap(async (_req, res) => res.json({ ...llmInfo(), ...(await thomasBlock(true)) })));
+  app.put('/api/admin/llm', requireAdmin, wrap(async (req, res) => {
     const p = LlmSettingsSchema.safeParse(req.body);
     if (!p.success) throw new HttpError(400, 'invalid_llm', 'Chế độ AI không hợp lệ');
     for (const [raw, ex] of [[p.data.extraBody, '{"enable_thinking": false}'], [p.data.extraQuery, '{"think": "false"}']])
       if (raw.trim() && !parseExtraBody(raw)) throw new HttpError(400, 'invalid_llm', `Tham số thêm phải là một đối tượng JSON, ví dụ ${ex}`);
     saveLlmSettings(db, p.data);
-    res.json(llmInfo());
+    res.json({ ...llmInfo(), ...(await thomasBlock()) });
   }));
   app.post('/api/admin/llm/test', requireAdmin, wrap(async (_req, res) => {
     if (!ctx.llm) throw new HttpError(409, 'llm_off', 'Đang ở chế độ DEMO (không có AI thật) nên không thử được');
@@ -289,7 +296,7 @@ export function createApp(ctx: ChatCtx) {
 
   // ---- Luồng xử lý: các luật trả lời theo thứ tự, số liệu thật, thử một câu ----
   const sinceDays = (q: unknown) => new Date(clock.now().getTime() - Math.min(Math.max(Number(q) || 7, 1), 90) * 86_400_000).toISOString();
-  app.get('/api/admin/rules', requireAdmin, wrap((req, res) => res.json({ ...rulesReport(db, sinceDays(req.query.days)), routing: getScripts(db).routing })));
+  app.get('/api/admin/rules', requireAdmin, wrap(async (req, res) => res.json({ ...rulesReport(db, sinceDays(req.query.days)), routing: getScripts(db).routing, ...(await thomasBlock()) })));
   app.get('/api/admin/rules/:id/samples', requireAdmin, wrap((req, res) => res.json({ samples: ruleSamples(db, String(req.params.id).slice(0, 40), sinceDays(req.query.days)) })));
   app.post('/api/admin/rules/test', requireAdmin, wrap(async (req, res) => {
     const b = z.object({ message: z.string().min(1).max(cfg.maxMessageChars) }).safeParse(req.body);

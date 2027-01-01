@@ -24,6 +24,20 @@
   const field = (label, input) => el('label', {}, label, input);
   const card = (title, right, ...body) => el('div', { class: 'card' }, el('div', { class: 'hd' }, el('h3', {}, title), right ? el('span', { class: 'r' }, right) : ''), el('div', { class: 'bd' }, ...body));
   const txt = (obj, key, ph) => { const i = el('input', { value: obj[key] ?? '', placeholder: ph || '' }); i.oninput = () => { obj[key] = i.value; }; return i; };
+  // Đồng bộ Thomas Platform: câu trả lời cho khách chạy qua model (pipeline) nào, ai quản lý, gồm những bước nào
+  const STEP_KIND = { classify: 'phân loại', llm: 'LLM', vote: 'bỏ phiếu' };
+  const BY = { thomas: 'Thomas Platform quản lý (gán cho key này)', admin: 'chọn ở trang Chế độ AI', default: 'model mặc định của Thomas Platform', env: 'theo cấu hình máy chủ (.env)' };
+  const thomasLine = (c) => {
+    const eff = c.effective || {}, t = c.thomas;
+    const m = t && [t.reply, ...t.options].find((o) => o && o.model === eff.model && o.steps);
+    return el('div', { class: 'tm' },
+      el('p', {}, 'Câu trả lời cho khách (nhóm "AI viết") chạy qua ', el('b', {}, eff.model || 'model nền'), m ? ` · phiên bản ${m.version}` : '', el('span', { class: 'muted' }, ' · ' + (BY[eff.by] || ''))),
+      m ? el('div', { class: 'tm-steps' }, ...Object.values(m.steps.reduce((g, s, i) => { (g[s.col ?? i] ||= []).push(s); return g; }, {})).flatMap((col, i) => [
+        i ? el('span', { class: 'muted' }, '→') : '',
+        el('span', { class: 'tm-col' }, ...col.flatMap((s, j) => [j ? el('span', { class: 'muted' }, 'hoặc') : '', el('span', { class: 'pill' + (s.type === 'classify' ? ' k-tool' : ' k-ai'), title: s.when ? 'chạy khi ' + s.when : '' }, `${s.name} · ${STEP_KIND[s.type] || s.type}`)]))])) : '',
+      m && m.steps.some((s) => s.when) ? el('p', { class: 'hint' }, 'Rê chuột vào từng bước để xem điều kiện chạy. Sửa pipeline ở Thomas Platform → Pipeline.') : '',
+      !t ? el('p', { class: 'hint' }, 'Chưa đọc được model từ Thomas Platform (chưa nối, hoặc Platform bản cũ chưa có GET /v1/model).') : '');
+  };
   const txtNull = (obj, key, ph) => { const i = el('input', { value: obj[key] ?? '', placeholder: ph || '' }); i.oninput = () => { obj[key] = i.value.trim() || null; }; return i; };
   const area = (obj, key) => { const i = el('textarea', { value: obj[key] ?? '' }); i.oninput = () => { obj[key] = i.value; }; return i; };
   const numNull = (obj, key) => { const i = el('input', { type: 'number', min: 0, value: obj[key] ?? '' }); i.oninput = () => { obj[key] = i.value === '' ? null : Number(i.value); }; return i; };
@@ -325,6 +339,7 @@
           card('Thử một câu', null, el('div', { class: 'rl-test' }, tIn, el('button', { class: 'btn main', onclick: runTest }, 'Chạy thử')), tOut),
           ...rep.stages.map((s, i) => el('div', { class: 'rl-stage' },
             el('div', { class: 'rl-sh' }, el('span', { class: 'rl-no' }, String(i + 1)), el('div', {}, el('h3', {}, s.name, el('span', { class: 'rl-sn' }, s.n ? ` · ${s.n} lượt` : '')), el('p', { class: 'hint' }, s.desc))),
+            s.id === 'llm' && (rep.thomas || rep.effective) ? thomasLine(rep) : '',
             el('div', { class: 'rl-rules' }, ...s.rules.map(ruleCard)),
             i < rep.stages.length - 1 ? el('div', { class: 'rl-arrow' }, '↓ không khớp thì xuống nhóm dưới') : '')),
           rep.other.length ? card('Mã khác chưa có mô tả', null, el('p', { class: 'hint' }, 'Câu trả lời ghi bằng mã cũ hoặc mã mới chưa có trong danh mục: ' + rep.other.map((o) => `${o.id} (${o.n})`).join(', '))) : '');
@@ -389,8 +404,18 @@
       tab.replaceChildren(
         card('Chế độ trả lời của AI', c.live ? 'AI thật' : 'DEMO (chưa bật AI thật)', box,
           el('p', { class: 'hint' }, 'Chỉ áp dụng cho câu phải qua AI. Câu chào hỏi, giá, chính sách… vẫn trả ngay không cần AI. Model Qwen3 hiểu lệnh bật/tắt suy nghĩ; model khác sẽ bỏ qua lệnh này.')),
+        c.thomas ? card('Model Thomas', c.effective?.by === 'thomas' ? 'Thomas quản lý' : 'Thomas Platform', thomasLine(c),
+          c.effective?.by === 'thomas'
+            ? el('p', { class: 'hint' }, 'Model này được gán cho API key của anh ở Thomas Platform (tab Khách hàng), nên ô chọn ở đây không có tác dụng. Lời gọi "AI hiểu câu" vẫn đi thẳng model nền, không qua pipeline.')
+            : field('Chọn model trả lời khách (nhớ bấm "Lưu")', (() => {
+              const s = el('select', {}, el('option', { value: '' }, 'Mặc định (theo Thomas Platform / .env)'),
+                ...c.thomas.options.map((o) => el('option', { value: o.model, selected: st.model === o.model }, `${o.name} · ${o.model} · phiên bản ${o.version}`)),
+                ...(st.model && !c.thomas.options.some((o) => o.model === st.model) ? [el('option', { value: st.model, selected: true }, st.model + ' (model nền / tên riêng)')] : []));
+              s.onchange = () => { st.model = s.value; };
+              return s;
+            })())) : card('Model Thomas', 'chưa nối', thomasLine(c)),
         card('Model và tham số nâng cao', null,
-          field(`Tên model (để trống = ${c.envModel || 'theo .env'}, nhà cung cấp ${c.provider || '—'}, khóa API ${c.apiKeySet ? 'đã cài' : 'chưa cài'})`, txt(st, 'model', c.envModel)),
+          c.thomas ? '' : field(`Tên model (để trống = ${c.envModel || 'theo .env'}, nhà cung cấp ${c.provider || '—'}, khóa API ${c.apiKeySet ? 'đã cài' : 'chưa cài'})`, txt(st, 'model', c.envModel)),
           field('Tham số trong payload (JSON, gộp vào body gửi platform)', txt(st, 'extraBody', '{"enable_thinking": false}')),
           field('Tham số trên URL (JSON, thành ?khóa=giá trị)', txt(st, 'extraQuery', '{"think": "false"}')),
           field('Số token trả lời tối đa (để trống = theo chế độ)', numOrNull('maxTokens', 'vd 150')),

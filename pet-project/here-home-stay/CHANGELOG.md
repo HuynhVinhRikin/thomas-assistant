@@ -1,5 +1,12 @@
 # Homestay chat agent: lịch sử phiên bản
 
+## 0.5.0
+Đồng bộ với Thomas Platform 1.12 (model trả lời khách là pipeline do Thomas quản lý):
+- Mỗi lời gọi Platform ghi mục đích: "AI hiểu câu" gửi `x-thomas-purpose: nlu`, "AI viết câu trả lời" gửi `reply`. Gán pipeline (vd `thomas-homestay-v2`) cho API key ở Platform giờ chỉ áp cho câu trả lời khách; bước hiểu câu vẫn chạy model nền.
+- Trang Chế độ AI: thẻ mới "Model Thomas" đọc từ Platform (`GET /v1/model`): câu trả lời cho khách đang chạy qua model nào, phiên bản, ai quản lý, các bước của pipeline (nhánh song song hiện "hoặc"). Thomas đã gán cho key thì khóa lựa chọn; chưa gán thì chọn từ danh sách model đã xuất bản thay cho ô gõ tên.
+- Trang Luồng xử lý: nhóm "AI viết" hiện model và các bước pipeline đang chạy.
+- Platform chưa nối hoặc bản cũ: admin vẫn chạy, hiện "chưa nối" và giữ ô gõ tên model như trước.
+
 ## 0.4.8
 - Sửa không lưu được ở các trang Trợ lý AI mở trong CRM (Chế độ AI, Kịch bản, Luồng xử lý…): khi nhúng, thanh chứa nút "Lưu" và nút chọn khoảng thời gian bị ẩn chung với tiêu đề. Giờ chỉ ẩn tiêu đề, giữ các nút.
 

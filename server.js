@@ -51,7 +51,7 @@ const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const ip = (req) => (TRUST_PROXY && (req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())) || req.socket.remoteAddress || '?';
 const secure = (req) => TRUST_PROXY && req.headers['x-forwarded-proto'] === 'https';
 
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-thomas-conversation, x-thomas-turn', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-thomas-conversation, x-thomas-turn, x-thomas-purpose', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
 
 // rate limit cửa sổ trượt 60s theo key
 const hits = new Map();
@@ -101,12 +101,34 @@ async function chatCompletions(req, res) {
   }
 }
 
+/** Mục đích lời gọi do hệ thống khách ghi ở header x-thomas-purpose: reply (mặc định, câu trả lời cho khách) hay lời gọi phụ (nlu…). */
+const purposeOf = (req) => String(req.headers['x-thomas-purpose'] || 'reply').trim().toLowerCase().slice(0, 20) || 'reply';
+const isAuxPurpose = (req) => purposeOf(req) !== 'reply';
+
+/** Model trả lời khách của một key, cho hệ thống khách tự hỏi (GET /v1/model): ai quản lý, pipeline gồm những bước nào (không lộ model nền). */
+function modelInfoOf(k) {
+  const brief = (f) => f && { model: f.model, name: f.name, version: f.version, description: f.description || '',
+    steps: f.columns.flatMap((col, ci) => col.map((s) => ({ id: s.id, name: s.name || s.id, type: s.type, col: ci, when: s.when ? `${s.when.step} ${s.when.op} ${s.when.value}` : null }))) };
+  const assigned = k.model ? flows.findPublished(k.model) : null;
+  const def = flows.defaultFlow();
+  const reply = assigned || def;
+  return {
+    reply: reply ? { ...brief(reply), managedBy: assigned ? 'key' : 'default' } : { model: null, managedBy: null },
+    assigned: k.model || null, assignedLive: !!assigned,
+    options: flows.list().filter((f) => f.published).map(brief),
+    purposes: { reply: 'câu trả lời cho khách: áp model gán theo key / mặc định', nlu: 'lời gọi phụ (hiểu câu, JSON): đi thẳng model nền' },
+  };
+}
+
 async function completeChat(req, res, k, t0, mk) {
   const body = await readJson(req);
   // Key đã gán model (tab Khách hàng) thì luôn chạy model đó, khách ghi model gì cũng vậy.
   // Chưa gán: model Thomas khách ghi tên; không ghi tên (hoặc tên model thường) thì dùng model mặc định ở Tổng quan.
   const named = typeof body.model === 'string' && body.model.trim().toLowerCase().startsWith('thomas-');
-  const pf = (k.model && flows.findPublished(k.model)) || flows.findPublished(body.model) || (named ? null : flows.defaultFlow());
+  // Lời gọi phụ của hệ thống khách (x-thomas-purpose: nlu, hiểu câu ra JSON…) không phải câu trả lời cho khách:
+  // không áp model gán theo key hay model mặc định, chỉ chạy pipeline khi khách ghi đích danh tên thomas-…
+  const aux = isAuxPurpose(req);
+  const pf = aux ? flows.findPublished(body.model) : (k.model && flows.findPublished(k.model)) || flows.findPublished(body.model) || (named ? null : flows.defaultFlow());
   if (pf) return pipelineChat(req, res, k, t0, (extra) => mk({ domain: pf.model, ...extra }), body, pf);
   let dom;
   try { dom = resolveDomain(body.model); } catch (e) { if (e instanceof DomainError) { mk({ stage: 'error', ms: Date.now() - t0, status: 404 }); return err(res, 404, e.code, e.message, CORS); } throw e; }
@@ -573,6 +595,12 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/v1/models' && req.method === 'GET') {
       if (!isAdmin(req) && !keys.verifyKey(bearer(req))) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ', CORS);
       return json(res, 200, { object: 'list', data: [...domainList().map((d) => ({ id: d.id, object: 'model', owned_by: 'thomas', label: d.label, description: d.description })), ...flows.publishedList(), { id: activeModel(), object: 'model', owned_by: 'thomas' }] }, CORS);
+    }
+    if (pathname === '/v1/model' && req.method === 'GET') {
+      // Hệ thống khách hỏi: key này đang được model (pipeline) nào trả lời, do ai quản lý, gồm những bước nào
+      const k = keys.verifyKey(bearer(req));
+      if (!k) return err(res, 401, 'invalid_api_key', 'API key không hợp lệ. Gửi header `Authorization: Bearer <key>`.', CORS);
+      return json(res, 200, modelInfoOf(k), CORS);
     }
     if (pathname === '/v1/chat/completions' && req.method === 'POST') return await chatCompletions(req, res);
     if (pathname.startsWith('/v1/knowledge/')) return await knowledge(req, res, pathname);

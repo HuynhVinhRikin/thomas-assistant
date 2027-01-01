@@ -257,6 +257,9 @@ hủy giúp a cái đơn hôm qua</textarea>
       <h3 class="sh">Theo model khách gọi</h3>
       <div class="tw"><table><thead><tr><th>Model</th><th class="num">Request</th><th class="num">Gọi model</th><th class="num">Token vào</th><th class="num">Token ra</th><th class="num">TB</th><th class="num">p95</th><th class="num">Lỗi</th></tr></thead><tbody id="tnModels"></tbody></table></div>
       <p class="muted" id="tnStages" style="margin-top:8px"></p>
+      <h3 class="sh">Luồng phía khách <span class="muted" style="font-weight:400">(luật bên hệ thống khách đã trả lời, theo POST /v1/turns)</span></h3>
+      <div class="grid" id="tnClientTot"></div>
+      <div class="tw" style="margin-top:10px"><table><thead><tr><th>Mã luật</th><th>Loại</th><th class="num">Lượt</th><th class="num">%</th><th class="num">TB</th><th class="num">p95</th></tr></thead><tbody id="tnClient"></tbody></table></div>
       <h3 class="sh">Dữ liệu của khách</h3>
       <div class="row" id="tnData"></div>
       <h3 class="sh">Hội thoại <span class="muted" style="font-weight:400">(30 ngày gần nhất)</span></h3>
@@ -377,6 +380,14 @@ hủy giúp a cái đơn hôm qua</textarea>
     <p class="muted" style="margin-bottom:10px">Tương thích OpenAI — dùng được với SDK <code>openai</code> bằng cách đổi <code>baseURL</code>.</p>
     <pre id="curl"></pre>
     <p class="muted">Mỗi response có thêm <code>thomas.stage</code> cho biết tầng nào đã trả lời (<code>rules · faq · cache · coalesce · llm</code>). Giới hạn mặc định 30 request/phút/key.</p>
+    <h3 class="sh">Chuẩn tích hợp cho hệ thống của khách</h3>
+    <ul class="muted" style="line-height:1.7">
+      <li><b>Model trả lời khách do Thomas quản lý.</b> Gán model (pipeline) cho key ở tab Khách hàng, hoặc chọn model mặc định ở Tổng quan. Hệ thống khách không cần đổi gì.</li>
+      <li><b>Ghi mục đích mỗi lời gọi</b> bằng header <code>x-thomas-purpose</code>: <code>reply</code> (mặc định) là câu trả lời cho khách, áp model được gán; <code>nlu</code> là lời gọi phụ (hiểu câu, ra JSON…), đi thẳng model nền, không qua pipeline.</li>
+      <li><b>Hỏi model đang chạy:</b> <code>GET /v1/model</code> trả model trả lời khách của key, ai quản lý (<code>key</code> / <code>default</code>), các bước của pipeline và danh sách model đã xuất bản.</li>
+      <li><b>Báo từng lượt chat:</b> <code>POST /v1/turns</code> kèm <code>source</code> (mã luật bên khách đã trả lời, vd <code>smalltalk</code>, <code>crm</code>, <code>llm</code>) và <code>ms</code>. Tab Khách hàng → "Luồng phía khách" gom theo mã này.</li>
+    </ul>
+    <pre id="curlStd"></pre>
   </section>
   <footer>© Thomas · Platform <span id="ver"></span></footer>
 </div>
@@ -393,6 +404,13 @@ $('curl').textContent = `curl ${base}/v1/chat/completions \\
 from openai import OpenAI
 c = OpenAI(base_url="${base}/v1", api_key="<API_KEY>")
 print(c.chat.completions.create(model="qwen3:0.6b", messages=[{"role":"user","content":"Xin chào"}]).choices[0].message.content)`;
+
+$('curlStd').textContent = `# Model trả lời khách của key này
+curl ${base}/v1/model -H "Authorization: Bearer <API_KEY>"
+
+# Lời gọi phụ (hiểu câu, JSON): không qua pipeline
+curl ${base}/v1/chat/completions -H "Authorization: Bearer <API_KEY>" -H "x-thomas-purpose: nlu" \\
+  -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"..."}]}'`;
 
 const api = (path, method = 'GET', body) =>
   fetch(path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
@@ -987,6 +1005,14 @@ async function tnOpen(id, name) {
   if (!j.models.length) monRow(tb, [{ text: 'Chưa có request trong khoảng này.', cls: 'muted' }]);
   const st = Object.entries(j.stages).sort((a, b) => b[1] - a[1]);
   $('tnStages').textContent = st.length ? 'Request theo tầng trả lời: ' + st.map(([s, n]) => `${STAGE_VN[s] || s} ${n}`).join(' · ') : '';
+  const cl = j.client || { turns: 0, rules: [] };
+  $('tnClientTot').replaceChildren(
+    stat('Lượt chat khách báo về', tnNum(cl.turns), ''),
+    stat('Code bên khách tự trả lời', cl.codePct == null ? '—' : cl.codePct + '%', 'không tốn model'),
+    stat('Tới model', tnNum(cl.aiTurns || 0), cl.turns ? Math.round(((cl.aiTurns || 0) / cl.turns) * 100) + '% lượt' : ''));
+  const ctb = $('tnClient'); ctb.replaceChildren();
+  for (const r of cl.rules) monRow(ctb, [r.source, r.ai ? 'gọi model' : 'code', { text: r.n, num: 1 }, { text: r.pct + '%', num: 1 }, { text: tnMs(r.avgMs), num: 1 }, { text: tnMs(r.p95Ms), num: 1, cls: r.p95Ms ? msCls(r.p95Ms) : '' }]);
+  if (!cl.rules.length) monRow(ctb, [{ text: 'Chưa có lượt nào. Hệ thống khách gửi POST /v1/turns kèm "source" (mã luật đã trả lời) sau mỗi lượt thì hiện ở đây.', cls: 'muted' }]);
   const link = (text, tab) => { const a = monEl('a', text, 'btn'); a.href = '#' + tab; return a; };
   $('tnData').replaceChildren(
     monEl('span', `Knowledge base: đã dump ${j.kb.used}/${j.kb.limit} lần trong 12 tháng` + (j.kb.custom ? ' (hạn mức riêng)' : ''), 'muted'), link('Mở Knowledge base', 'kb'),
